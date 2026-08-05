@@ -322,6 +322,7 @@ function toSafePublicActorFromSkeleton(npc: PublicNpcSkeletonInput): PublicActor
     id: npc.actorId,
     kind: npc.npcKind ?? "human",
     internalName: npc.internalName,
+    renderName: npc.renderName,
     publicIdentity: npc.publicIdentity,
     apparentAge: npc.apparentAge ?? "玩家可见年龄未确认",
     outfit: npc.outfit ?? {

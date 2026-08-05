@@ -69,6 +69,28 @@ void test("upsertActorTool defaults omitted public NPC ordinary items", () => {
   assert.deepEqual(getState().public.actors["ordinary-human"]?.inventory.ordinaryItems, []);
 });
 
+void test("upsertActorTool preserves ensure-public-npc renderName", () => {
+  resetState();
+
+  upsertActorTool(
+    {
+      kind: "ensure-public-npc",
+      npc: {
+        actorId: "homurahara-duty-teacher",
+        internalName: "Homurahara duty teacher",
+        renderName: "值班老师",
+        publicIdentity: "放学后仍在校内值班的穗群原学园教师。",
+      },
+      reason: "确保工具入口保留玩家可见名称",
+    },
+    createNoopSessionManager(),
+  );
+
+  const presentation = getState().public.actors["homurahara-duty-teacher"]?.presentation;
+  assert.equal(presentation?.internalName, "Homurahara duty teacher");
+  assert.equal(presentation?.renderName, "值班老师");
+});
+
 void test("upsertActorTool defaults omitted public NPC master role fields", () => {
   resetState();
 
