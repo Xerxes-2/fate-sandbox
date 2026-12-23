@@ -56,32 +56,32 @@ function executeUpdateHook(draft: State, params: unknown): string {
     case "open": {
       const input = parseTypeBoxValue(params, "open 参数", OPEN_VALIDATOR);
       const hook = openHook(draft, input.label);
-      return `悬念已登记并激活：${formatHookLine(hook)}`;
+      return `已登记：${formatHookLine(hook)}`;
     }
     case "surface": {
       const input = parseTypeBoxValue(params, "surface 参数", SURFACE_VALIDATOR);
       const hook = surfaceHook(draft, input.hookId, input.novelty);
-      return `悬念已复现（必须在正文里体现新状态）：${formatHookLine(hook)}`;
+      return `有了进展（正文里要体现）：${formatHookLine(hook)}`;
     }
     case "park": {
       const input = parseTypeBoxValue(params, "park 参数", PARK_VALIDATOR);
       const hook = parkHook(draft, input.hookId, input.reason);
-      return `悬念已搁置为背景压力：${formatHookLine(hook)}。1-2 轮内不要再抢焦点；复现必须带新状态。`;
+      return `已搁置：${formatHookLine(hook)}。有实际变化时再提。`;
     }
     case "escalate": {
       const input = parseTypeBoxValue(params, "escalate 参数", ESCALATE_VALIDATOR);
       const hook = escalateHook(draft, input.hookId, input.novelty);
-      return `悬念已升级：${formatHookLine(hook)}。升级后的压力必须在正文与状态里可见。`;
+      return `变得更要紧：${formatHookLine(hook)}。正文与状态里要看得出来。`;
     }
     case "pay": {
       const input = parseTypeBoxValue(params, "pay 参数", PAY_VALIDATOR);
       const hook = payHook(draft, input.hookId, input.payoff);
-      return `悬念已兑现（终态）：${formatHookLine(hook)}`;
+      return `已了结（终态）：${formatHookLine(hook)}`;
     }
     case "retire": {
       const input = parseTypeBoxValue(params, "retire 参数", RETIRE_VALIDATOR);
       const hook = retireHook(draft, input.hookId, input.reason);
-      return `悬念已退场（终态）：${formatHookLine(hook)}`;
+      return `不再跟踪（终态）：${formatHookLine(hook)}`;
     }
     case "schedule": {
       const input = parseTypeBoxValue(params, "schedule 参数", SCHEDULE_VALIDATOR);
@@ -166,24 +166,24 @@ const POSTPONE_DUE_VALIDATOR = Compile(POSTPONE_DUE_SCHEMA);
 export const updateHookToolDefinition: FateToolDefinition = {
   name: "update_hook",
   description:
-    `Mystery hook 账本：悬念的登记与生命周期（active/parked/paid/escalated/retired）。active+escalated 同时最多 ${MAX_ACTIVE_HOOKS} 条。悬念内容玩家看得到；定时事件只有 GM 看得到。\n\n` +
+    `未了的事：约好的见面、欠下的人情、没吵完的架、没弄清的问题，都算。登记后不会被忘掉（active/parked/paid/escalated/retired）。active+escalated 同时最多 ${MAX_ACTIVE_HOOKS} 条。内容玩家看得到；定时事件只有 GM 看得到。\n\n` +
     "【使用边界】\n" +
-    "- 正文第一次引入悬念：open\n" +
-    "- 已登记悬念再次出现：surface，novelty 必填\n" +
-    "- 玩家明确无视/绕开悬念：park\n" +
-    "- 悬念压力实质上调：escalate，novelty 必填\n" +
-    "- 悬念兑现：pay\n" +
-    "- 悬念不再有价值：retire\n" +
+    "- 出现了之后还会回来的事：open；没有就不用登记\n" +
+    "- 这件事有了实际进展：surface，novelty 必填；只是还没了结不用动\n" +
+    "- 玩家明确无视/绕开：park\n" +
+    "- 事情变得更要紧：escalate，novelty 必填\n" +
+    "- 了结了：pay\n" +
+    "- 不会再有下文：retire\n" +
     "- 幕后约好了稍后会发生的事（增援抵达、仪式完成、期限届满）：schedule，到期会提醒\n" +
     "- 收到到期提醒：已经发生用 resolve-due，有理由延后用 postpone-due\n\n" +
     "禁区：\n" +
-    "- 不登记就反复让悬念出现在正文\n" +
+    "- 为了吊胃口而登记\n" +
     "- 用空泛 novelty 维持存在感\n" +
-    "- 预算满时硬开新悬念\n" +
+    "- 名额满时硬开新的\n" +
     "- 把幕后定时事件写进 label 或 novelty",
   parameters: Type.Object({
     kind: Type.String({ description: UPDATE_HOOK_KINDS.join(" / ") }),
-    label: Type.Optional(Type.String({ description: "open 必填：悬念内容" })),
+    label: Type.Optional(Type.String({ description: "open 必填：是什么事，直接写明" })),
     hookId: Type.Optional(Type.String({ description: "surface/park/escalate/pay/retire 必填" })),
     novelty: Type.Optional(Type.String({ description: "surface/escalate 必填：新状态" })),
     payoff: Type.Optional(Type.String({ description: "pay 必填：兑现内容" })),

@@ -14,6 +14,7 @@ export function buildGmBrief(publicState: PublicGameState): string {
   const time = formatHumanTime(publicState.clock.currentAt, publicState.clock.timezone);
   return [
     "[当前 GM 简报]",
+    `题材与前提：${publicState.campaign.premise}`,
     `时间：${time.display}`,
     `地点：${formatPublicLocation(publicState.scene.location, { includeBoundary: true })}`,
     `态势：${publicState.scene.situation}`,

@@ -104,11 +104,13 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
             description:
               "binding：本轮该 NPC 为追求 wants 而主动说出/做出的一个具体行为（一句台词/一个要求/一个肢体动作），不是对玩家或环境的被动反应",
           }),
-          refusesToSay: Type.String({
-            description: "绝不说出口的话题；只描述拒说什么，严禁写入秘密本体",
-          }),
+          refusesToSay: Type.Optional(
+            Type.String({
+              description: "仅当此人本轮确实在回避某个话题时才写；只描述拒说什么，严禁写入秘密本体",
+            }),
+          ),
         }),
-        { description: "player-safe：本轮真正有所行动的在场 NPC（叙事轮必填，可为空数组）" },
+        { description: "player-safe：本轮真正有所行动的在场 NPC；没有就省略" },
       ),
     ),
     npcOmissions: Type.Optional(
@@ -134,7 +136,8 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
     ),
     endWindow: Type.Optional(
       Type.String({
-        description: "binding：单一的自然接续压力（叙事轮必填）；不得写候选行动、二选一或编号菜单",
+        description:
+          "binding：停笔处摆在主角面前的一件事（叙事轮必填），平静的场面可以停在平静处；不得写候选行动、二选一或编号菜单",
       }),
     ),
     eventWeight: Type.Optional(stringEnumSchema(EVENT_WEIGHTS)),

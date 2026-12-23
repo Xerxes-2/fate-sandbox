@@ -227,6 +227,12 @@ function buildTrackedItem(
   };
 }
 
+void test("GM brief states the campaign premise", () => {
+  const publicState = createInitialState().public;
+  publicState.campaign.premise = "搞笑空间，没有严肃战争。";
+  assert.match(buildGmBrief(publicState), /题材与前提：搞笑空间，没有严肃战争。/);
+});
+
 void test("public projection builders never mutate their input", () => {
   const draft = createInitialState();
   const publicState = draft.public;

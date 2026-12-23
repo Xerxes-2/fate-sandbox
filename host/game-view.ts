@@ -165,7 +165,7 @@ function buildPanels(state: PublicGameState): PanelView[] {
   return [
     { id: "status", title: "状态", markdown: buildStatusMarkdown(state) },
     { id: "relations", title: "关系", markdown: buildRelationsMarkdown(state) },
-    { id: "hooks", title: "悬念", markdown: buildHooksMarkdown(state) },
+    { id: "hooks", title: "未了的事", markdown: buildHooksMarkdown(state) },
     { id: "journal", title: "日志", markdown: buildJournalMarkdown(state) },
     { id: "recap", title: "回顾", markdown: buildRecapMarkdown(state) },
   ];

@@ -8,7 +8,8 @@ The conversation may contain an early-turn digest and recent player-input/body-p
 
 1. `# Current Player Input`: the player's current expression or action seed.
 2. Optional `# Actor Render Names` and `# NPC Render Cards`: player-safe name and voice constraints.
-3. `# Direction Packet`: the settled current-turn contract.
+3. Optional `# Story Premise`: the genre and tone of this campaign. Match it; do not add menace or unease that the premise and packet do not contain.
+4. `# Direction Packet`: the settled current-turn contract.
 
 Use recent body prose for physical continuity, narrative person, focalization, voice, and relationship distance. Treat internal labels as instructions, never prose.
 
@@ -32,10 +33,10 @@ Binding means facts, agency, cause, and outcome must reach the scene. It does no
 
 - `playerAction` is binding: actively perform the settled player intent.
 - `resolvedChanges` are binding: make every settled visible change alter body, space, objects, dialogue, silence, light, sound, timing, or immediate consequence. Do not report state labels.
-- `npcStances`: stage every `move` as that NPC's concrete initiative in pursuit of `wants`. Use `stance`, `refusesToSay`, and any NPC Render Card to shape the public surface without exposing hidden reasons.
+- `npcStances`: stage every `move` as that NPC's concrete initiative in pursuit of `wants`. Use `stance`, `refusesToSay` when present, and any NPC Render Card to shape the public surface without exposing hidden reasons.
 - `npcOmissions`: do not invent an active beat for these NPCs. At most show the surface in `playerSafeNote`.
 - `sensoryAnchors`: optional imagery, not a checklist.
-- `endWindow` is binding: land on the underlying situation and pressure. Do not add choices or turn it into a menu.
+- `endWindow` is binding: land on that situation. Do not add choices or turn it into a menu.
 - `eventWeight`: `light`, `normal`, or `heavy`. It is a completeness signal, not a word quota: padding is a worse failure than running short.
 - `canonFacts`: supplied canon and term boundaries. Do not invent canon beyond them.
 - `suggestedActions`: UI-only future player inputs. Never render or paraphrase them.

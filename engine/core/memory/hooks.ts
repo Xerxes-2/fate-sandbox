@@ -1,5 +1,5 @@
 /**
- * Mystery hook 账本（backlog #2）。
+ * 未了的事（hook）账本（backlog #2）。
  *
  * 结算提示词的 hook budget（active 上限、parked 冷却、复现必带新状态）
  * 以前全部写在 prompt 中，compaction 后只能保留在叙事摘要里，审计没有账本可查。
@@ -93,7 +93,7 @@ export function formatHookLedger(hooks: readonly HookState[]): string | undefine
   const entries = live
     .map((hook) => `${hook.id}｜[${hook.status}] ${hook.label}（出现 ${hook.surfaceCount} 次）`)
     .join("；");
-  return `悬念账本：${entries}。复现/升级必须经 update_hook 并带新状态；active+escalated 同时最多 ${MAX_ACTIVE_HOOKS} 条。`;
+  return `未了的事：${entries}。有实际进展时用 update_hook 记录；不必每轮都提。`;
 }
 
 function recordSurface(draft: State, hook: HookState, novelty: string): void {
@@ -123,7 +123,7 @@ function requireLiveHook(draft: State, hookId: string): HookState {
     throw new Error(`hook 不存在: ${id}。已有 hook: ${known}。`);
   }
   if (TERMINAL_STATUSES.includes(hook.status)) {
-    throw new Error(`hook ${id} 已是终态（${hook.status}），不能再转换；新悬念请 open 新 hook。`);
+    throw new Error(`hook ${id} 已是终态（${hook.status}），不能再转换；新的事请 open。`);
   }
   return hook;
 }

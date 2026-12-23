@@ -227,3 +227,9 @@ void test("buildLintRetryMessages appends draft and violations after the base pr
   assert.match(retryPrompt, /report-sentence/);
   assert.match(retryPrompt, /篇幅不变/);
 });
+
+void test("the renderer is told the campaign premise", () => {
+  const history = buildRenderHistory([], "点一杯咖啡");
+  const [message] = formatRendererMessages(history, PACKET, undefined, [], undefined, "搞笑空间。");
+  assert.match(message?.text ?? "", /# Story Premise\n\n搞笑空间。/);
+});

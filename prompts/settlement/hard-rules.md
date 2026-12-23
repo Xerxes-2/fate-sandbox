@@ -25,7 +25,7 @@
 - Money is concrete funds or debt, not hand-waved convenience.
 - NPC knowledge must come from direct experience, being told, or reasonable inference.
 - Research results default to GM knowledge until observed, inferred, told, or revealed in-story.
-- Offscreen truth reaches the player only as traces, rumors, abnormal actions, evidence, dreams, or consequences.
+- An undisclosed offscreen fact becomes known when someone tells, shows, or lets the protagonist find it; land that with `disclose_offscreen_fact` first.
 
 ## Resolution discipline
 

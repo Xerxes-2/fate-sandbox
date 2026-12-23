@@ -68,7 +68,7 @@ export function assembleParallelLineInput(
   return {
     lineId,
     timelineId: timeline,
-    genreContract: `${timeline} genre rules apply.`,
+    genreContract: `${state.public.campaign.title}：${state.public.campaign.premise}`,
     activePressurePalette,
     timeWindow: buildTimeWindow(state, lineId, input.elapsedMinutes),
     currentArc,

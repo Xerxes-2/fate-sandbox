@@ -28,8 +28,8 @@ export const NPC_STANCE_SCHEMA = Type.Object({
    * 「观望/小心行走/沉默不语」等被动反应，也不得只让其对玩家或环境做出回应。
    */
   move: Type.String({ minLength: 1 }),
-  /** 该角色本轮绝不说出口的内容。只描述「拒说什么」，禁止把秘密本体写进来。 */
-  refusesToSay: Type.String({ minLength: 1 }),
+  /** 仅当该角色本轮确实在回避某个话题时才写。只描述「拒说什么」，禁止把秘密本体写进来。 */
+  refusesToSay: Type.Optional(Type.String({ minLength: 1 })),
 });
 
 export const SUGGESTED_ACTION_SCHEMA = Type.Object({

@@ -194,3 +194,11 @@ void test("submitDirectionPacketTool runs the secret firewall over omission note
     /secret 防火墙拦截.*npcOmissions\[0\]\.playerSafeNote/u,
   );
 });
+
+void test("submitDirectionPacketTool accepts an NPC who is not hiding anything", () => {
+  seedHiddenTrueName("两仪式");
+  const [stance] = RENDER_PACKET.npcStances;
+  assert.ok(stance);
+  const { refusesToSay: _omitted, ...open } = stance;
+  assert.equal(submitDirectionPacketTool({ ...RENDER_PACKET, npcStances: [open] }).terminate, true);
+});

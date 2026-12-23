@@ -100,10 +100,10 @@ void test("buildRendererSystemPrompt adds opening guidance only for the first pr
   assert.match(openingPrompt, /<opening_protocol>/);
   assert.match(openingPrompt, /Opening Scene — Story Beginning/);
   assert.match(openingPrompt, /the beginning of a complete story/);
-  assert.match(openingPrompt, /normal baseline before supernatural pressure/);
+  assert.match(openingPrompt, /what is normal here before the opening event/);
   assert.doesNotMatch(continuationPrompt, /<opening_protocol>/);
   assert.doesNotMatch(continuationPrompt, /Opening Scene — Story Beginning/);
-  assert.doesNotMatch(continuationPrompt, /normal baseline before supernatural pressure/);
+  assert.doesNotMatch(continuationPrompt, /what is normal here before the opening event/);
 });
 
 void test("prompt assembly prefers local user prompt overrides", () => {

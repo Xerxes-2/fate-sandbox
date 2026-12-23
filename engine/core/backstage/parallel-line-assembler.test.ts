@@ -25,6 +25,7 @@ void test("assembleParallelLineInput fills fields from state automatically", () 
 
   assert.equal(result.lineId, "caster-ryudou");
   assert.equal(result.timelineId, "fsn");
+  assert.ok(result.genreContract.includes(draft.public.campaign.premise));
   const { startedAt } = draft.public.clock;
   assert.equal(result.timeWindow.start, startedAt);
   assert.equal(Date.parse(result.timeWindow.end) - Date.parse(startedAt), 60 * 60_000);

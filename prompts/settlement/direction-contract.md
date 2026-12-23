@@ -20,22 +20,22 @@ Fields marked `binding` must reach the rendered scene in facts, agency, cause, a
 - `playerAction` (`binding`): the settled player intent as actively performed this turn. Preserve the core meaning while completing reasonable speech, movement, reactions, and minor tactics. Do not turn it into a new major decision, protected disclosure, or irreversible commitment.
 - `resolvedChanges` (`binding`): every settled visible fact that landed this turn. Include time, wounds, mana, money, location, revelation, combat verdict, relationship signal, and cost when relevant. Write what the player should see, hear, feel, or infer.
   - The player reads this list verbatim. Never mention beats, objective or threat ids, or other engine terms; opening or closing a beat is not a change the player sees. Include only what the protagonist perceived, did, or was told this turn. Offscreen events, NPC plans, and what someone will do later stay out, even when they are already settled in state.
-    - Bad: "the detained technician will tell the takeover team about the back door". The protagonist was not there.
-    - Good: "a van with a running generator is parked in the back alley". She can see it.
+    - Bad: "the owner is telling her sister that he will sell the café". The protagonist was not there.
+    - Good: "the café has a closed sign on the door". She can see it.
 - `npcStances` (`player-safe`): one entry per present NPC who acts on their own initiative this turn. Leave out NPCs who only listen or react; omit the field when nobody does.
-  - `stance` is the baseline tone, `wants` the standing desire, and `refusesToSay` the dodged topic, never the secret itself.
+  - `stance` is the baseline tone, and `wants` the standing desire. Add `refusesToSay` only when this NPC is actually dodging a topic this turn: name the topic, never the secret itself. Most NPCs are not hiding anything.
   - `move` (`binding`) is one concrete line, demand, or physical initiative that the NPC uses this turn to pursue `wants`. It must be the NPC's own initiative rather than a reaction to the player or environment.
   - `move` examples:
     - Bad: "reacts to the danger", "walks carefully to save mana", "watches the corridor". These are reactions or scenery.
     - Bad: "pretends to praise the blade while actually reassessing attack range". Keep the private reason in `wants` or `refusesToSay` instead of pre-explaining it for the renderer.
-    - Good: "cuts in over the player to demand a two-minute halt before walking in blind", "tosses out that the steam ahead is thickening, without turning around". These are concrete initiatives the renderer can stage.
+    - Good: "cuts in over the player to demand a two-minute halt", "pushes the last piece of cake across the table and says it was bought for her". These are concrete initiatives the renderer can stage.
 - `npcOmissions` (`binding`, optional): use this field only when the renderer must know that a present NPC cannot or will not act, such as someone unconscious or restrained.
   - Each entry is `{ actorId, reasonCode, playerSafeNote }`.
   - `reasonCode` must be `unconscious`, `watching-silently`, `blocked-by-threat`, or `not-relevant`.
   - `playerSafeNote` contains only the player-perceivable surface, such as "stands silent by the door", never the secret itself.
   - An NPC cannot appear in both `npcStances` and `npcOmissions`. Each `actorId` must exist and be present in the current scene. Establish remote, phone, or dream presence with `set_scene_presence` first.
 - `sensoryAnchors` (`free`): 3 to 5 image anchors such as sound, temperature, distance, object, or posture.
-- `endWindow` (`binding`): the new actionable situation where the scene stops for the player character. Write one pressure, opening, challenge, exposed clue, formation change, route change, or cost. Do not enumerate options or phrase it as A versus B. Candidate actions belong only in `suggestedActions`; the tool rejects menu-shaped `endWindow` text.
+- `endWindow` (`binding`): the new actionable situation where the scene stops for the player character. Write one thing that is now in front of them: a question waiting for an answer, an offer, someone arriving, a job half done, a challenge, a danger, a cost. A calm scene may stop on a calm moment. Do not enumerate options or phrase it as A versus B. Candidate actions belong only in `suggestedActions`; the tool rejects menu-shaped `endWindow` text.
 - `eventWeight`: use `light` for pure transitions or simple confirmations, `normal` by default, and `heavy` for battles, major revelations, or relationship turns needing full process. This is a scene-completeness signal, not a word quota.
 - `canonFacts`: only the canon facts the renderer needs this turn: appearance, voice, ability presentation, relationship boundary, or term mapping.
 - `suggestedActions` (`free`, optional): 1 to 4 candidate player inputs for the `/choice` UI. Each `submitText` is submitted verbatim as a real player message, so write it as the player's own input text. Drop the grammatical subject: write a bare action phrase (「追上去截住她」「先检查祭坛的裂痕」) instead of fixing a pronoun (「我追上去……」「你先检查……」). Omitting the subject keeps each option person-neutral so it never mismatches the player character's identity, perspective, or gender.

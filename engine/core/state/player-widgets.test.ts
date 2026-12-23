@@ -171,7 +171,7 @@ void test("buildHooksMarkdown shows hooks by category", () => {
 void test("buildHooksMarkdown shows empty message", () => {
   const draft = createInitialState();
   const md = buildHooksMarkdown(draft.public);
-  assert.match(md, /暂无追踪/);
+  assert.match(md, /暂时没有未了的事/);
 });
 
 // ─── /journal ────────────────────────────────────────────────────
@@ -230,7 +230,7 @@ void test("buildRecapMarkdown shows campaign overview", () => {
   assert.match(md, /Fate 叙事/);
   assert.ok(md.includes(draft.public.protagonistActorId));
   assert.match(md, /Summoning/);
-  assert.match(md, /当前悬念/);
+  assert.match(md, /### 未了的事/);
   assert.match(md, /柳洞寺结界/);
   assert.match(md, /当前场景/);
 });

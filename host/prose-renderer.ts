@@ -58,6 +58,7 @@ export async function renderProse(input: RenderPassInput): Promise<RenderedProse
     input.digests,
     rendererNameEntries(input.state),
     formatNpcRenderCards(input.state) ?? undefined,
+    input.state.public.campaign.premise,
   );
   const messages =
     input.variantKey === null ? baseMessages : [...baseMessages, rerollRequest(input.variantKey)];

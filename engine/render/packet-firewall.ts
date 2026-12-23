@@ -45,7 +45,9 @@ export function* packetStrings(packet: DirectionPacket): Generator<[path: string
     yield [`npcStances[${i}].stance`, stance.stance];
     yield [`npcStances[${i}].wants`, stance.wants];
     yield [`npcStances[${i}].move`, stance.move];
-    yield [`npcStances[${i}].refusesToSay`, stance.refusesToSay];
+    if (stance.refusesToSay !== undefined) {
+      yield [`npcStances[${i}].refusesToSay`, stance.refusesToSay];
+    }
   }
   for (const [i, omission] of packet.npcOmissions?.entries() ?? []) {
     yield [`npcOmissions[${i}].playerSafeNote`, omission.playerSafeNote];

@@ -117,11 +117,11 @@ const HOOK_STATUS_LABELS: Record<string, string> = {
 };
 
 export function buildHooksMarkdown(publicState: PublicGameState): string {
-  const sections: string[] = ["## 悬念账本", ""];
+  const sections: string[] = ["## 未了的事", ""];
 
   const hooks = publicState.hooks;
   if (hooks.length === 0) {
-    sections.push("暂无追踪中的悬念。");
+    sections.push("暂时没有未了的事。");
     return sections.join("\n").trimEnd();
   }
 
@@ -261,7 +261,7 @@ export function buildRecapMarkdown(publicState: PublicGameState): string {
     (hook) => hook.status === "active" || hook.status === "escalated",
   );
   if (activeHooks.length > 0) {
-    sections.push("### 当前悬念", "");
+    sections.push("### 未了的事", "");
     for (const hook of activeHooks) {
       const label = hook.status === "escalated" ? "⚡" : "🔴";
       sections.push(`- ${label} ${hook.label}`);
