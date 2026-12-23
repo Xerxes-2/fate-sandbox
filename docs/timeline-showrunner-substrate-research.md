@@ -71,7 +71,7 @@ pi-subagents（v0.34.0，`.pi/npm/node_modules/pi-subagents/package.json:3`）sr
 - **(b) 同步 vs 异步 — 成立，但强度低于表述**。backstage 是 detached+unref、隔轮 harvest（`backstage-spawn.ts:59-66`；`tools/settlement/run-parallel-line.ts:38-47`）；showrunner 是前台阻塞工具调用、当回合取回（`execution.ts:191,290`）。但 verdict 的矫正指令本身面向"next turn"（`.pi/agents/timeline-showrunner.md` Audit discipline），story-driver 要求在"回合收尾前"跑检查（`story-driver.md:30`）——即"同回合必须消费"是当前实现形态，不是领域硬需求；异步执行并在下一轮返回待办提醒（backstage obligation 模式，`prompts/settlement/tool-policy.md:57-63`）在领域上也自洽，只是矫正延迟一拍。
 - **(c) `--no-tools` vs `lookup` — 成立**。backstage 子进程零工具（`backstage-spawn.ts:38`）；showrunner 需要 `lookup`（`.pi/agents/timeline-showrunner.md:4`，persona 明示 lookup 是仅有的三个信息源之一，`:54`）。这意味着 showrunner 的 spawn seam 不能照抄 `--no-tools`，要 `-e timeline-ext --no-builtin-tools`。
 
-另有一条重要背景：`context.md:88` 记录过一次 pi API 调查——**领域工具的 `execute` 拿不到 agent-spawn 官方 API，`subagent` 能力本身是模型调用的工具**。这只封死了"引擎经 pi-subagents 同步起子代理"这条路；引擎自己 `child_process.spawn("pi",...)` 不受此限（backstage 已在 `run_parallel_line` 的 execute 里 spawn，`tools/settlement/run-parallel-line.ts:41`）；同步版只是不 detach、await exit 而已。
+另有一条重要背景：`context.md:88`（该文件已删除，见 git 历史）记录过一次 pi API 调查——**领域工具的 `execute` 拿不到 agent-spawn 官方 API，`subagent` 能力本身是模型调用的工具**。这只封死了"引擎经 pi-subagents 同步起子代理"这条路；引擎自己 `child_process.spawn("pi",...)` 不受此限（backstage 已在 `run_parallel_line` 的 execute 里 spawn，`tools/settlement/run-parallel-line.ts:41`）；同步版只是不 detach、await exit 而已。
 
 ---
 

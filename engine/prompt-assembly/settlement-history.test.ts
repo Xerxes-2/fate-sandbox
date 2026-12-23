@@ -74,9 +74,11 @@ void test("folding indexes exactly the dropped turns", () => {
   assert.ok(!kept.includes("行动01"));
 });
 
+function firstKept(total: number): string | undefined {
+  return buildSettlementHistory(turns(total), TURN_SIZE * 8).messages[0]?.text;
+}
+
 void test("the fold point stays put for several turns", () => {
-  const firstKept = (total: number): string | undefined =>
-    buildSettlementHistory(turns(total), TURN_SIZE * 8).messages[0]?.text;
   const points = new Set([10, 11, 12].map(firstKept));
   assert.equal(points.size, 1);
   assert.notEqual([...points][0], "第 01 次输入");

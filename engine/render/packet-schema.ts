@@ -17,7 +17,6 @@ import { isRecord, parseTypeBoxValue, trimStringsDeep } from "../core/utils/type
  */
 
 export const EVENT_WEIGHTS = ["light", "normal", "heavy"] as const;
-export type EventWeight = (typeof EVENT_WEIGHTS)[number];
 
 export const NPC_STANCE_SCHEMA = Type.Object({
   actorId: Type.String({ minLength: 1 }),
@@ -32,12 +31,10 @@ export const NPC_STANCE_SCHEMA = Type.Object({
   /** 该角色本轮绝不说出口的内容。只描述「拒说什么」，禁止把秘密本体写进来。 */
   refusesToSay: Type.String({ minLength: 1 }),
 });
-export type NpcStance = Static<typeof NPC_STANCE_SCHEMA>;
 
 export const SUGGESTED_ACTION_SCHEMA = Type.Object({
   submitText: Type.String({ minLength: 1 }),
 });
-export type SuggestedAction = Static<typeof SUGGESTED_ACTION_SCHEMA>;
 
 /** 重要在场 NPC 本轮不主动行动的结构化理由（枚举）。 */
 export const NPC_OMISSION_REASON_CODES = [
@@ -46,7 +43,6 @@ export const NPC_OMISSION_REASON_CODES = [
   "blocked-by-threat",
   "not-relevant",
 ] as const;
-export type NpcOmissionReasonCode = (typeof NPC_OMISSION_REASON_CODES)[number];
 
 /**
  * 重要在场 NPC 的“本轮静置”声明（binding：渲染器不得把该 NPC 演成主动 beat）。
@@ -57,7 +53,6 @@ export const NPC_OMISSION_SCHEMA = Type.Object({
   reasonCode: stringEnumSchema(NPC_OMISSION_REASON_CODES),
   playerSafeNote: Type.String({ minLength: 1 }),
 });
-export type NpcOmission = Static<typeof NPC_OMISSION_SCHEMA>;
 
 export const RENDER_DIRECTION_PACKET_SCHEMA = Type.Object({
   needsRender: Type.Literal(true),

@@ -97,15 +97,16 @@ void test("the opening thinks longer than later turns, including after rewinding
   await game.close();
 });
 
+const offered = async (debugTools: boolean): Promise<readonly string[]> => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux, new MemoryStorage(), { debugTools });
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, "开局");
+  await game.close();
+  return faux.requests.find((request) => request.pass === "settlement")?.tools ?? [];
+};
+
 void test("state-repair tools reach the model only when the player enables them", async () => {
-  const offered = async (debugTools: boolean): Promise<readonly string[]> => {
-    const faux = createFauxModels();
-    const { game } = await openFauxGame(faux, new MemoryStorage(), { debugTools });
-    faux.script.settlement.push(initializeServant(), submitPacket());
-    await play(game, "开局");
-    await game.close();
-    return faux.requests.find((request) => request.pass === "settlement")?.tools ?? [];
-  };
   const [normal, debug] = await Promise.all([offered(false), offered(true)]);
   assert.ok(normal.includes("commit_turn"));
   assert.deepEqual(debug.filter((name) => !normal.includes(name)).toSorted(), [

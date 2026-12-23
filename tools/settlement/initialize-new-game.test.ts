@@ -34,29 +34,29 @@ void test("initializeNewGameTool initializes human protagonist and persists deta
   );
 });
 
-void test("initializeNewGameTool keeps the preset start unless the player asked for one", () => {
-  const open = (campaign: Record<string, unknown>): string => {
-    resetState();
-    return textOf(
-      initializeNewGameTool({
-        kind: "servant-protagonist",
-        campaign: { presetId: "fsf_2008_snowfield", ...campaign },
-        protagonist: {
-          actorId: "servant-saber",
-          internalName: "Saber",
-          publicIdentity: "刚现界的 Saber",
-          apparentAge: "青年",
-          outfit: { label: "战斗礼装", details: "轻甲。" },
-          demeanor: "克制。",
-          className: "Saber",
-          trueNameDisplay: "Saber",
-          trueNameStatus: "hidden",
-        },
-        reason: "验证开局时间",
-      }),
-    );
-  };
+const open = (campaign: Record<string, unknown>): string => {
+  resetState();
+  return textOf(
+    initializeNewGameTool({
+      kind: "servant-protagonist",
+      campaign: { presetId: "fsf_2008_snowfield", ...campaign },
+      protagonist: {
+        actorId: "servant-saber",
+        internalName: "Saber",
+        publicIdentity: "刚现界的 Saber",
+        apparentAge: "青年",
+        outfit: { label: "战斗礼装", details: "轻甲。" },
+        demeanor: "克制。",
+        className: "Saber",
+        trueNameDisplay: "Saber",
+        trueNameStatus: "hidden",
+      },
+      reason: "验证开局时间",
+    }),
+  );
+};
 
+void test("initializeNewGameTool keeps the preset start unless the player asked for one", () => {
   // 顶层 startedAt 不再是字段：模型自己挑的日期不会生效。
   const byPreset = open({ startedAt: "2008-10-18T05:40:00Z" });
   assert.equal(getState().public.clock.currentAt, "2008-06-03T03:00:00.000Z");

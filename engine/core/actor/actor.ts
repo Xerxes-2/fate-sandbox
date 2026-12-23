@@ -12,11 +12,6 @@ import { deleteSecretActorState } from "../secrets/secret-actor-state.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 import { scenePresenceWithProtagonist } from "./actor-presence.ts";
 
-export interface UpsertActorInput {
-  actor: PublicActorState;
-  reason: string;
-}
-
 export type {
   ActorRegistryInput,
   PublicNpcInput,

@@ -119,7 +119,8 @@ type SceneResult = {
 
 // ✅ 合格
 type SceneResult =
-  { kind: "success"; settlement: Settlement; events: Event[] } | { kind: "failure"; error: string };
+  | { kind: "success"; settlement: Settlement; events: Event[] }
+  | { kind: "failure"; error: string };
 ```
 
 ---
@@ -296,6 +297,7 @@ function handleTurn(state: State, _turnIndex: number): void {
 
 ```ts
 import type { State, StatusSnapshot } from "./types";
+
 import { patchState } from "./state";
 ```
 

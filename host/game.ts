@@ -25,6 +25,7 @@ import {
   UserEntry,
 } from "@earendil-works/pi-durable";
 
+import { beginTurnTrace } from "../engine/debug/api-trace.ts";
 import {
   openingInvocation,
   parseOpeningRequest,
@@ -318,6 +319,7 @@ export class Game {
     if ((await this.#active.agent(context)).thinkingLevel !== thinkingLevel) {
       await this.#active.configure({ thinkingLevel }, context);
     }
+    beginTurnTrace(new Date().toISOString());
     await this.#active.submit({ type: "input", content, whenBusy: "reject" }, context);
   }
 

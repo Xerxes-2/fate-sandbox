@@ -36,7 +36,7 @@ export function beginTurnTrace(turnLabel: string): void {
   passBCounter = 0;
   try {
     mkdirSync(DEBUG_DIR, { recursive: true });
-    // 只清本轮 LLM 输入快照（passA-*/passB-*）；compaction.md 是产物，跨轮（含 retry）保留。
+    // 只清本轮 LLM 输入快照（passA-*/passB-*）。
     for (const file of readdirSync(DEBUG_DIR)) {
       if (/^pass[AB]-\d+\.md$/u.test(file)) {
         rmSync(join(DEBUG_DIR, file), { force: true });
@@ -77,23 +77,6 @@ export function dumpPassB(
     systemPrompt,
     normalized,
   );
-}
-
-/** 接管压缩产物导出（确定性结算索引）。 */
-export function dumpCompaction(summary: string, meta: Record<string, unknown>): void {
-  if (!isApiTraceEnabled()) {
-    return;
-  }
-  try {
-    mkdirSync(DEBUG_DIR, { recursive: true });
-    const stamped = { capturedAt: new Date().toISOString(), ...meta };
-    writeFileSync(
-      join(DEBUG_DIR, "compaction.md"),
-      `# 确定性压缩产物\n\n\`${JSON.stringify(stamped)}\`\n\n---\n\n${summary}\n`,
-    );
-  } catch {
-    // debug 落盘失败不影响游戏流程。
-  }
 }
 
 function writeTrace(

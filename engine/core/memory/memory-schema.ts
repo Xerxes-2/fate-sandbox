@@ -67,7 +67,6 @@ export const DAILY_EVENT_KINDS = [
   "observation",
 ] as const;
 export const DAILY_EVENT_KIND_SCHEMA = stringEnumSchema(DAILY_EVENT_KINDS);
-export type DailyEventKind = Static<typeof DAILY_EVENT_KIND_SCHEMA>;
 
 export const MEMORY_EVENT_KINDS = [
   "pin-fact",

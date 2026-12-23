@@ -18,6 +18,8 @@ import { Game, type ThinkingPlan } from "./game.ts";
 // 状态仓在 node --test 下会提供默认槽，让引擎单测不必绑定作用域。宿主测试要的正是
 // 真实行为：作用域外访问 Game State 必须失败。
 delete process.env["NODE_TEST_CONTEXT"];
+// 上一行也会打开 API 追踪；测试不得改写玩家的 runtime/debug。
+process.env["FATE_DEBUG_API"] = "0";
 
 export type FauxPass = "settlement" | "render" | "digest" | "director" | "showrunner";
 

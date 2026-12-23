@@ -405,7 +405,7 @@ opt-in-at-firewall-cost probe, not the fsn path.
 ## Files in this spike
 
 - `spikes/pi-actors/parallel_line.json` — the v2 async recipe (hermetic `pi -p
---no-tools --no-approve --no-context-files`, durable `--session-dir`).
+  --no-tools --no-approve --no-context-files`, durable `--session-dir`).
 - `spikes/pi-actors/sample-backstage-prompt.md` — a ready, self-contained test
   prompt (safe projection + ParallelLineInput + "output bare JSON").
 - `.pi/settings.json` — adds `npm:@llblab/pi-actors` (spike-only).

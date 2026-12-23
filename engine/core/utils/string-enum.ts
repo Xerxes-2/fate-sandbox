@@ -19,18 +19,6 @@ export function assertOneOfString<const T extends readonly string[]>(
   throw new Error(formatOneOfStringError(value, allowed, fieldName, options));
 }
 
-export function assertOptionalOneOfString<const T extends readonly string[]>(
-  value: unknown,
-  allowed: T,
-  fieldName: string,
-  options: StringEnumErrorOptions = {},
-): T[number] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  return assertOneOfString(value, allowed, fieldName, options);
-}
-
 function formatOneOfStringError(
   value: unknown,
   allowed: readonly string[],

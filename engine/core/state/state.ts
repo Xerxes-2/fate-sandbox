@@ -1,11 +1,8 @@
 import type { Static } from "typebox";
 
 import type {
-  CAMPAIGN_STATE_SCHEMA,
-  CLOCK_STATE_SCHEMA,
   PUBLIC_GAME_STATE_SCHEMA,
   SECRET_GAME_STATE_SCHEMA,
-  STATE_META_SCHEMA,
   STATE_SCHEMA,
   TURN_LOG_ENTRY_SCHEMA,
   TURN_OBLIGATION_KINDS,
@@ -157,11 +154,8 @@ export type {
 } from "./state-enum-schemas.ts";
 
 export type GameState = Static<typeof STATE_SCHEMA>;
-export type StateMeta = Static<typeof STATE_META_SCHEMA>;
 export type PublicGameState = Static<typeof PUBLIC_GAME_STATE_SCHEMA>;
 export type SecretGameState = Static<typeof SECRET_GAME_STATE_SCHEMA>;
-export type CampaignState = Static<typeof CAMPAIGN_STATE_SCHEMA>;
-export type ClockState = Static<typeof CLOCK_STATE_SCHEMA>;
 export type TurnTimePolicy = Static<typeof TURN_TIME_POLICY_STATE_SCHEMA>;
 export type TurnLogEntry = Static<typeof TURN_LOG_ENTRY_SCHEMA>;
 export type TurnObligationKind = (typeof TURN_OBLIGATION_KINDS)[number];

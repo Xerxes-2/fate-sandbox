@@ -190,4 +190,3 @@ export const FATE_PARAM_KEYS = [
   "noblePhantasm",
 ] as const;
 export const FATE_PARAM_KEY_SCHEMA = stringEnumSchema(FATE_PARAM_KEYS);
-export type FateParamKey = Static<typeof FATE_PARAM_KEY_SCHEMA>;
