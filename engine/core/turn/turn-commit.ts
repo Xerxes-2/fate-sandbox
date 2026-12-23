@@ -10,7 +10,7 @@ import type { TurnCommitEvent } from "./turn-event-schema.ts";
 import { updateActorCondition } from "../actor/actor-condition.ts";
 import { setScenePresence } from "../actor/actor.ts";
 import { updateServantForm } from "../actor/servant.ts";
-import { collectBackstageDueNotices } from "../backstage/faction-clock.ts";
+import { collectDueNotices } from "../backstage/scheduled-event.ts";
 import { updateEconomy } from "../economy/economy.ts";
 import { recordMemory } from "../memory/memory.ts";
 import { updateScene } from "../scene/scene.ts";
@@ -90,7 +90,7 @@ function collectWarnings(draft: State, input: TurnCommitInput): string[] {
   const warnings: string[] = [];
   warnings.push(...collectPacingWarnings(input));
   // 幕后待办：时间推进越过 dueAt / 时钟填满时，engine 直接在返回值里提醒（backlog #3）
-  warnings.push(...collectBackstageDueNotices(draft));
+  warnings.push(...collectDueNotices(draft));
   return warnings;
 }
 

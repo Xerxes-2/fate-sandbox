@@ -45,16 +45,8 @@ void test("open obligations are surfaced with the hard-block warning", () => {
   assert.match(brief, /硬阻断/);
 });
 
-void test("faction clocks and scheduled events remain discoverable without tool receipts", () => {
+void test("scheduled events remain discoverable without tool receipts", () => {
   const state = createInitialState();
-  state.secrets.factionClocks.push({
-    id: "clock-church",
-    factionId: "church",
-    label: "完成封锁",
-    filled: 4,
-    size: 4,
-    visibility: "hidden",
-  });
   state.secrets.scheduledEvents.push({
     id: "scheduled-contact",
     dueAt: state.public.clock.currentAt,
@@ -63,9 +55,7 @@ void test("faction clocks and scheduled events remain discoverable without tool 
 
   const brief = buildBackstageGmBrief(state, new Map());
 
-  assert.match(brief, /clock-church｜完成封锁/);
-  assert.match(brief, /scheduled-contact｜dueAt=/);
-  assert.match(brief, /阵营时钟已填满/);
-  assert.match(brief, /幕后倒计时已到期/);
+  assert.match(brief, /scheduled-contact｜.*｜联络人抵达/);
+  assert.match(brief, /幕后定时事件已到期/);
   assert.match(brief, /resolve-due/);
 });

@@ -4,7 +4,6 @@ import {
   ISO_INSTANT_SCHEMA,
   NON_EMPTY_STRING_ARRAY_SCHEMA,
   NON_EMPTY_STRING_SCHEMA,
-  NON_NEGATIVE_INTEGER_SCHEMA,
   nullable,
 } from "../state/schema-primitives.ts";
 import {
@@ -15,7 +14,7 @@ import {
 
 /**
  * Backstage 状态树 schema（自 state-schema.ts 分拆而来）：
- * offscreen 事件账本、阵营时钟、到期事件、义务/复盘/压力/导演运行。
+ * offscreen 事件账本、定时事件、义务/复盘/导演运行。
  * 状态类型在 backstage-state.ts 从这里派生，schema 是唯一事实源。
  */
 
@@ -39,17 +38,6 @@ export const OFFSCREEN_EVENT_SCHEMA = Type.Object({
   createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,
   pressureType: NON_EMPTY_STRING_SCHEMA,
   pressureSlotId: nullable(NON_EMPTY_STRING_SCHEMA),
-});
-
-export const FACTION_CLOCK_VISIBILITIES = ["hidden", "leaked"] as const;
-
-export const FACTION_CLOCK_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  factionId: NON_EMPTY_STRING_SCHEMA,
-  label: NON_EMPTY_STRING_SCHEMA,
-  filled: NON_NEGATIVE_INTEGER_SCHEMA,
-  size: Type.Integer({ minimum: 2, maximum: 12 }),
-  visibility: stringEnumSchema(FACTION_CLOCK_VISIBILITIES),
 });
 
 export const SCHEDULED_EVENT_SCHEMA = Type.Object({

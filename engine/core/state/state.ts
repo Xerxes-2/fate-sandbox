@@ -72,7 +72,6 @@ export type {
   BackstageResolutionOutcome,
   BackstageReviewEntry,
   BackstageTrigger,
-  FactionClock,
   ScheduledEvent,
 } from "../backstage/backstage-state.ts";
 export type {

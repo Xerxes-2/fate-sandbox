@@ -15,7 +15,6 @@ import {
   BACKSTAGE_OBLIGATION_SCHEMA,
   BACKSTAGE_RUN_SCHEMA,
   BACKSTAGE_REVIEW_ENTRY_SCHEMA,
-  FACTION_CLOCK_SCHEMA,
   OFFSCREEN_EVENT_SCHEMA,
   SCHEDULED_EVENT_SCHEMA,
 } from "../backstage/backstage-state-schema.ts";
@@ -156,9 +155,7 @@ export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   campaignSecrets: Type.Array(SECRET_CAMPAIGN_FACT_SCHEMA),
   secretEventLog: Type.Array(SECRET_EVENT_MEMORY_SCHEMA),
   offscreenEventLog: Type.Array(OFFSCREEN_EVENT_SCHEMA),
-  /** BITD 式阵营进度钟：世界不为玩家暂停的机械载体 */
-  factionClocks: Type.Array(FACTION_CLOCK_SCHEMA),
-  /** 到期义务：越过 dueAt 后 canonical commit 会在返回值里列出待处理项 */
+  /** 幕后定时事件：越过 dueAt 后 canonical commit 会在返回值里列出待处理项 */
   scheduledEvents: Type.Array(SCHEDULED_EVENT_SCHEMA),
   /** 玩家未确认的关系信号与误判，只给 GM/private resolve/subagent 使用 */
   relationshipSignals: Type.Array(RELATIONSHIP_SIGNAL_SCHEMA),
@@ -279,17 +276,6 @@ function assertStateInvariants(state: State): void {
   assertSecretActorStateInvariants(state, actors);
   assertRelationshipSignalInvariants(state, actors);
   assertActorImpressionInvariants(state, actors);
-  assertFactionClockInvariants(state);
-}
-
-function assertFactionClockInvariants(state: State): void {
-  for (const clock of state.secrets.factionClocks) {
-    if (clock.filled > clock.size) {
-      throw new Error(
-        `非法 faction clock ${clock.id}: filled(${clock.filled}) 不能大于 size(${clock.size})。`,
-      );
-    }
-  }
 }
 
 function assertActorRegistryInvariants(actors: ActorRegistry): void {

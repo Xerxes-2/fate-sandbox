@@ -5,7 +5,7 @@
 Three classes of GM discipline live in state-backed ledgers rather than prompt instructions:
 
 - `public.obligations` records required adjudications. Events such as `resolve_combat_exchange` register state changes that must land. Domain events settle them in FIFO order, and `commit_turn` or `progress_scene_beat` rejects the commit while any obligation remains open.
-- `secrets.factionClocks` and `scheduledEvents` record offscreen progress. Canonical commit results remind the GM when an item is due or filled.
+- `secrets.scheduledEvents` records offscreen events with a due time, set through `update_hook`. Canonical commit results remind the GM when one is due.
 - `public.hooks` records mystery-hook lifecycle through `update_hook`, limits active pressure hooks to two, and requires novelty whenever a hook returns.
 
 ## Rationale

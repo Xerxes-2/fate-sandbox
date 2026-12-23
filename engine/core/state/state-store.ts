@@ -182,7 +182,6 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       campaignSecrets: [],
       secretEventLog: [],
       offscreenEventLog: [],
-      factionClocks: [],
       scheduledEvents: [],
       relationshipSignals: [],
       backstageObligations: [],

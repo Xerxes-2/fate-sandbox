@@ -7,7 +7,6 @@ import { buildGmBrief } from "../engine/core/state/public-projection.ts";
 import { cloneState, commitState, getState, resetState } from "../engine/core/state/state-store.ts";
 import { commitTurnTool } from "../tools/settlement/commit-turn.ts";
 import { initializeNewGameTool } from "../tools/settlement/initialize-new-game.ts";
-import { manageFactionClockTool } from "../tools/settlement/manage-faction-clock.ts";
 import { recallMemoryTool } from "../tools/settlement/recall-memory.ts";
 import { recordOffscreenEventTool } from "../tools/settlement/record-offscreen-event.ts";
 import { resolveCombatExchangeTool } from "../tools/settlement/resolve-combat-exchange.ts";
@@ -224,22 +223,13 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   });
   assert.equal(getState().secrets.backstageObligations.length, 0);
 
-  // ---- 悬念账本 + 阵营时钟 ----
+  // ---- 悬念账本 + 幕后定时事件 ----
   const hookText = textOf(updateHookTool({ kind: "open", label: "监督者的私心" }));
   const hookId = /hook-[\w-]+/u.exec(hookText)?.[0];
   assert.ok(hookId, `无法从 update_hook 输出提取 hookId：${hookText}`);
   updateHookTool({ kind: "surface", hookId, novelty: "言峰深夜出现在商店街尽头。" });
-  manageFactionClockTool({
-    kind: "upsert-clock",
-    factionId: "caster-line",
-    label: "大结界完成度",
-    size: 4,
-    visibility: "hidden",
-  });
-  const clockId = getState().secrets.factionClocks[0]?.id;
-  assert.ok(clockId);
-  manageFactionClockTool({ kind: "advance-clock", clockId, ticks: 1, reason: "柳洞寺结界加固。" });
-  assert.equal(getState().secrets.factionClocks[0]?.filled, 1);
+  updateHookTool({ kind: "schedule", dueInMinutes: 720, summary: "柳洞寺大结界完成" });
+  assert.equal(getState().secrets.scheduledEvents.length, 1);
 
   // ---- NPC 主动性 / 认知边界 / 关系信号 ----
   updateNpcTool({

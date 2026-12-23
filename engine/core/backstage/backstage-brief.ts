@@ -14,8 +14,8 @@
 import type { ParallelLineOutput, State } from "../state/state.ts";
 
 import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
-import { collectBackstageDueNotices } from "./faction-clock.ts";
 import { undisclosedNames, undisclosedOffscreenFacts } from "./offscreen-knowledge.ts";
+import { collectDueNotices, formatScheduledEvent } from "./scheduled-event.ts";
 
 /** 只限制展示条数；拦截对所有未公开事实生效。 */
 const UNDISCLOSED_FACT_LIMIT = 12;
@@ -23,7 +23,6 @@ const UNDISCLOSED_FACT_LIMIT = 12;
 export function buildBackstageGmBrief(state: State, results: BackstageResults): string {
   const obligations = state.secrets.backstageObligations;
   const { running, ready, failed } = groupBackstageRuns(state, results);
-  const clocks = state.secrets.factionClocks;
   const scheduledEvents = state.secrets.scheduledEvents;
 
   const lines: string[] = [];
@@ -51,23 +50,14 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
     );
   }
 
-  if (clocks.length > 0) {
-    lines.push(`阵营时钟 ${clocks.length} 个：`);
-    for (const clock of clocks) {
-      lines.push(
-        `- ${clock.id}｜${clock.label}｜faction=${clock.factionId}｜${clock.filled}/${clock.size}｜visibility=${clock.visibility}`,
-      );
-    }
-  }
-
   if (scheduledEvents.length > 0) {
     lines.push(`幕后定时事件 ${scheduledEvents.length} 个：`);
     for (const event of scheduledEvents) {
-      lines.push(`- ${event.id}｜dueAt=${event.dueAt}｜${event.summary}`);
+      lines.push(`- ${formatScheduledEvent(state, event)}`);
     }
   }
 
-  lines.push(...collectBackstageDueNotices(state));
+  lines.push(...collectDueNotices(state));
 
   const hiddenNames = undisclosedNames(state);
   if (hiddenNames.length > 0) {

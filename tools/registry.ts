@@ -10,7 +10,6 @@ import { configureCampaignToolDefinition } from "./settlement/configure-campaign
 import { discloseOffscreenFactToolDefinition } from "./settlement/disclose-offscreen-fact.ts";
 import { getStatusToolDefinition } from "./settlement/get-status.ts";
 import { initializeNewGameToolDefinition } from "./settlement/initialize-new-game.ts";
-import { manageFactionClockToolDefinition } from "./settlement/manage-faction-clock.ts";
 import { privateResolveToolDefinition } from "./settlement/private-resolve.ts";
 import { recallMemoryToolDefinition } from "./settlement/recall-memory.ts";
 import { recordMemoryToolDefinition } from "./settlement/record-memory.ts";
@@ -38,7 +37,6 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   recordMemoryToolDefinition,
   recordOffscreenEventToolDefinition,
   discloseOffscreenFactToolDefinition,
-  manageFactionClockToolDefinition,
   retireActorToolDefinition,
   recallMemoryToolDefinition,
   updateNpcToolDefinition,
