@@ -61,6 +61,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 想重新开局，就回到第一次行动之前，或者新建一个存档。
 
+存档列表里可以重命名或删除存档。删除会连同所有分支一起清掉，无法恢复。
+
 ## New to Fate?
 
 可以玩。推荐选择“新手模式”：普通人或穿越者视角进入异常，让玩家角色和玩家本人一起理解魔术世界。

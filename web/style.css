@@ -131,13 +131,59 @@ a {
   border-top: 1px solid var(--line);
 }
 
+#saves li {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+}
+
 #saves a {
   display: flex;
+  flex: 1;
   justify-content: space-between;
   gap: 1rem;
+  min-width: 0;
   padding: 0.8rem 0.2rem;
-  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
   text-decoration: none;
+}
+
+#saves time {
+  flex: none;
+}
+
+#saves li > button {
+  flex: none;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+#saves li > button:hover {
+  color: var(--seal);
+}
+
+#saves form {
+  display: flex;
+  flex: 1;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.5rem 0;
+}
+
+#saves form > :first-child {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#saves form > button {
+  flex: none;
 }
 
 #saves a:hover {

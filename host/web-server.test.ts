@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +23,7 @@ import { createWebServer } from "./web-server.ts";
 
 interface TestServer {
   origin: string;
+  directory: string;
   port: number;
   faux: FauxModels;
 }
@@ -48,7 +49,7 @@ async function withServer(run: (server: TestServer) => Promise<void>): Promise<v
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 监听 TCP 端口时 address() 必为 AddressInfo。
   const { port } = server.address() as AddressInfo;
   try {
-    await run({ origin: `http://127.0.0.1:${port}`, port, faux });
+    await run({ origin: `http://127.0.0.1:${port}`, directory, port, faux });
   } finally {
     server.closeAllConnections();
     server.close();
@@ -151,6 +152,63 @@ void test("bad input and unknown saves fail with a readable message", async () =
     assert.equal(empty.status, 409);
     assert.match(await empty.text(), /不能为空/u);
     assert.equal((await post(`${origin}/api/games/${id}/rewind`, { inputId: 9999 })).status, 409);
+  });
+});
+
+void test("renaming a save updates the lobby and pages that have it open", async () => {
+  await withServer(async ({ origin }) => {
+    const id = await createGame(origin);
+    const events = await fetch(`${origin}/api/games/${id}/events`);
+    assert.ok(events.body);
+    assert.equal((await post(`${origin}/api/games/${id}/rename`, { title: " 晴天 " })).status, 200);
+    let received = "";
+    const decoder = new TextDecoder();
+    for await (const chunk of events.body) {
+      received += decoder.decode(chunk, { stream: true });
+      if (received.includes('"title":"晴天"')) {
+        break;
+      }
+    }
+    assert.match(await (await fetch(`${origin}/api/lobby`)).text(), /"title":"晴天"/u);
+
+    const blank = await post(`${origin}/api/games/${id}/rename`, { title: " " });
+    assert.equal(blank.status, 409);
+    assert.equal((await post(`${origin}/api/games/nope/rename`, { title: "x" })).status, 409);
+  });
+});
+
+void test("deleting a save mid-turn stops it, ends its streams, and removes its files", async () => {
+  await withServer(async ({ origin, directory, faux }) => {
+    const id = await createGame(origin);
+    const kept = await createGame(origin);
+    const events = await fetch(`${origin}/api/games/${id}/events`);
+    faux.script.settlement.push(async () => {
+      await setTimeout(100);
+      return initializeServant();
+    });
+    assert.equal((await post(`${origin}/api/games/${id}/submit`, { text: "开局" })).status, 200);
+
+    assert.equal((await post(`${origin}/api/games/${id}/delete`, {})).status, 200);
+    // 流不结束的话，这里会一直等下去。
+    await events.text();
+    assert.deepEqual(
+      (await readdir(directory)).filter((name) => name.startsWith(id)),
+      [],
+    );
+    const lobby = await (await fetch(`${origin}/api/lobby`)).text();
+    assert.ok(!lobby.includes(id) && lobby.includes(kept));
+    assert.equal((await fetch(`${origin}/api/games/${id}/events`)).status, 409);
+    assert.equal((await post(`${origin}/api/games/${id}/delete`, {})).status, 409);
+  });
+});
+
+void test("a save that cannot be opened can still be renamed and deleted", async () => {
+  await withServer(async ({ origin, directory }) => {
+    await writeFile(join(directory, "broken.sqlite"), "not a database");
+    assert.equal((await fetch(`${origin}/api/games/broken/events`)).status, 500);
+    assert.equal((await post(`${origin}/api/games/broken/rename`, { title: "坏档" })).status, 200);
+    assert.equal((await post(`${origin}/api/games/broken/delete`, {})).status, 200);
+    assert.deepEqual(await readdir(directory), ["titles.json"]);
   });
 });
 

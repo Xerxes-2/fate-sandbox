@@ -109,6 +109,8 @@ Rewriting and going back open a new branch. The 分支 tab switches between them
 
 To start over, go back to before the first action, or create a new save.
 
+The save list lets you rename (重命名) or delete (删除) a save. Deleting removes every branch and cannot be undone.
+
 ## Worldlines
 
 The opening form offers 20 presets:

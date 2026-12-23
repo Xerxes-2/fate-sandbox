@@ -76,6 +76,8 @@ export class Game {
   readonly #renderTask: RenderTask;
   readonly #progress: Map<ConversationId, RenderProgress>;
   readonly #listeners: Set<() => void>;
+  readonly #closing = new AbortController();
+  #title: string;
   #active: Conversation;
   #queue: Promise<unknown> = Promise.resolve();
 
@@ -90,6 +92,7 @@ export class Game {
   }) {
     this.id = parts.options.id;
     this.#options = parts.options;
+    this.#title = parts.options.title;
     this.#harness = parts.harness;
     this.#slots = parts.slots;
     this.#renderTask = parts.renderTask;
@@ -160,6 +163,16 @@ export class Game {
     return new Game({ options, harness, ...fate, progress, listeners, active });
   }
 
+  /** 存档关闭时触发；之后不会再有通知，也不能再读取。 */
+  get closed(): AbortSignal {
+    return this.#closing.signal;
+  }
+
+  rename(title: string): void {
+    this.#title = title;
+    this.#notify();
+  }
+
   /** 任何可见内容可能变化时回调；调用方自行合并频繁通知。 */
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
@@ -182,7 +195,7 @@ export class Game {
         : await this.#slots.open(this.#harness, active.id, context);
     return buildGameView({
       id: this.id,
-      title: this.#options.title,
+      title: this.#title,
       model: agent.model === undefined ? "" : `${agent.model.provider}/${agent.model.modelId}`,
       activeBranch: active.id,
       branches: game?.branches ?? [],
@@ -308,7 +321,14 @@ export class Game {
 
   async close(context: Context = BACKGROUND_CONTEXT): Promise<void> {
     this.#listeners.clear();
+    this.#closing.abort();
     await this.#harness.close(context);
+  }
+
+  #notify(): void {
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 
   async #assertIdle(context: Context): Promise<void> {

@@ -112,12 +112,29 @@ async function route(
     }
     const [, id, action] = /^\/api\/games\/([a-z0-9-]+)\/([a-z]+)$/u.exec(pathname) ?? [];
     if (id !== undefined && action !== undefined) {
-      await runAction(await options.library.get(id), action, body);
+      await runSaveAction(options.library, id, action, body);
       sendJson(response, 200, {});
       return;
     }
   }
   throw new HttpError(404, "没有这个地址。");
+}
+
+/** 改名和删除不打开存档，所以对打不开的存档也有效。 */
+async function runSaveAction(
+  library: GameLibrary,
+  id: string,
+  action: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  switch (action) {
+    case "rename":
+      return library.rename(id, stringField(body, "title"));
+    case "delete":
+      return library.remove(id);
+    default:
+      return runAction(await library.get(id), action, body);
+  }
 }
 
 async function runAction(game: Game, action: string, body: Record<string, unknown>): Promise<void> {
@@ -167,8 +184,12 @@ async function streamGame(
     "cache-control": "no-store",
   });
   const sent = { game: "", status: "" };
+  let closed = false;
   const push = async (): Promise<void> => {
     const { status, ...rest } = await game.view();
+    if (closed) {
+      return;
+    }
     for (const [event, value] of [
       ["game", rest],
       ["status", status],
@@ -183,7 +204,6 @@ async function streamGame(
 
   let dirty = false;
   let timer: NodeJS.Timeout | undefined;
-  let closed = false;
   const schedule = (): void => {
     dirty = true;
     if (timer !== undefined || closed) {
@@ -207,12 +227,19 @@ async function streamGame(
   };
   const unsubscribe = game.subscribe(schedule);
   const heartbeat = setInterval(() => response.write(": ping\n\n"), HEARTBEAT_MS);
-  response.on("close", () => {
+  const stop = (): void => {
     closed = true;
     unsubscribe();
     clearInterval(heartbeat);
     clearTimeout(timer);
-  });
+    game.closed.removeEventListener("abort", end);
+  };
+  const end = (): void => {
+    stop();
+    response.end();
+  };
+  response.on("close", stop);
+  game.closed.addEventListener("abort", end);
   await push();
 }
 

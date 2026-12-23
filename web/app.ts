@@ -4,6 +4,7 @@ import type { LobbyView } from "../host/web-server.ts";
 import { renderMarkdown } from "./markdown.ts";
 
 type GameContent = Omit<GameView, "status">;
+type SaveSummary = LobbyView["games"][number];
 
 const START_COMMAND = /^\/skill:start-game\s+/u;
 const CANON_RELATION_HINTS: Partial<Record<string, string>> = {
@@ -219,14 +220,95 @@ function renderSaves(view: LobbyView): void {
   }
   saves.replaceChildren(
     ...view.games.map((game) => {
-      const link = node("a", game.title);
-      link.href = `#${game.id}`;
-      link.append(timeElement(game.updatedAt));
       const item = node("li");
-      item.append(link);
+      renderSave(item, game);
       return item;
     }),
   );
+}
+
+function renderSave(item: HTMLLIElement, game: SaveSummary): void {
+  const link = node("a", game.title);
+  link.href = `#${game.id}`;
+  link.append(timeElement(game.updatedAt));
+  const rename = actionButton("重命名", () => {
+    const field = node("input");
+    field.value = game.title;
+    field.maxLength = createTitle.maxLength;
+    field.ariaLabel = `「${game.title}」的新名字`;
+    editSave(item, game, {
+      content: field,
+      confirm: "保存",
+      focus: field,
+      run: () => changeSave(game.id, "rename", { title: field.value }),
+      restore: 0,
+    });
+    field.select();
+  });
+  rename.ariaLabel = `重命名「${game.title}」`;
+  const remove = actionButton("删除", () => {
+    editSave(item, game, {
+      content: node("p", `删除「${game.title}」？所有分支都会一起删除，无法恢复。`),
+      confirm: "删除",
+      run: () => changeSave(game.id, "delete"),
+      restore: 1,
+    });
+  });
+  remove.ariaLabel = `删除「${game.title}」`;
+  item.replaceChildren(link, rename, remove);
+}
+
+interface SaveEdit {
+  content: HTMLElement;
+  confirm: string;
+  /** 缺省落在「取消」上，免得误按回车就删掉。 */
+  focus?: HTMLElement;
+  run: () => Promise<void>;
+  /** 取消后焦点回到这一行的第几个按钮。 */
+  restore: number;
+}
+
+/** 就地把一行存档换成表单；取消或按 Esc 恢复原样。 */
+function editSave(item: HTMLLIElement, game: SaveSummary, edit: SaveEdit): void {
+  const form = node("form");
+  const confirm = node("button", edit.confirm);
+  confirm.type = "submit";
+  const close = (): void => {
+    renderSave(item, game);
+    item.querySelectorAll("button")[edit.restore]?.focus();
+  };
+  const cancel = actionButton("取消", close);
+  form.append(edit.content, confirm, cancel);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    confirm.disabled = true;
+    void edit.run().finally(() => {
+      confirm.disabled = false;
+    });
+  });
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.isComposing) {
+      close();
+    }
+  });
+  item.replaceChildren(form);
+  (edit.focus ?? cancel).focus();
+}
+
+async function changeSave(
+  id: string,
+  action: "rename" | "delete",
+  body: Record<string, unknown> = {},
+): Promise<void> {
+  if ((await request(`/api/games/${id}/${action}`, body)) === undefined) {
+    return;
+  }
+  const view = await request<LobbyView>("/api/lobby");
+  if (view !== undefined) {
+    renderSaves(view);
+    // 表单已经不在了；焦点落到改过的那一行，删掉的话回到新建框。
+    (saves.querySelector<HTMLElement>(`a[href="#${id}"]`) ?? createTitle).focus();
+  }
 }
 
 /** 可选的原作人物随世界线和立场变化。 */
