@@ -2,7 +2,7 @@
 
 [中文说明](README_ZH.md)
 
-A local interactive narrative runtime for TYPE-MOON settings, built on the pi coding agent.
+A local interactive narrative runtime for TYPE-MOON settings, played in the browser and built on `pi-durable`.
 
 `fate-sandbox` treats the language model as an unreliable planner rather than a state store. A deterministic TypeScript engine validates domain events, advances time, protects hidden information, and records an auditable turn history. The model handles decisions and prose; the engine owns the game state.
 
@@ -30,9 +30,9 @@ The runtime enforces the boundaries that prompts cannot guarantee:
 - **Auditable time.** Every canonical turn carries an elapsed-time or travel envelope and records its start and end timestamps.
 - **Public and hidden state.** Public facts, protagonist knowledge, and hidden canonical facts remain separate. The renderer cannot reveal an unrevealed name or Noble Phantasm through prose alone.
 - **Atomic settlement.** A failed event rejects the turn batch instead of leaving a partially updated world.
-- **Versioned persistence.** Persisted state crosses schema versions through linear migrations before gameplay code can read it.
-- **Isolated background workers.** The backstage director and showrunner audit run in engine-owned `pi -p` subprocesses. Their bare JSON output must pass engine schemas before the main runtime accepts it.
-- **Recoverable interaction.** Rerendering preserves settled facts, while input rollback restores the matching state snapshot and removes the abandoned session branch.
+- **Versioned persistence.** Saved state is a versioned document, validated against one schema before gameplay code can read it.
+- **Isolated background workers.** The backstage director and showrunner audit run in isolated contexts with no access to game state. Their bare JSON output must pass engine schemas before the main runtime accepts it.
+- **Recoverable interaction.** Rerendering preserves settled facts, and rolling back restores the matching state. Both open a new branch and keep the old one. A save closed mid-turn resumes where it stopped.
 
 The repository currently uses strict TypeScript, oxlint with type-aware rules, oxfmt, and a deterministic Node test suite. Run all four quality gates with:
 
@@ -42,23 +42,24 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 
 ### Repository map
 
-| Path                      | Responsibility                                                                                     |
-| ------------------------- | -------------------------------------------------------------------------------------------------- |
-| `engine/core/`            | State, turns, scenes, actors, economy, memory, secrets, backstage work, and showrunner audit       |
-| `engine/prompt-assembly/` | Settlement/render prompt assembly and preset loading                                               |
-| `tools/`                  | GM-facing domain-event tools and world-data lookup                                                 |
-| `prompts/settlement/`     | Settlement policy, world boundaries, tool routing, and direction contract                          |
-| `prompts/render/`         | Rendering protocol, prose rules, and output contract                                               |
-| `extensions/`             | pi UI panels, compaction policy, rerender/rollback integration, and audit lookup surface           |
-| `skills/start-game/`      | New-game and character-creation state machine                                                      |
-| `world-data/`             | Campaign presets and canonical TYPE-MOON fact skeletons                                            |
-| `docs/adr/`               | Architecture decisions for state separation, two-pass rendering, ledgers, and subprocess isolation |
+| Path                      | Responsibility                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| `engine/core/`            | State, turns, scenes, actors, economy, memory, secrets, backstage work, and showrunner audit   |
+| `engine/prompt-assembly/` | Settlement/render prompt assembly and preset loading                                           |
+| `tools/`                  | GM-facing domain-event tools and world-data lookup                                             |
+| `prompts/settlement/`     | Settlement policy, world boundaries, tool routing, and direction contract                      |
+| `prompts/render/`         | Rendering protocol, prose rules, and output contract                                           |
+| `host/`                   | Durable saves and branches, render task, background workers, model access, and the HTTP server |
+| `web/`                    | Browser UI                                                                                     |
+| `skills/start-game/`      | New-game and character-creation state machine                                                  |
+| `world-data/`             | Campaign presets and canonical TYPE-MOON fact skeletons                                        |
+| `docs/adr/`               | Architecture decisions for state separation, two-pass rendering, ledgers, and the durable host |
 
 ## Requirements
 
 - Node.js 24 or later
 - pnpm 11
-- pi coding agent with a configured model provider
+- A model provider configured through pi. The game reuses the login in `~/.pi/agent`; run `pnpm exec pi` and `/login` if you have none.
 
 The game relies on disciplined tool calling. Choose a model that retries after actionable tool errors and does not skip tools when changing world state.
 
@@ -85,47 +86,44 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\start.ps1
 ```
 
-Log in or configure a provider through your normal pi setup, then enter:
+Then open <http://127.0.0.1:4317>, name a save, and choose a worldline, a stance, and any details you care about. The server only accepts connections from this machine.
 
-```text
-/skill:start-game
-```
+| Variable           | Purpose                                                               |
+| ------------------ | --------------------------------------------------------------------- |
+| `FATE_MODEL`       | Settlement model for new saves, as `provider/model-id`. Default: pi's |
+| `FATE_PORT`        | Port. Default: `4317`                                                 |
+| `FATE_GAMES_DIR`   | Save directory. Default: `games/`                                     |
+| `FATE_DEBUG_TOOLS` | `1` lets the model use the state-repair tools. Default: off           |
 
-You can also say “start game,” but the skill follows the full initialization flow.
+The opening runs at `high` thinking and later turns at `low`. Models without those levels use the nearest one they support.
 
 ## Playing
 
-Common UI commands:
+Type what you do, or pick a suggested action. Enter sends; Shift+Enter starts a new line.
 
-```text
-/status      Show the current time, location, objectives, threats, and resources
-/inventory   Show player-visible money and items
-/compact     Compact the conversation with the Fate-specific policy
-/reroll      Render the last settled turn again without changing state
-/fuck [N]    Roll back to the input before the Nth most recent turn; default: 1
-```
+- **重写这段** renders the last turn again. It does not rerun settlement, advance time, or change game state.
+- **回到这次行动之前** returns to just before that input, restores the state of that moment, and puts the input back in the box.
+- **中止** stops the current turn. You can then retry it or edit the action.
 
-`/reroll` only repeats the rendering pass. It does not rerun settlement, advance time, or modify game state.
+Rewriting and going back open a new branch. The 分支 tab switches between them. The other tabs show the current status, relationships, mystery hooks, event log, and recap; they never count as story actions.
 
-`/fuck` interrupts generation, restores the snapshot from before the selected input, removes the abandoned branch from the session file, and puts the original input back into the editor. Use pi's `/tree` instead when you want to keep both branches.
-
-`/status` and `/inventory` open UI panels. They do not count as story actions.
+`/skill:start-game` restarts character creation in the current save.
 
 ## Worldlines
 
-`/skill:start-game` can initialize 20 presets:
+The opening form offers 20 presets:
 
 - **Fate Holy Grail conflicts:** _Fate/stay night_, _Fate/Zero_, _Fate/hollow ataraxia_, _Fate/strange Fake_, _Fate/Apocrypha_, _Fate/EXTRA_ and _EXTRA CCC_, _Fate/Prototype_, _Fate/Samurai Remnant_, and _Fate/type Redline_
 - **Other Fate settings:** _The Case Files of Lord El-Melloi II_, _Fate/kaleid liner Prisma Illya_, and _Fate/Labyrinth_
 - **Other TYPE-MOON settings:** original and remake _Tsukihime_, _The Garden of Sinners_, and _Witch on the Holy Night_
 - **Special mode:** _Carnival Phantasm_
-- **Custom:** choose the period, city, and conflict scale during setup
+- **Custom:** describe the period, city, and conflict scale in the opening form
 
 Presets provide a setting and canonical baseline. They do not force the original plot or protagonist.
 
 ### New to Fate?
 
-Choose novice mode and enter as an ordinary person or outsider. The game introduces a term only when it affects your next decision; it does not use franchise terminology as an implicit puzzle prerequisite.
+Tick 我不熟悉 Fate in the opening form and enter as an ordinary person or outsider. The game introduces a term only when it affects your next decision; it does not use franchise terminology as an implicit puzzle prerequisite.
 
 A low-complexity first setup:
 
@@ -186,12 +184,18 @@ Local rules cannot disable the built-in blocks for unrevealed names and Noble Ph
 
 ## Local data and testing
 
-The first run creates an isolated pi configuration under `.pi/agent/`. Local authentication files, subprocess transcripts, sessions, and runtime state stay out of release packages.
+- `games/` contains saves, one SQLite file each. A save includes hidden facts, so reading it directly spoils the story.
+- `runtime/` contains exports and debug output. Per-call settlement and render contexts are written to `runtime/debug/` by default; set `FATE_DEBUG_API=0` to disable them.
+- Credentials stay in `~/.pi/agent` and are never copied into the project.
 
-- `sessions/` contains play sessions.
-- `runtime/` contains state and debug exports. Per-call settlement and render contexts are written to `runtime/debug/` by default; set `FATE_DEBUG_API=0` to disable them.
-- `.pi/agent/auth.json` contains local credentials. Do not share it.
-- Backstage and showrunner subprocess sessions remain under the gitignored `.pi/agent/` tree.
+Offline tools read the most recent save, or the file you pass:
+
+```bash
+pnpm export:book        # export the story as Markdown; export:book:html for HTML
+pnpm audit:session      # narrative-discipline report
+```
+
+Saves from the earlier pi-extension version (`sessions/*.jsonl`) cannot be opened.
 
 Package a release with:
 
@@ -199,10 +203,10 @@ Package a release with:
 pnpm run pack:release
 ```
 
-The archive appears under `dist/` and excludes dependencies, tests, local prompts, sessions, runtime state, development docs, and `.pi/agent/` data.
+The archive appears under `dist/` and excludes dependencies, tests, local prompts, saves, runtime state, and development docs.
 
 ## License and fan-content notice
 
-The engine, extensions, tools, and prompt framework use GPL-3.0-or-later. See [LICENSE](LICENSE).
+The engine, host, tools, and prompt framework use GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 The GPL does not cover `world-data/`. That directory contains fan-maintained setting data derived from Fate and TYPE-MOON works. TYPE-MOON and the respective rights holders retain all rights to that material. The project provides it only for non-commercial fan use; see [world-data/NOTICE.md](world-data/NOTICE.md).

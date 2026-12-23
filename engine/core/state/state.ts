@@ -19,7 +19,6 @@ import type {
  * meta / campaign / clock / turnLog / obligations）从 state-schema.ts 的组合根
  * Static 派生——schema 是唯一事实源，不存在第二份手写形状。本文件
  * re-export 全部原名：消费方一律从这里 import，领域文件搬迁不外溢。
- * 仅导出投影（TimeExportState / StateExport）保持手写。
  */
 
 export type { NoblePhantasm } from "../actor/actor-schema.ts";
@@ -72,7 +71,7 @@ export type {
 } from "../actor/actor-state.ts";
 export type {
   BackstageObligation,
-  BackstagePendingHarvest,
+  BackstageRun,
   BackstagePressureState,
   BackstageResolutionOutcome,
   BackstageReviewEntry,
@@ -82,6 +81,8 @@ export type {
 } from "../backstage/backstage-state.ts";
 export type {
   OffscreenEvent,
+  OffscreenFact,
+  OffscreenFactInput,
   OffscreenEventSource,
   OffscreenEventVisibility,
   ParallelLineInput,
@@ -166,17 +167,4 @@ export type TurnLogEntry = Static<typeof TURN_LOG_ENTRY_SCHEMA>;
 export type TurnObligationKind = (typeof TURN_OBLIGATION_KINDS)[number];
 export type TurnObligation = Static<typeof TURN_OBLIGATION_SCHEMA>;
 
-export interface TimeExportState extends ClockState {
-  displayTime: string;
-  date: string;
-  weekday: string;
-  time: string;
-}
-
-export interface StateExport extends Omit<GameState, "public"> {
-  public: Omit<PublicGameState, "clock"> & { clock: TimeExportState };
-}
-
 export type State = GameState;
-
-export const CURRENT_STATE_SCHEMA_VERSION = 19;

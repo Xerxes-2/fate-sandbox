@@ -26,41 +26,38 @@ const RENDER_PACKET = {
 
 function seedHiddenTrueName(trueName: string): void {
   resetState();
-  upsertActorTool(
-    {
-      kind: "upsert-servant",
-      servant: {
-        id: "saber_shiki",
-        internalName: "Saber",
-        publicIdentity: "和服装束的女性剑士",
-        apparentAge: "二十岁前后",
-        outfit: { label: "和服", details: "白色和服配皮夹克。" },
-        demeanor: "態懒",
-        className: "Saber",
-        trueNameDisplay: "Saber",
-        trueNameStatus: "hidden",
-        parameters: {
-          strength: "C",
-          endurance: "C",
-          agility: "A",
-          mana: "C",
-          luck: "B",
-          noblePhantasm: "EX",
-        },
-        classSkills: [{ name: "对魔力", rank: "C", summary: "无效化低阶魔术。" }],
-        personalSkills: [{ name: "直死之魔眼", rank: "EX", summary: "看见死之线。" }],
-        noblePhantasms: [],
-        spiritualCore: 100,
-        mana: 100,
-        spiritualCondition: "完好",
-        contractStatus: "masterless",
-        manaSupply: "starved",
-        currentOrder: "随行护卫御主",
+  upsertActorTool({
+    kind: "upsert-servant",
+    servant: {
+      id: "saber_shiki",
+      internalName: "Saber",
+      publicIdentity: "和服装束的女性剑士",
+      apparentAge: "二十岁前后",
+      outfit: { label: "和服", details: "白色和服配皮夹克。" },
+      demeanor: "態懒",
+      className: "Saber",
+      trueNameDisplay: "Saber",
+      trueNameStatus: "hidden",
+      parameters: {
+        strength: "C",
+        endurance: "C",
+        agility: "A",
+        mana: "C",
+        luck: "B",
+        noblePhantasm: "EX",
       },
-      reason: "测试种子 actor",
+      classSkills: [{ name: "对魔力", rank: "C", summary: "无效化低阶魔术。" }],
+      personalSkills: [{ name: "直死之魔眼", rank: "EX", summary: "看见死之线。" }],
+      noblePhantasms: [],
+      spiritualCore: 100,
+      mana: 100,
+      spiritualCondition: "完好",
+      contractStatus: "masterless",
+      manaSupply: "starved",
+      currentOrder: "随行护卫御主",
     },
-    null,
-  );
+    reason: "测试种子 actor",
+  });
   const draft = cloneState();
   // stance 引用 saber_shiki：它必须在场才能通过 direction packet 语义校验。
   draft.public.scene.presentActorIds = ["actor-1", "saber_shiki"];

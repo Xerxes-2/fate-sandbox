@@ -1,103 +1,28 @@
 /**
- * Session JSONL 叙事纪律审计（backlog #8）。
+ * 存档叙事纪律审计（backlog #8）。
  *
  * 把「感觉最近 GM 变软了」变成数字：时间推进覆盖率、工具调用分布、
  * get_status 冗余率、连续无代价轮数、输出契约违规、parallel-line 触发命中率、
- * backstage 义务账本结算情况（引擎实账，schema v17+）。
+ * backstage 义务账本结算情况（引擎实账）。
  *
- * 全部纯函数：输入是 JSONL 行解析出的 entry 数组，输出是结构化报告。
+ * 全部纯函数：输入是一条分支的回合，输出是结构化报告。
  * CLI 薄壳在 `scripts/audit-session.ts`。
  */
 
 import type { LintFinding, ProseLengthContext } from "./lint-rules.ts";
 
-import { projectSessionChronology } from "../session-chronology/session-chronology.ts";
 import {
-  collectUnrevealedSecretStrings,
   findSecretLeaks,
   lintFinalProse,
   lintProseLength,
   proseLengthContextFromPacket,
 } from "./lint-rules.ts";
 
-// ---------- JSONL entry 解析 ----------
-
-interface RawEntry {
-  type: string;
-  id?: string;
-  parentId?: string | null;
-  message?: Record<string, unknown>;
-  customType?: string;
-  data?: unknown;
-  /** custom_message entry 的正文（双 pass 渲染轮的 fsn-prose 走这里） */
-  content?: unknown;
-  details?: unknown;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function parseSessionJsonl(content: string): RawEntry[] {
-  const entries: RawEntry[] = [];
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.length === 0) continue;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      // 损坏行直接跳过：审计工具要能处理被手工修过的 session 文件
-      continue;
-    }
-    if (!isRecord(parsed) || typeof parsed["type"] !== "string") continue;
-    entries.push({
-      type: parsed["type"],
-      id: typeof parsed["id"] === "string" ? parsed["id"] : undefined,
-      parentId: typeof parsed["parentId"] === "string" ? parsed["parentId"] : undefined,
-      message: isRecord(parsed["message"]) ? parsed["message"] : undefined,
-      customType: typeof parsed["customType"] === "string" ? parsed["customType"] : undefined,
-      data: parsed["data"],
-      content: parsed["content"],
-      details: parsed["details"],
-    });
-  }
-  return entries;
-}
-
-/**
- * session tree 可能有废弃分支（rewind 未剪净）。
- * 取文件中最后一个带 id 的 entry 作为 leaf，沿 parentId 回溯出 active path。
- */
-export function reconstructActivePath(entries: readonly RawEntry[]): RawEntry[] {
-  const byId = new Map<string, RawEntry>();
-  for (const entry of entries) {
-    if (entry.id !== undefined) byId.set(entry.id, entry);
-  }
-  let leaf: RawEntry | undefined;
-  for (const entry of entries) {
-    if (entry.id !== undefined) leaf = entry;
-  }
-  if (leaf === undefined) return [...entries];
-
-  const path: RawEntry[] = [];
-  const seen = new Set<string>();
-  let cursor: RawEntry | undefined = leaf;
-  while (cursor !== undefined) {
-    if (cursor.id !== undefined) {
-      if (seen.has(cursor.id)) break; // 环防御
-      seen.add(cursor.id);
-    }
-    path.push(cursor);
-    cursor =
-      cursor.parentId !== undefined && cursor.parentId !== null
-        ? byId.get(cursor.parentId)
-        : undefined;
-  }
-  return path.toReversed();
-}
-
-// ---------- Turn 分组 ----------
+// ---------- 审计输入 ----------
 
 export interface AuditToolCall {
   name: string;
@@ -106,180 +31,31 @@ export interface AuditToolCall {
   accepted: boolean;
 }
 
+/** 一个玩家回合，由宿主从存档的回合记录投影。 */
 export interface AuditTurn {
-  /** active path 上第几个玩家轮（1-based） */
+  /** 当前分支上第几个玩家轮（1-based） */
   index: number;
-  userText: string;
   toolCalls: AuditToolCall[];
-  /** 本轮全部可见文本拼接（assistant text + fsn-prose 渲染正文） */
-  fullText: string;
-  /**
-   * 本轮最终玩家可见正文。
-   * 双 pass session：fsn-prose custom message（优先）；
-   * 单 pass 老 session：最后一个含 text 的 assistant 消息。
-   */
+  /** 结算器在本轮写出的裸文本；玩家看不到，但泄密扫描要覆盖。 */
+  settlementText: string;
+  /** 本轮交付给玩家的正文；没有交付时为空串。 */
   finalProse: string;
-  /** 本轮结束时最新 fsn-state 快照中的未揭示秘密字符串 */
+  /** 本轮结束时的未揭示秘密字符串 */
   unrevealedSecrets: string[];
 }
 
-function blockText(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const parts: string[] = [];
-  for (const block of content) {
-    if (isRecord(block) && block["type"] === "text" && typeof block["text"] === "string") {
-      parts.push(block["text"]);
-    }
-  }
-  return parts.join("\n");
-}
-
-interface PendingToolCall {
-  id: string;
-  name: string;
-  args: unknown;
-}
-
-function extractToolCalls(content: unknown): PendingToolCall[] {
-  if (!Array.isArray(content)) return [];
-  const calls: PendingToolCall[] = [];
-  for (const block of content) {
-    if (
-      isRecord(block) &&
-      block["type"] === "toolCall" &&
-      typeof block["id"] === "string" &&
-      typeof block["name"] === "string"
-    ) {
-      calls.push({ id: block["id"], name: block["name"], args: block["arguments"] });
-    }
-  }
-  return calls;
-}
-
-/**
- * 把审计路径投影成 canonical Session Chronology，取已交付正文的
- * toolCallId → prose 关联。投影被阻断时返回空关联（不猜测），
- * 审计仍可继续统计工具调用，只是不再把可疑正文计入渲染轮。
- */
-function chronologyProseById(path: readonly RawEntry[]): ReadonlyMap<string, string> {
-  const messages: unknown[] = [];
-  for (const entry of path) {
-    if (entry.type === "message" && entry.message !== undefined) {
-      messages.push(entry.message);
-    } else if (entry.type === "custom_message") {
-      messages.push({
-        role: "custom",
-        customType: entry.customType,
-        content: entry.content,
-        details: entry.details,
-      });
-    }
-  }
-  const projection = projectSessionChronology(
-    { kind: "messages", messages },
-    {
-      kind: "settlement",
-    },
-  );
-  if (projection.kind !== "ready") {
-    return new Map();
-  }
-  const proseById = new Map<string, string>();
-  for (const turn of projection.value.turns) {
-    if (turn.kind === "narrative" && turn.status === "delivered") {
-      proseById.set(turn.toolCallId, turn.prose);
-    }
-  }
-  return proseById;
-}
-
-export function groupTurns(path: readonly RawEntry[]): AuditTurn[] {
-  const turns: AuditTurn[] = [];
-  let current: AuditTurn | undefined;
-  let latestSecrets: string[] = [];
-  const pendingResults = new Map<string, AuditToolCall>();
-  const proseById = chronologyProseById(path);
-
-  for (const entry of path) {
-    if (entry.type === "custom" && entry.customType === "fsn-state" && isRecord(entry.data)) {
-      const state = entry.data["state"];
-      if (isRecord(state)) latestSecrets = collectUnrevealedSecretStrings(state["secrets"]);
-      if (current !== undefined) current.unrevealedSecrets = latestSecrets;
-      continue;
-    }
-    // 双 pass 渲染轮的最终正文由 Session Chronology 按 toolCallId 归属（见 proseById）。
-    if (entry.type === "custom_message" && entry.customType === "fsn-prose") {
-      continue;
-    }
-    if (entry.type !== "message" || entry.message === undefined) continue;
-    const role = entry.message["role"];
-    const content = entry.message["content"];
-
-    if (role === "user") {
-      current = {
-        index: turns.length + 1,
-        userText: blockText(content),
-        toolCalls: [],
-        fullText: "",
-        finalProse: "",
-        unrevealedSecrets: latestSecrets,
-      };
-      turns.push(current);
-      continue;
-    }
-    if (current === undefined) continue;
-
-    if (role === "assistant") {
-      const text = blockText(content);
-      if (text.trim().length > 0) {
-        current.fullText = current.fullText.length > 0 ? `${current.fullText}\n${text}` : text;
-        current.finalProse = text;
-      }
-      for (const call of extractToolCalls(content)) {
-        const record: AuditToolCall = { name: call.name, args: call.args, accepted: false };
-        current.toolCalls.push(record);
-        pendingResults.set(call.id, record);
-        const chronologyProse = proseById.get(call.id);
-        if (chronologyProse !== undefined && chronologyProse.trim().length > 0) {
-          current.fullText =
-            current.fullText.length > 0
-              ? `${current.fullText}\n${chronologyProse}`
-              : chronologyProse;
-          current.finalProse = chronologyProse;
-        }
-      }
-      continue;
-    }
-    if (role === "toolResult") {
-      const callId = entry.message["toolCallId"];
-      if (typeof callId === "string") {
-        const record = pendingResults.get(callId);
-        if (record !== undefined) {
-          record.accepted = entry.message["isError"] !== true;
-          pendingResults.delete(callId);
-        }
-      }
-    }
-  }
-  return turns;
+export interface AuditInput {
+  turns: readonly AuditTurn[];
+  /** 分支末尾的 `state.secrets`；引擎账本所在。 */
+  secrets: unknown;
 }
 
 // ---------- 指标 ----------
 
-const CANONICAL_COMMIT_TOOLS = new Set(["commit_turn", "progress_scene_beat"]);
+const CANONICAL_COMMIT_TOOLS = new Set(["commit_turn"]);
 
 /** 不改变 state 的只读工具；get_status 冗余判定用 */
-const READ_ONLY_TOOLS = new Set([
-  "get_status",
-  "lookup",
-  "read",
-  "web_search",
-  "fetch_content",
-  "get_search_content",
-  "subagent",
-  "get_state_schema",
-]);
+const READ_ONLY_TOOLS = new Set(["get_status", "lookup", "read_skill", "get_state_schema"]);
 
 function topLevelTime(args: unknown): { present: boolean; elapsedMinutes: number } {
   if (!isRecord(args)) return { present: false, elapsedMinutes: 0 };
@@ -456,7 +232,9 @@ export function measureLint(turns: readonly AuditTurn[]): LintReport {
       }
     }
     // 秘密泄漏扫全轮文本：中间叙述泄漏同样致命
-    findings.push(...findSecretLeaks(turn.fullText, turn.unrevealedSecrets));
+    findings.push(
+      ...findSecretLeaks(`${turn.settlementText}\n${turn.finalProse}`, turn.unrevealedSecrets),
+    );
 
     if (findings.length > 0) turnsWithFindings += 1;
     for (const finding of findings) {
@@ -493,10 +271,7 @@ export interface ParallelLineReport {
 }
 
 function isParallelLineCall(call: AuditToolCall): boolean {
-  // 现行：引擎直接 fork 后台导演的 GM 工具 run_parallel_line（见 ADR 0005）。
-  if (call.name === "run_parallel_line") return true;
-  // 旧同步子代理（已废弃，仅为审计历史 session 保留）。
-  return call.name === "subagent" && isRecord(call.args) && call.args["agent"] === "parallel-line";
+  return call.name === "run_parallel_line";
 }
 
 export function measureParallelLine(turns: readonly AuditTurn[]): ParallelLineReport {
@@ -516,25 +291,11 @@ export function measureParallelLine(turns: readonly AuditTurn[]): ParallelLineRe
     for (const call of turn.toolCalls) {
       if (!call.accepted || !CANONICAL_COMMIT_TOOLS.has(call.name)) continue;
       elapsed += topLevelTime(call.args).elapsedMinutes;
-      // 旧格式（历史 session）：独立 progress_scene_beat 工具
       if (
-        call.name === "progress_scene_beat" &&
-        isRecord(call.args) &&
-        call.args["kind"] === "complete"
-      ) {
-        beatComplete = true;
-      }
-      // 新格式：commit_turn 里 scene.complete-beat
-      if (
-        call.name === "commit_turn" &&
         isRecord(call.args) &&
         Array.isArray(call.args["events"]) &&
         call.args["events"].some(
-          (entry: unknown) =>
-            isRecord(entry) &&
-            entry["kind"] === "scene" &&
-            isRecord(entry["event"]) &&
-            entry["event"]["kind"] === "complete-beat",
+          (entry: unknown) => isRecord(entry) && entry["kind"] === "complete-beat",
         )
       ) {
         beatComplete = true;
@@ -556,7 +317,7 @@ export function measureParallelLine(turns: readonly AuditTurn[]): ParallelLineRe
   };
 }
 
-// ---------- backstage 义务账本（引擎实账，schema v17+）----------
+// ---------- backstage 义务账本（引擎实账）----------
 
 /**
  * `measureParallelLine` 是「按 tool-call 推断 GM 该不该推进后台」的启发式。
@@ -587,21 +348,6 @@ function readLedgerArray(secrets: unknown, key: string): Record<string, unknown>
   const value = secrets[key];
   if (!Array.isArray(value)) return [];
   return value.filter(isRecord);
-}
-
-/**
- * active path 上最后一个 fsn-state 快照的 `secrets`（最新引擎账本所在）。
- * 老 schema（无 backstage 字段）返回的对象里读不到，measure 会安全降级为空账本。
- */
-export function extractLatestSecrets(path: readonly RawEntry[]): unknown {
-  let secrets: unknown;
-  for (const entry of path) {
-    if (entry.type === "custom" && entry.customType === "fsn-state" && isRecord(entry.data)) {
-      const state = entry.data["state"];
-      if (isRecord(state)) secrets = state["secrets"];
-    }
-  }
-  return secrets;
 }
 
 export function measureBackstageLedger(secrets: unknown): BackstageLedgerReport {
@@ -645,9 +391,7 @@ export interface SessionAuditReport {
   backstageLedger: BackstageLedgerReport;
 }
 
-export function auditSession(content: string): SessionAuditReport {
-  const path = reconstructActivePath(parseSessionJsonl(content));
-  const turns = groupTurns(path);
+export function auditSession({ turns, secrets }: AuditInput): SessionAuditReport {
   return {
     turnCount: turns.length,
     timeCoverage: measureTimeCoverage(turns),
@@ -656,7 +400,7 @@ export function auditSession(content: string): SessionAuditReport {
     pressure: measurePressure(turns),
     lint: measureLint(turns),
     parallelLine: measureParallelLine(turns),
-    backstageLedger: measureBackstageLedger(extractLatestSecrets(path)),
+    backstageLedger: measureBackstageLedger(secrets),
   };
 }
 

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Fate Sandbox</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="lobby" hidden>
+      <h1>Fate Sandbox</h1>
+      <form id="create">
+        <label for="create-title">新存档</label>
+        <div class="row">
+          <input id="create-title" name="title" maxlength="60" placeholder="给这一局起个名字" />
+          <button type="submit">新建</button>
+        </div>
+      </form>
+      <section aria-labelledby="saves-heading">
+        <h2 id="saves-heading">继续</h2>
+        <ul id="saves"></ul>
+      </section>
+    </main>
+
+    <div id="game" hidden>
+      <header>
+        <a href="#" class="back">存档</a>
+        <h1 id="title"></h1>
+        <select id="model" aria-label="结算模型"></select>
+        <button type="button" id="toggle-panels" aria-expanded="false" aria-controls="panels">
+          档案
+        </button>
+      </header>
+      <main id="reader">
+        <form id="opening" hidden>
+          <h2>这一局从哪里开始</h2>
+          <label for="preset">世界线</label>
+          <select id="preset"></select>
+          <fieldset>
+            <legend>立场</legend>
+            <div id="stances"></div>
+          </fieldset>
+          <div id="true-name-field" hidden>
+            <label for="true-name">真名</label>
+            <input id="true-name" maxlength="60" aria-describedby="true-name-hint" />
+            <p id="true-name-hint" class="hint">
+              剧情里没有人知道，正文也不会写出来。留空就由 GM 决定。
+            </p>
+          </div>
+          <label for="description">补充设定</label>
+          <textarea
+            id="description"
+            rows="4"
+            placeholder="身份、外貌、起点场景，想到什么写什么。可以留空。"
+          ></textarea>
+          <label class="check">
+            <input type="checkbox" id="newcomer" />
+            我不熟悉 Fate，遇到术语时顺便解释
+          </label>
+          <button type="submit">开始这一局</button>
+        </form>
+        <div id="turns"></div>
+        <div id="live" aria-live="polite"></div>
+      </main>
+      <aside id="panels">
+        <nav id="tabs" role="tablist" aria-label="档案"></nav>
+        <div id="panel" role="tabpanel"></div>
+      </aside>
+      <form id="composer">
+        <div id="choices"></div>
+        <div class="row">
+          <textarea id="input" rows="2" aria-label="你的行动" placeholder="你要做什么？"></textarea>
+          <button type="submit" id="send">行动</button>
+          <button type="button" id="abort" hidden>中止</button>
+        </div>
+      </form>
+    </div>
+    <p id="notice" role="alert" hidden></p>
+    <script type="module" src="/app.ts"></script>
+  </body>
+</html>

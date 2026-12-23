@@ -9,9 +9,8 @@ import { recordMemory } from "../../engine/core/memory/memory.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function recordMemoryTool(params: unknown, sessionManager: unknown): ToolResult {
+export function recordMemoryTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => {
       const event = parseMemoryEvent(normalizeSourceEventId(params), "record_memory 参数");
       return { event, result: recordMemory(draft, event) };
@@ -109,6 +108,5 @@ export const recordMemoryToolDefinition: FateToolDefinition = {
     startDate: Type.Optional(Type.String()),
     endDate: Type.Optional(Type.String()),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    recordMemoryTool(params, ctx.sessionManager),
+  execute: async (params) => recordMemoryTool(params),
 };

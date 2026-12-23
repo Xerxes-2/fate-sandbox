@@ -64,16 +64,29 @@ export interface ParallelLineOutput {
   lineId: string;
   timelineId: TimelineId;
   actorIds: string[];
-  timeRange: ParallelLineTimeWindow;
   outcome: ParallelLineOutcome;
   privateSummary: string;
-  secretStateChanges: string[];
+  facts: OffscreenFactInput[];
+  hiddenNames: string[];
   publicLeakCandidates: string[];
   futureHooks: string[];
   toneDriftRisk: ParallelLineToneDriftRisk;
   genreFitNotes: string[];
   riskFlags: string[];
   optionalNarrativeSnippet: string | null;
+}
+
+/** 一条只有部分 actor 知道的幕后事实。 */
+export interface OffscreenFactInput {
+  text: string;
+  /** 知情的 actor id；幕后 actor 不必在 public actors 里。 */
+  knownBy: string[];
+  /** 只有知情者才说得出的短语；主角不知情时不得出现在玩家看得到的文本里。 */
+  markers: string[];
+}
+
+export interface OffscreenFact extends OffscreenFactInput {
+  id: string;
 }
 
 export interface OffscreenEvent {
@@ -83,7 +96,9 @@ export interface OffscreenEvent {
   timeRange: ParallelLineTimeWindow;
   visibility: OffscreenEventVisibility;
   summary: string;
-  consequences: string[];
+  facts: OffscreenFact[];
+  /** 主角还不知道的人物姓名；得知后移除。 */
+  hiddenNames: string[];
   futureHooks: string[];
   createdFrom: OffscreenEventSource;
   /** canonical 后台压力类型（来自 pressure palette slot 或分类器），驱动 cooldown/多样性纪律 */

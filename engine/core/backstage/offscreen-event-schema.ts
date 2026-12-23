@@ -13,16 +13,20 @@ import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.
  */
 const TOOL_OFFSCREEN_EVENT_VISIBILITY_SCHEMA = stringEnumSchema(["secret", "foreshadowed"]);
 
+/** 导演候选与 record_offscreen_event 共用，候选可以原样照抄。 */
+export const OFFSCREEN_FACT_INPUT_SCHEMA = Type.Object({
+  text: Type.String({ minLength: 1 }),
+  knownBy: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
+  markers: Type.Array(Type.String({ minLength: 2, maxLength: 16 }), { minItems: 1 }),
+});
+
 export const RECORD_OFFSCREEN_EVENT_INPUT_SCHEMA = Type.Object({
   lineId: Type.String({ minLength: 1 }),
   actorIds: Type.Array(Type.String({ minLength: 1 })),
-  timeRange: Type.Object({
-    start: Type.String({ minLength: 1 }),
-    end: Type.String({ minLength: 1 }),
-  }),
   visibility: TOOL_OFFSCREEN_EVENT_VISIBILITY_SCHEMA,
   summary: Type.String({ minLength: 1 }),
-  consequences: Type.Array(Type.String({ minLength: 1 })),
+  facts: Type.Array(OFFSCREEN_FACT_INPUT_SCHEMA),
+  hiddenNames: Type.Array(Type.String({ minLength: 2 })),
   futureHooks: Type.Array(Type.String({ minLength: 1 })),
   createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,
   pressureType: Type.String({ minLength: 1 }),
@@ -34,7 +38,7 @@ const RECORD_OFFSCREEN_EVENT_INPUT_VALIDATOR = Compile(RECORD_OFFSCREEN_EVENT_IN
 export function parseRecordOffscreenEventInput(
   value: unknown,
   fieldName: string,
-): RecordOffscreenEventInput {
+): Omit<RecordOffscreenEventInput, "timeRange"> {
   return parseTypeBoxValue(
     trimStringsDeep(value),
     fieldName,

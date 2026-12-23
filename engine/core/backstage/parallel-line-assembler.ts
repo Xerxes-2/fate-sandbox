@@ -1,7 +1,7 @@
 /**
  * Engine-side parallel-line input assembler（backlog #5）。
  *
- * GM 只需提供 `lineId + timeWindow + optional hints`，其余字段由 engine
+ * GM 只需提供 `lineId + elapsedMinutes + optional hints`，其余字段由 engine
  * 从 secret state、actor agenda、offscreenEventLog、pressure palette 自动装配，
  * 减少泄密、降低懒得调子代理的门槛、稳定后台世界运动。
  */
@@ -15,13 +15,17 @@ import type {
   State,
 } from "../state/state.ts";
 
+import { Temporal } from "@js-temporal/polyfill";
+
 import { getTimelinePressureSlots } from "../../../world-data/timeline-pressure-palettes.ts";
 import { allActorAgendas } from "../secrets/secret-actor-state.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
+import { offscreenTimeRange } from "./offscreen-event.ts";
 
 export interface AssembleParallelLineInput {
   lineId: string;
-  timeWindow: { start: string; end: string };
+  /** 启动后本回合还会推进多少分钟；时段的绝对时刻由引擎计算。 */
+  elapsedMinutes: number;
   /** 可选：覆盖自动推断的 currentArc/currentBeat */
   currentArc?: string;
   currentBeat?: string;
@@ -66,10 +70,7 @@ export function assembleParallelLineInput(
     timelineId: timeline,
     genreContract: `${timeline} genre rules apply.`,
     activePressurePalette,
-    timeWindow: {
-      start: assertNonEmptyString(input.timeWindow.start, "timeWindow.start"),
-      end: assertNonEmptyString(input.timeWindow.end, "timeWindow.end"),
-    },
+    timeWindow: buildTimeWindow(state, lineId, input.elapsedMinutes),
     currentArc,
     currentBeat,
     allowedScope: input.allowedScope ?? [],
@@ -85,6 +86,18 @@ export function assembleParallelLineInput(
     preferredPressureType: input.preferredPressureType,
     majorBeatEnd: input.majorBeatEnd,
     arcTransition: input.arcTransition,
+  };
+}
+
+function buildTimeWindow(
+  state: State,
+  lineId: string,
+  elapsedMinutes: number,
+): ParallelLineInput["timeWindow"] {
+  const { start, end } = offscreenTimeRange(state, lineId);
+  return {
+    start,
+    end: Temporal.Instant.from(end).add({ minutes: elapsedMinutes }).toString(),
   };
 }
 

@@ -26,12 +26,12 @@
     "skipLibCheck": true
   },
   "include": [
-    "extension.ts",
     "engine/**/*.ts",
     "engine/**/*.d.ts",
     "tools/**/*.ts",
     "data/**/*.ts",
-    "extensions/**/*.ts",
+    "host/**/*.ts",
+    "tests/**/*.ts",
     "scripts/**/*.ts",
     "types/**/*.d.ts"
   ],

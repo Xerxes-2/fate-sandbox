@@ -19,16 +19,23 @@ import type {
 } from "../state/state.ts";
 import type { ConfigureCampaignInput } from "./campaign.ts";
 
+import { getCampaignPreset } from "../../../world-data/campaign-presets.ts";
 import { setScenePresence, upsertActor } from "../actor/actor.ts";
 import { recordMemory } from "../memory/memory.ts";
 import { getActorSecretSlots } from "../secrets/secret-actor-state.ts";
 import { configureServantSecrets } from "../secrets/secrets.ts";
 import { createInitialState } from "../state/state-store.ts";
+import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
 
 export type NewGameInitializationInput = HumanNewGameInput | ServantNewGameInput;
 
-export interface NewGameCampaignInput extends Omit<ConfigureCampaignInput, "reason"> {
+export interface NewGameCampaignInput extends Omit<
+  ConfigureCampaignInput,
+  "reason" | "startedAt" | "currentAt"
+> {
+  /** 默认沿用 preset 的开局时间；只有玩家自己指定了时间才覆盖，并附上玩家原话。 */
+  startOverride?: { startedAt: string; playerRequest: string };
   reason?: string;
 }
 
@@ -132,7 +139,12 @@ export function initializeNewGame(
   Object.assign(draft, createInitialState(playerActorId));
   steps.push("reset-state");
 
-  configureCampaign(draft, { ...input.campaign, reason: input.campaign.reason ?? input.reason });
+  const { startOverride, ...campaign } = input.campaign;
+  configureCampaign(draft, {
+    ...campaign,
+    ...(startOverride === undefined ? {} : { startedAt: startOverride.startedAt }),
+    reason: campaign.reason ?? input.reason,
+  });
   steps.push("configure-campaign");
 
   if (input.kind === "human-protagonist") {
@@ -169,10 +181,34 @@ export function initializeNewGame(
 
   assertNewGameInitialized(draft, input);
   return {
-    message: `新游戏 state 已初始化；玩家 actor id：${playerActorId}。`,
+    message: [
+      `新游戏 state 已初始化；玩家 actor id：${playerActorId}。`,
+      ...describeOpening(draft, input),
+    ].join("\n"),
     playerActorId,
     steps,
   };
+}
+
+/** 开场锚点只存在于 preset，结算模型只能从这里读到它。 */
+function describeOpening(draft: State, input: NewGameInitializationInput): string[] {
+  const { clock, scene } = draft.public;
+  const { region, site, detail } = scene.location;
+  const hooks = getCampaignPreset(input.campaign.presetId).openingHooks;
+  const anchors =
+    input.kind === "servant-protagonist"
+      ? [["从者", hooks?.servant] as const]
+      : [["御主/魔术师", hooks?.master] as const, ["普通人", hooks?.human] as const];
+  const usable = [...anchors, ["其他", hooks?.custom] as const].flatMap(([label, text]) =>
+    text === undefined ? [] : [`- ${label}：${text}`],
+  );
+  return [
+    `开局时间：${formatHumanTime(clock.currentAt, clock.timezone).display}`,
+    `开局地点：${[region, site, detail].join(" · ")}`,
+    ...(usable.length === 0
+      ? []
+      : ["openingHooks（开场骨架，与玩家的补充设定冲突时以玩家为准）：", ...usable]),
+  ];
 }
 
 function initializeServantProtagonist(

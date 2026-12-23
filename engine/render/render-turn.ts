@@ -1,5 +1,5 @@
 import type { LintFinding } from "../audit/lint-rules.ts";
-import type { RenderChronologyView } from "../session-chronology/session-chronology.ts";
+import type { RenderHistory } from "../session-chronology/session-chronology.ts";
 import type { DirectionPacket, RenderDirectionPacket } from "./packet-schema.ts";
 
 import {
@@ -30,9 +30,9 @@ export interface RendererMessage {
   text: string;
 }
 
+/** 不含 internalName：渲染器不得接触可能尚未公开的真实姓名。 */
 export interface RendererNameEntry {
   actorId: string;
-  internalName: string;
   renderName: string;
 }
 
@@ -44,7 +44,7 @@ interface RenderedTurn {
   digest: string;
 }
 
-/** writer 产出的高质量摘要，按 submit_direction_packet 的 toolCallId 索引。 */
+/** writer 产出的高质量摘要，按回合 id 索引。 */
 export type ProseDigestOverrides = ReadonlyMap<string, string>;
 
 /**
@@ -55,15 +55,15 @@ export type ProseDigestOverrides = ReadonlyMap<string, string>;
  * 且模型把它们当「自己写的」，文风延续更自然。
  */
 export function buildRendererMessages(
-  chronology: RenderChronologyView,
+  history: RenderHistory,
   packet: DirectionPacket,
   digestOverrides?: ProseDigestOverrides,
   nameEntries: readonly RendererNameEntry[] = [],
   npcRenderCards?: string,
 ): RendererMessage[] {
-  const turns: RenderedTurn[] = chronology.turns.map((turn, index) => {
+  const turns: RenderedTurn[] = history.turns.map((turn, index) => {
     const turnNumber = index + 1;
-    const writerDigest = digestOverrides?.get(turn.toolCallId);
+    const writerDigest = digestOverrides?.get(turn.turnId);
     return {
       turn: turnNumber,
       playerInput: turn.playerInput,
@@ -94,15 +94,12 @@ export function buildRendererMessages(
     result.push({ role: "assistant", text: turn.prose });
   }
 
-  const currentPlayerInput =
-    chronology.awaitingDelivery?.playerInput ??
-    "(No current player input was captured. Use packet.playerAction only.)";
-  const isOpeningScene = chronology.mode === "opening";
+  const isOpeningScene = history.mode === "opening";
   const finalSections: string[] = [];
   if (isOpeningScene) {
     finalSections.push(...buildOpeningSceneSection());
   }
-  finalSections.push("# Current Player Input", "", currentPlayerInput, "");
+  finalSections.push("# Current Player Input", "", history.currentInput, "");
   finalSections.push(...buildRendererNameSection(nameEntries));
   if (npcRenderCards !== undefined && npcRenderCards.length > 0) {
     finalSections.push(
@@ -147,23 +144,13 @@ function buildRendererNameSection(nameEntries: readonly RendererNameEntry[]): st
   if (nameEntries.length === 0) {
     return [];
   }
-  const hasHiddenInternal = nameEntries.some((entry) => entry.internalName !== entry.renderName);
   const lines = [
     "# Actor Render Names (binding)",
     "",
     "Use each renderName exactly for every appearance in Chinese prose. Never invent, vary, or re-transliterate these names into different Chinese homophones \u2014 reuse the spelling below verbatim each turn.",
   ];
-  if (hasHiddenInternal) {
-    lines.push(
-      "When an entry also lists internalName, that label is an internal/binding identity (it may hold a not-yet-revealed true name) and must never appear in prose.",
-    );
-  }
   for (const entry of nameEntries) {
-    lines.push(
-      entry.internalName === entry.renderName
-        ? `- ${entry.actorId}: renderName=${entry.renderName}`
-        : `- ${entry.actorId}: internalName=${entry.internalName}; renderName=${entry.renderName}`,
-    );
+    lines.push(`- ${entry.actorId}: renderName=${entry.renderName}`);
   }
   lines.push("");
   return lines;

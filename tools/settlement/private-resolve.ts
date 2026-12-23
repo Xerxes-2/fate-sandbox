@@ -7,9 +7,8 @@ import { parsePrivateResolveEvent } from "../../engine/core/secrets/secrets-sche
 import { privateResolve } from "../../engine/core/secrets/secrets.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function privateResolveTool(params: unknown, sessionManager: unknown): ToolResult {
+export function privateResolveTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) =>
       privateResolve(draft, parsePrivateResolveEvent(params, "private_resolve 参数")),
     details: (result) => ({ outcome: result.outcome }),
@@ -41,6 +40,5 @@ export const privateResolveToolDefinition: FateToolDefinition = {
     publicContext: Type.Optional(Type.String()),
     interaction: Type.Optional(Type.String()),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    privateResolveTool(params, ctx.sessionManager),
+  execute: async (params) => privateResolveTool(params),
 };

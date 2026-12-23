@@ -19,7 +19,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 ```
 玩家输入
   → [Settlement pass] GM 作为"结算器"：跑领域工具改 state，
-     最后 submit_direction_packet（结构化、language-neutral、防火墙过滤秘密）
+     最后 submit_direction_packet（结构化、简体中文事实陈述、防火墙过滤秘密）
   → [Render pass] 洁净室渲染器：只接收 packet，产出中文第二人称散文
      → 机械 lint（style + 未揭示秘密扫描）不过则重试一次 → 仍泄密则遮蔽
 ```
@@ -49,7 +49,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 
 - **哪些决策该在 direction（可被审计/账本约束），哪些该留给 render 自由发挥？** 现在 `move` 是结算器写死的，渲染器只许"演出不许改写"。这条线划在这里对吗？放太多到 direction → 渲染僵硬；放太多到 render → 失去机械可验证性，违反第一性原则。
 - `npcStances` / `npcOmissions` 的"在场重要 NPC 必须二选一覆盖"是 tool 硬执法的。这个 coverage 模型会不会逼出"为了填字段而填"的假 move？（`direction-contract.md` 自己列了一堆 Bad 例子在防这个——说明这是活的痛点。）
-- packet 是 language-neutral 的，中文 canon 走 `canonFacts`。这层"英文意图 → 中文成品"的翻译损耗有多大？酒馆预设里 prefill / 深度注入是直接喂目标语言的，我们故意没这么做——你判断这个 trade-off 值不值。
+- packet 用简体中文写平实的事实陈述，不预写正文。早期版本要求英文，实测会把外文人名和反向翻译的地名带进正文，已改；代价是渲染器更容易照抄 packet 措辞，试读时请留意这一点。
 
 **建议输出**：拆解几个真实 turn 的 packet 和成品，分别标出 direction 过度规约与 render 自由度不足造成的问题，并设计调整边界的对照实验。
 

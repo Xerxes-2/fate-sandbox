@@ -34,9 +34,8 @@ type RecordActorKnowledgeResult =
   | { kind: "remove-fact"; lens: ActorKnowledgeLens; category: KnowledgeLensCategory; fact: string }
   | { kind: "clear"; lens: ActorKnowledgeLens; reason: string };
 
-export function recordActorKnowledgeTool(params: unknown, sessionManager: unknown): ToolResult {
+export function recordActorKnowledgeTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => executeRecordActorKnowledge(draft, params),
     details: (result) => ({ result }),
     message: formatResult,
@@ -169,6 +168,5 @@ export const recordActorKnowledgeToolDefinition: FateToolDefinition = {
     forbiddenKnowledge: Type.Optional(Type.Array(Type.String({ description: "upsert-lens 必填" }))),
     reason: Type.Optional(Type.String({ description: "upsert-lens/clear 必填：为何替换或清除" })),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    recordActorKnowledgeTool(params, ctx.sessionManager),
+  execute: async (params) => recordActorKnowledgeTool(params),
 };

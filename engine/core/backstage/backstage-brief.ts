@@ -4,21 +4,26 @@
  * This is the standing, decision-time projection of the backstage ledgers so the GM
  * perceives offscreen debt BEFORE composing the turn (and can weave foreshadowing in the
  * same beat) rather than only learning about it reactively from a tool return AFTER commit.
- * It reads secrets.backstageObligations + backstagePendingHarvests + backstagePressure.
+ * It joins the ledgers in secrets with the director results the host delivered.
  *
  * Firewall: this text is injected ONLY through the settlement (Pass A / GM) preset; the
  * renderer (Pass B) preset contains no runtime:backstage-ledger module, so it is physically
  * unreachable from player-facing prose. Do not wire this into public-projection.ts.
  */
 
-import type { State } from "../state/state.ts";
+import type { ParallelLineOutput, State } from "../state/state.ts";
 
 import { BACKSTAGE_NO_COST_STREAK_LIMIT } from "./backstage-obligation.ts";
+import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
 import { collectBackstageDueNotices } from "./faction-clock.ts";
+import { undisclosedNames, undisclosedOffscreenFacts } from "./offscreen-knowledge.ts";
 
-export function buildBackstageGmBrief(state: State): string {
+/** 只限制展示条数；拦截对所有未公开事实生效。 */
+const UNDISCLOSED_FACT_LIMIT = 12;
+
+export function buildBackstageGmBrief(state: State, results: BackstageResults): string {
   const obligations = state.secrets.backstageObligations;
-  const pending = state.secrets.backstagePendingHarvests;
+  const { running, ready, failed } = groupBackstageRuns(state, results);
   const streak = state.secrets.backstagePressure.consecutiveNoCostTurns;
   const clocks = state.secrets.factionClocks;
   const scheduledEvents = state.secrets.scheduledEvents;
@@ -27,20 +32,25 @@ export function buildBackstageGmBrief(state: State): string {
 
   if (obligations.length > 0) {
     lines.push(
-      `未完成后台义务 ${obligations.length} 条（canonical commit 前必须完成，否则硬阻断本轮提交）：`,
+      `未完成后台义务 ${obligations.length} 条（没有导演在运行时会硬阻断 canonical commit）：`,
     );
     for (const obligation of obligations) {
       lines.push(`- ${obligation.summary}`);
     }
   }
 
-  if (pending.length > 0) {
-    lines.push(`待 harvest 的后台 director run ${pending.length} 个：`);
-    for (const entry of pending) {
-      lines.push(
-        `- run_id=${entry.runId}（line ${entry.lineId}，起于 ${entry.spawnedAt}）→ 用 run_id 调 harvest_backstage_candidate 取回审查，再 record_offscreen_event 落地。`,
-      );
-    }
+  for (const { result } of ready) {
+    lines.push(...formatCandidate(result.candidate));
+  }
+  for (const { run, reason } of failed) {
+    lines.push(
+      `后台线 ${run.lineId} 的导演运行失败：${reason}。没有候选，义务未清；可以重新 run_parallel_line。`,
+    );
+  }
+  for (const run of running) {
+    lines.push(
+      `后台线 ${run.lineId} 的导演正在运行（起于 ${run.startedAt}）；完成后候选会自动出现在这里，不必等待。`,
+    );
   }
 
   if (clocks.length > 0) {
@@ -61,6 +71,20 @@ export function buildBackstageGmBrief(state: State): string {
 
   lines.push(...collectBackstageDueNotices(state));
 
+  const hiddenNames = undisclosedNames(state);
+  if (hiddenNames.length > 0) {
+    lines.push(`主角还不知道姓名的幕后人物（不得写给玩家）：${hiddenNames.join("、")}`);
+  }
+  const undisclosed = undisclosedOffscreenFacts(state).slice(-UNDISCLOSED_FACT_LIMIT);
+  if (undisclosed.length > 0) {
+    lines.push("主角还不知道的幕后事实（只有知情者能据此行动；短语不得写给玩家）：");
+    for (const fact of undisclosed) {
+      lines.push(
+        `- ${fact.id}｜知情：${fact.knownBy.join("、")}｜${fact.text}｜短语：${fact.markers.join("、") || "(无)"}`,
+      );
+    }
+  }
+
   // 无义务但 no-cost 连击临近阈值：提前预警，GM 可主动起一条后台线避免被自动义务硬推。
   if (obligations.length === 0 && streak >= BACKSTAGE_NO_COST_STREAK_LIMIT - 1) {
     lines.push(
@@ -69,8 +93,29 @@ export function buildBackstageGmBrief(state: State): string {
   }
 
   if (lines.length === 0) {
-    return "后台平行线账本：当前无未清义务、无待 harvest run、压力正常。需要时用 run_parallel_line 起一条后台线。";
+    return "后台平行线账本：当前无未清义务、无进行中的导演、压力正常。需要时用 run_parallel_line 起一条后台线。";
   }
 
   return lines.join("\n");
+}
+
+/** 候选已通过结构验收；是否成为 canonical 事实由 GM 决定。 */
+function formatCandidate(candidate: ParallelLineOutput): string[] {
+  const lands = candidate.outcome === "progress" || candidate.outcome === "escalation";
+  return [
+    `后台候选待审查｜line ${candidate.lineId}｜outcome=${candidate.outcome}`,
+    `- actorIds: ${candidate.actorIds.join(", ") || "(none)"}`,
+    `- privateSummary: ${candidate.privateSummary}`,
+    ...candidate.facts.map(
+      (fact) =>
+        `- fact: ${fact.text}｜knownBy=${fact.knownBy.join(", ")}｜markers=${fact.markers.join("、")}`,
+    ),
+    `- hiddenNames: ${candidate.hiddenNames.join("、") || "(none)"}`,
+    `- futureHooks: ${candidate.futureHooks.join("；") || "(none)"}`,
+    `- publicLeakCandidates（唯一可给玩家看的表象）: ${candidate.publicLeakCandidates.join("；") || "(none)"}`,
+    `- toneDriftRisk: ${candidate.toneDriftRisk}；riskFlags: ${candidate.riskFlags.join("；") || "(none)"}`,
+    lands
+      ? "- 采用：record_offscreen_event（lineId/actorIds/hiddenNames 照抄；privateSummary→summary；facts 照抄；futureHooks→futureHooks）。不采用：resolve_backstage_line。"
+      : "- 审查确认无可落地进展：resolve_backstage_line。",
+  ];
 }

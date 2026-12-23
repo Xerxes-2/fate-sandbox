@@ -1,0 +1,163 @@
+import type { AddressInfo } from "node:net";
+
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout } from "node:timers/promises";
+
+import { isRecord } from "../engine/core/utils/typebox-validation.ts";
+import {
+  createFauxModels,
+  FAUX_MODEL,
+  type FauxModels,
+  initializeServant,
+  LONG_PROSE,
+  submitPacket,
+} from "./faux-game.test-helper.ts";
+import { GameLibrary } from "./game-library.ts";
+import { createWebServer } from "./web-server.ts";
+
+interface TestServer {
+  origin: string;
+  port: number;
+  faux: FauxModels;
+}
+
+async function withServer(run: (server: TestServer) => Promise<void>): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), "fate-web-"));
+  const faux = createFauxModels();
+  const library = new GameLibrary({
+    directory,
+    models: faux.models,
+    model: FAUX_MODEL,
+    thinking: { opening: "off", play: "off" },
+    debugTools: false,
+    warn: () => undefined,
+  });
+  const server = createWebServer({
+    library,
+    listModels: async () => ["faux/faux-1"],
+    warn: () => undefined,
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 监听 TCP 端口时 address() 必为 AddressInfo。
+  const { port } = server.address() as AddressInfo;
+  try {
+    await run({ origin: `http://127.0.0.1:${port}`, port, faux });
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    await library.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function post(url: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+async function createGame(origin: string): Promise<string> {
+  const created: unknown = await (await post(`${origin}/api/games`, { title: "雨夜" })).json();
+  assert.ok(isRecord(created) && typeof created["id"] === "string");
+  return created["id"];
+}
+
+void test("a turn played over HTTP reaches the event stream", async () => {
+  await withServer(async ({ origin, faux }) => {
+    const id = await createGame(origin);
+    const events = await fetch(`${origin}/api/games/${id}/events`);
+    assert.ok(events.body);
+    // 比推送间隔慢，否则整轮会在一次推送内结束，看不到中间状态。
+    faux.script.settlement.push(async () => {
+      await setTimeout(250);
+      return initializeServant();
+    }, submitPacket());
+    assert.equal((await post(`${origin}/api/games/${id}/submit`, { text: "开局" })).status, 200);
+
+    let received = "";
+    const decoder = new TextDecoder();
+    for await (const chunk of events.body) {
+      received += decoder.decode(chunk, { stream: true });
+      if (received.includes(LONG_PROSE) && received.endsWith('data: {"kind":"idle"}\n\n')) {
+        break;
+      }
+    }
+    assert.ok(received.includes('event: status\ndata: {"kind":"settling",'));
+
+    const lobby = await (await fetch(`${origin}/api/lobby`)).text();
+    assert.ok(lobby.includes("雨夜"));
+  });
+});
+
+void test("the opening form starts the game in a single settlement", async () => {
+  await withServer(async ({ origin, faux }) => {
+    const lobby: unknown = await (await fetch(`${origin}/api/lobby`)).json();
+    assert.ok(isRecord(lobby) && isRecord(lobby["opening"]));
+    const id = await createGame(origin);
+    const start = `${origin}/api/games/${id}/start`;
+    const refused = await post(start, { presetId: "nope", stance: "local" });
+    assert.equal(refused.status, 409);
+    assert.match(await refused.text(), /世界线/u);
+
+    faux.script.settlement.push(initializeServant(), submitPacket());
+    const choices = { presetId: "fsf_2008_snowfield", stance: "servant", description: "歌剧院" };
+    assert.equal((await post(start, choices)).status, 200);
+    const events = await fetch(`${origin}/api/games/${id}/events`);
+    assert.ok(events.body);
+    const decoder = new TextDecoder();
+    let received = "";
+    for await (const chunk of events.body) {
+      received += decoder.decode(chunk, { stream: true });
+      if (received.includes(LONG_PROSE) && received.endsWith('data: {"kind":"idle"}\n\n')) {
+        break;
+      }
+    }
+    assert.match(JSON.stringify(faux.requests[0]?.messages), /（fsf_2008_snowfield）/u);
+    assert.equal((await post(start, choices)).status, 409);
+  });
+});
+
+void test("requests from other sites or hosts are refused", async () => {
+  await withServer(async ({ origin, port }) => {
+    const foreign = { origin: "https://example.com" };
+    assert.equal((await post(`${origin}/api/games`, { title: "x" }, foreign)).status, 403);
+    const form = await fetch(`${origin}/api/games`, { method: "POST", body: "title=x" });
+    assert.equal(form.status, 415);
+
+    const rebound = httpRequest({ port, host: "127.0.0.1", headers: { host: "evil.example" } });
+    rebound.end();
+    const [response] = await once(rebound, "response");
+    assert.ok(isRecord(response));
+    assert.equal(response["statusCode"], 403);
+    rebound.destroy();
+  });
+});
+
+void test("bad input and unknown saves fail with a readable message", async () => {
+  await withServer(async ({ origin }) => {
+    assert.equal((await fetch(`${origin}/api/games/nope/events`)).status, 409);
+    assert.equal((await fetch(`${origin}/../package.json`)).status, 404);
+    const id = await createGame(origin);
+    const empty = await post(`${origin}/api/games/${id}/submit`, { text: " " });
+    assert.equal(empty.status, 409);
+    assert.match(await empty.text(), /不能为空/u);
+    assert.equal((await post(`${origin}/api/games/${id}/rewind`, { inputId: 9999 })).status, 409);
+  });
+});
+
+void test("browser modules are served as plain JavaScript", async () => {
+  await withServer(async ({ origin }) => {
+    const response = await fetch(`${origin}/app.ts`);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/u);
+    assert.ok(!(await response.text()).includes("interface "));
+  });
+});

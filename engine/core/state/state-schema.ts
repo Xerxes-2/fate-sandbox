@@ -13,7 +13,7 @@ import {
 } from "../actor/actor-schema.ts";
 import {
   BACKSTAGE_OBLIGATION_SCHEMA,
-  BACKSTAGE_PENDING_HARVEST_SCHEMA,
+  BACKSTAGE_RUN_SCHEMA,
   BACKSTAGE_PRESSURE_STATE_SCHEMA,
   BACKSTAGE_REVIEW_ENTRY_SCHEMA,
   FACTION_CLOCK_SCHEMA,
@@ -31,7 +31,7 @@ import {
 } from "../secrets/secrets-schema.ts";
 import { LOCATION_STATE_SCHEMA } from "../turn/turn-time-schema.ts";
 import { normalizeIsoInstant } from "../utils/date-time.ts";
-import { isRecord, parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.ts";
+import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.ts";
 import {
   ISO_INSTANT_SCHEMA,
   NON_EMPTY_STRING_ARRAY_SCHEMA,
@@ -60,7 +60,6 @@ import {
  */
 
 export const STATE_META_SCHEMA = Type.Object({
-  schemaVersion: Type.Literal(19),
   createdAt: ISO_INSTANT_SCHEMA,
   updatedAt: ISO_INSTANT_SCHEMA,
   /** Seeded RNG seed（backlog #9）：确定性随机源，初始化时生成 */
@@ -174,11 +173,10 @@ export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   /** 后台压力计数：跨回合的连续无代价计数器 */
   backstagePressure: BACKSTAGE_PRESSURE_STATE_SCHEMA,
   /**
-   * 待 harvest 的后台 director run（run_parallel_line 启动后立即记录，harvest 后清除）。
-   * 引擎据此在 canonical commit 中返回提醒，并让 resolve_backstage_line 在有未 harvest run 时
-   * 拒绝关闭义务，防止已产出的候选被一句 no-change 静默丢弃。
+   * 已启动、尚无定论的后台导演运行。结果由宿主按 runId 送达；候选到达后，落地或不采用
+   * 才会清除这一条，已产出的候选不会静默丢失。
    */
-  backstagePendingHarvests: Type.Array(BACKSTAGE_PENDING_HARVEST_SCHEMA),
+  backstageRuns: Type.Array(BACKSTAGE_RUN_SCHEMA),
 });
 
 export const STATE_SCHEMA = Type.Object({
@@ -195,23 +193,10 @@ const COMPILED_STATE_VALIDATOR = Compile(STATE_SCHEMA);
 const STATE_VALIDATOR: TypeBoxValidator<State> = COMPILED_STATE_VALIDATOR;
 
 export function parseStateSchema(value: unknown): State {
-  const prepared = applyDeserializationDefaults(trimStringsDeep(value));
-  const state = parseTypeBoxValue<State>(prepared, "state", STATE_VALIDATOR);
+  const state = parseTypeBoxValue<State>(trimStringsDeep(value), "state", STATE_VALIDATOR);
   normalizeStateDatesInPlace(state);
   assertStateInvariants(state);
   return state;
-}
-
-/** 旧档兼容：secrets.offscreenEventLog 缺失时按空数组处理。 */
-function applyDeserializationDefaults(value: unknown): unknown {
-  if (!isRecord(value)) {
-    return value;
-  }
-  const secrets = value["secrets"];
-  if (isRecord(secrets) && secrets["offscreenEventLog"] === undefined) {
-    secrets["offscreenEventLog"] = [];
-  }
-  return value;
 }
 
 /** ISO 时间字段统一走 normalizeIsoInstant：校验格式并归一化为 canonical 形式。 */
@@ -342,6 +327,9 @@ function assertSceneActorReferences(state: State, actors: ActorRegistry): void {
   }
   for (const actorId of state.public.scene.presentActorIds) {
     assertActorExists(actorId, actors, "scene.presentActorIds[]");
+  }
+  if (!state.public.scene.presentActorIds.includes(state.public.protagonistActorId)) {
+    throw new Error("scene.presentActorIds 必须包含主角。");
   }
 }
 

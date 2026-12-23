@@ -17,10 +17,9 @@ import {
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function updateActorImpressionTool(params: unknown, sessionManager: unknown): ToolResult {
+export function updateActorImpressionTool(params: unknown): ToolResult {
   const input = parseToolInput(params);
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => {
       const card = upsertActorImpression(draft, input);
       const name = draft.public.actors[card.actorId]?.presentation.renderName ?? card.actorId;
@@ -73,6 +72,5 @@ export const updateActorImpressionToolDefinition: FateToolDefinition = {
         "要具体到「只有这个角色会这么说」，禁止写抽象中性描述（如「说话直接/语气冷淡」）。从 canon 语感蒸馏，随情绪变化更新",
     }),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    updateActorImpressionTool(params, ctx.sessionManager),
+  execute: async (params) => updateActorImpressionTool(params),
 };

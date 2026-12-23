@@ -15,7 +15,14 @@ void test("offscreen events accepts opaque offscreen actor ids", () => {
     timeRange: { start: INITIAL_TIME, end: INITIAL_TIME },
     visibility: "secret",
     summary: "Lancer 完成柳洞寺外围侦察并回报教会。",
-    consequences: ["教会线将柳洞寺外围列为持续监视点。"],
+    facts: [
+      {
+        text: "教会线将柳洞寺外围列为持续监视点。",
+        knownBy: ["offscreen-actor"],
+        markers: ["教会线将柳洞寺"],
+      },
+    ],
+    hiddenNames: [],
     futureHooks: ["玩家夜探柳洞寺时可能察觉远处视线。"],
     createdFrom: "parallel-line-subagent",
     pressureType: "servant-autonomy",

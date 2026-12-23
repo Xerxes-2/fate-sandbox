@@ -12,7 +12,7 @@ import { updateServantForm } from "../../engine/core/actor/servant.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-/** 锁定字段的 kind 有专属指引（指向 override_locked_fact），必须先于 schema 枚举报错。 */
+/** 锁定字段的 kind 有专属指引，必须先于 schema 枚举报错。 */
 const LOCKED_FIELD_KINDS = [
   "change-true-name",
   "change-class",
@@ -20,9 +20,8 @@ const LOCKED_FIELD_KINDS = [
   "change-noble-phantasm",
 ] as const;
 
-export function updateServantFormTool(params: unknown, sessionManager: unknown): ToolResult {
+export function updateServantFormTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => updateServantForm(draft, parseServantFormEventBoundary(params)),
     details: resultDetails,
     message: (result) => result.message,
@@ -40,7 +39,7 @@ function assertNotLockedFieldKind(params: unknown): void {
     return;
   }
   throw new Error(
-    `非法 update_servant_form.kind: ${JSON.stringify(kind)}。真名、职阶、基础参数、宝具是锁定字段，必须使用 debug 工具 override_locked_fact（宝具当前无常规增删事件），严禁使用 patch_state。允许值: ${SERVANT_FORM_EVENT_KINDS.join(", ")}。`,
+    `非法 update_servant_form.kind: ${JSON.stringify(kind)}。真名、职阶、基础参数、宝具是锁定字段，游玩中不可改动。公开真名用 reveal_secret。允许值: ${SERVANT_FORM_EVENT_KINDS.join(", ")}。`,
   );
 }
 
@@ -86,8 +85,7 @@ export const updateServantFormToolDefinition: FateToolDefinition = {
     defect: Type.Optional(permanentDefectSchema()),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    updateServantFormTool(params, ctx.sessionManager),
+  execute: async (params) => updateServantFormTool(params),
 };
 
 function servantContractSchema(): ReturnType<typeof Type.Object> {

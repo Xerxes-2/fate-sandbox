@@ -1,8 +1,5 @@
-import type { BuildSystemPromptOptions } from "@earendil-works/pi-coding-agent";
-
 import type { RendererMode } from "../session-chronology/session-chronology.ts";
 
-import { formatSkillsForPrompt } from "@earendil-works/pi-coding-agent";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { formatPresenceImpressionCards } from "../core/actor/actor-impression.ts";
 import { buildBackstageGmBrief } from "../core/backstage/backstage-brief.ts";
 import { buildGmBrief } from "../core/state/public-projection.ts";
-import { getPublicState, getState } from "../core/state/state-store.ts";
+import { getBackstageResults, getPublicState, getState } from "../core/state/state-store.ts";
 import { isRecord } from "../core/utils/typebox-validation.ts";
 import {
   loadPromptPreset,
@@ -19,6 +16,7 @@ import {
   type PromptPresetModule,
   type PromptSlot,
 } from "./preset.ts";
+import { formatSkillCatalog, loadSkills } from "./skill-library.ts";
 
 export interface TextMessage {
   role: "user";
@@ -29,6 +27,8 @@ export interface TextMessage {
 export interface SettlementPromptContext {
   hasInitializedState: boolean;
   lastRenderedProse?: string;
+  /** 被折叠旧回合的事件索引，见 settlement-history.ts。 */
+  foldedHistory?: string;
 }
 
 function loadPassPreset(pass: PromptPass): PromptPreset {
@@ -46,14 +46,11 @@ interface PromptModule {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, "..", "..");
 
-export function buildSettlementSystemPrompt(options: BuildSystemPromptOptions): string {
-  const sections = [readPromptFile("prompts/settlement/system.md").trim()];
-  const skills = options.skills ?? [];
-  if (skills.length > 0 && options.selectedTools?.includes("read") === true) {
-    sections.push(formatSkillsForPrompt(skills).trim());
-  }
-  sections.push(`Current working directory: ${options.cwd}`);
-  return sections.join("\n\n");
+export function buildSettlementSystemPrompt(): string {
+  return [
+    readPromptFile("prompts/settlement/system.md").trim(),
+    `<skills>\n${formatSkillCatalog(loadSkills())}\n</skills>`,
+  ].join("\n\n");
 }
 
 /** 结算器（Pass A）主循环注入：只装 settlement/both 模块，零 style/render 模块。 */
@@ -61,16 +58,40 @@ export function injectGmPromptMessages<TMessage>(
   messages: ReadonlyArray<TMessage>,
   context: SettlementPromptContext,
 ): Array<TMessage | TextMessage> {
-  if (!hasUserMessage(messages)) {
-    return [...messages];
+  // 开头的 system 消息声明了 prompt 与工具表，必须留在最前。
+  const headLength = messages.findIndex((message) => !isMessageWithRole(message, "system"));
+  const head = messages.slice(0, headLength);
+  const conversation = messages.slice(headLength);
+  if (!hasUserMessage(conversation)) {
+    throw new Error("结算请求没有玩家输入，无法注入 GM prompt。");
   }
 
   return [
+    ...head,
     ...buildSlotMessages("pre-history", context.hasInitializedState),
-    ...insertProseContinuityBeforeLastUserMessage(messages, context.lastRenderedProse),
+    ...(context.foldedHistory === undefined ? [] : [buildTextMessage(context.foldedHistory)]),
+    ...insertProseContinuityBeforeLastUserMessage(conversation, context.lastRenderedProse),
     ...buildSlotMessages("pre-response", context.hasInitializedState),
     ...buildSlotMessages("final-contract", context.hasInitializedState),
   ];
+}
+
+/**
+ * 请求是否以完整的 final-contract 收尾。宿主用它在模型出口处拒绝任何未经注入的
+ * 结算请求：注入失败时宁可不发，也不让模型在没有规则与防火墙约束的上下文里结算。
+ */
+export function endsWithSettlementContract(messages: ReadonlyArray<unknown>): boolean {
+  const contract = buildSlotMessages("final-contract", true);
+  const tail = messages.slice(-contract.length);
+  return (
+    contract.length > 0 &&
+    contract.every((message, index) => {
+      const actual = tail[index];
+      return (
+        isRecord(actual) && JSON.stringify(actual["content"]) === JSON.stringify(message.content)
+      );
+    })
+  );
 }
 
 /**
@@ -139,15 +160,6 @@ export function buildRendererSystemPrompt(mode: RendererMode): string {
   return sections.join("\n\n");
 }
 
-function buildPromptModules(pass: PromptPass, includeRuntimeSources: boolean): PromptModule[] {
-  return loadPassPreset(pass)
-    .modules.filter(
-      (module) => module.enabled && (includeRuntimeSources || module.source.kind !== "runtime"),
-    )
-    .map(resolvePromptModule)
-    .filter((module) => module.body.length > 0);
-}
-
 function resolvePromptModule(module: PromptPresetModule): PromptModule {
   return {
     id: module.id,
@@ -195,8 +207,16 @@ function promptModulesForSlot(
   pass: PromptPass,
   includeRuntimeSources: boolean,
 ): PromptModule[] {
-  return buildPromptModules(pass, includeRuntimeSources)
-    .filter((module) => module.slot === slot)
+  // 先按槽位筛再求值：runtime 模块要读 Game State，无关槽位不该触发它。
+  return loadPassPreset(pass)
+    .modules.filter(
+      (module) =>
+        module.enabled &&
+        module.slot === slot &&
+        (includeRuntimeSources || module.source.kind !== "runtime"),
+    )
+    .map(resolvePromptModule)
+    .filter((module) => module.body.length > 0)
     .toSorted(comparePromptModules);
 }
 
@@ -216,11 +236,11 @@ function hasUserMessage(messages: ReadonlyArray<unknown>): boolean {
 }
 
 function buildInjectedUserMessage(header: string, body: string): TextMessage {
-  return {
-    role: "user",
-    content: [{ type: "text", text: `<${header}>\n${body}\n</${header}>` }],
-    timestamp: 0,
-  };
+  return buildTextMessage(`<${header}>\n${body}\n</${header}>`);
+}
+
+function buildTextMessage(text: string): TextMessage {
+  return { role: "user", content: [{ type: "text", text }], timestamp: 0 };
 }
 
 function buildPresenceImpressionsText(): string {
@@ -252,9 +272,9 @@ function buildBackstageLedgerText(): string {
     return [
       "后台平行线账本（仅 GM 可见的决策参考；含隐藏信息，绝不得渲染给玩家、不得泄入正文）：",
       "",
-      buildBackstageGmBrief(getState()),
+      buildBackstageGmBrief(getState(), getBackstageResults()),
       "",
-      "这是决策前的只读概览；具体账以工具返回值为准。有待 harvest run 时优先取回落地后再起新线。",
+      "这是决策前的只读概览；具体账以工具返回值为准。有候选待审查时，先决定落地或不采用，再起新线。",
     ].join("\n");
   } catch {
     return "后台账本注入失败；可能尚未初始化状态。";

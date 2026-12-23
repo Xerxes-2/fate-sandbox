@@ -39,7 +39,15 @@ void test("timeline subagent context renders campaign timezone local time", () =
     timeRange: { start: "2008-06-03T02:30:00.000Z", end: "2008-06-03T03:00:00.000Z" },
     visibility: "secret",
     summary: "Police patrols expand their camera review around the player route.",
-    consequences: ["Institutional search pressure increases"],
+    facts: [
+      {
+        id: "offscreen-fact-1",
+        text: "Institutional search pressure increases",
+        knownBy: ["orlando-reeve"],
+        markers: ["search pressure"],
+      },
+    ],
+    hiddenNames: [],
     futureHooks: ["A camera gap can become an actionable trace"],
     createdFrom: "gm",
     pressureType: "servant-autonomy",

@@ -2,11 +2,11 @@
 
 [English README](README.md)
 
-基于 pi coding agent 的本地型月世界观互动叙事 runtime。
+本地运行的型月世界观互动叙事 runtime，在浏览器里玩，底座是 `pi-durable`。
 
 ## Worldlines
 
-开局可选 20 条世界线 preset（`/skill:start-game` 会引导选择）：
+开局可选 20 条世界线 preset（在开局表单里选择）：
 
 - **Fate 圣杯战争系**：FSN 冬木（第五次）、Fate/Zero（第四次）、hollow ataraxia（五战半年后）、strange Fake 斯诺菲尔德、Apocrypha 大圣杯战争、EXTRA / EXTRA CCC、Prototype 蒼銀のフラグメンツ（第一次东京）/ Prototype OVA（第二次东京）、Samurai Remnant（江户盈月之仪）、type Redline（帝都圣杯奇谭）
 - **Fate 非战争系**：二世事件簿（时钟塔）、魔法少女伊莉雅（职阶卡回收）、Fate/Labyrinth（大圣杯迷宫）
@@ -19,8 +19,8 @@
 ## Requirements
 
 - Node.js >= 24
-- pnpm 11.3.0
-- pi coding agent
+- pnpm 11
+- 一个可用的模型渠道。直接复用 `~/.pi/agent` 里的 pi 登录；没有的话运行 `pnpm exec pi` 后 `/login`
 
 ## Quick Start
 
@@ -45,34 +45,21 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\start.ps1
 ```
 
-进入 pi 界面后，先确认模型/API 已经配置好；如果没登录，先按自己的 pi 环境执行 `/login` 或配置 provider。
+然后打开 <http://127.0.0.1:4317>，给存档起名，再选世界线、立场，写下想要的设定就能开始。服务只接受本机访问。
 
-然后在输入框里输入：
+开局使用 `high` 思考强度，之后的回合使用 `low`；模型没有对应档位时自动取相近的一档。
 
-```txt
-/skill:start-game
-```
+环境变量：`FATE_MODEL=provider/model-id` 指定新存档的结算模型（默认用 pi 的默认模型），`FATE_PORT` 改端口，`FATE_GAMES_DIR` 改存档目录，`FATE_DEBUG_TOOLS=1` 让模型可以使用修档工具（默认关闭）。
 
-或直接用自然语言说“开始游戏”。推荐用 `/skill:start-game`，它会按项目的开局流程初始化。
+输入你要做的事，或点选建议行动。回车发送，Shift+回车换行。
 
-常用 UI 命令：
+- **重写这段**：正文不满意时用。只重跑渲染，不重新结算、不推进时间、不改游戏状态。
+- **回到这次行动之前**：恢复到那次输入前一刻的游戏状态，原输入回填到输入框。
+- **中止**：停下当前回合，之后可以重试或改写这次行动。
 
-```txt
-/status     查看当前时间、地点、目标、威胁和资源
-/inventory  查看当前玩家可见资金与物品
-/compact    手动压缩聊天上下文（项目已接管为 Fate 压缩策略，自动压缩同样生效）
-/reroll    重新渲染最后一条正文：保留结算事实，只替换可见小说文本
-/fuck [N]   快速回退到倒数第 N 次输入（默认 1）：中断生成、删除废弃分支、原输入回填输入框
-```
+重写和回退都会开新分支，旧分支连同它的状态完整保留，在「分支」页切换。其余几页是状态、关系、悬念、日志和回顾，只供查看，不算剧情动作。
 
-`/reroll` 是“正文不满意重写”：只重跑双 pass 的渲染段，不重新结算、
-不推进时间、不改游戏状态；它只能作用于当前最后一条正文。
-
-`/fuck` 是“坏输入急救”：刚发出去就后悔时用它回到输入前一刻，游戏状态会自动回滚到回退点快照。被废弃的分支会从 session 文件中物理删除，不可恢复；如果想保留分支对比不同走向，请用 pi 自带的 `/tree`。
-
-`/status` 和 `/inventory` 是 UI 面板，不是剧情动作；它们用于命令行里查看自己当前知道/持有的东西。
-
-看到右下角类似 `0.0%` 和一个方块时，那通常是 pi 的上下文/状态 UI，不是下载进度条。首次启动如果没有 API/model 配置，界面可能看起来像“卡住”，但实际是在等你输入命令或配置模型渠道。
+在当前存档里输入 `/skill:start-game` 会重新创建角色。
 
 ## New to Fate?
 
@@ -92,7 +79,7 @@ GM 应该只解释影响下一步行动的最小术语，不会要求玩家先�
 
 推荐使用能稳定 tool calling、愿意根据工具错误重试的模型。模型可以犯参数错，工具会拒绝坏状态并给出可用选项；但如果模型经常跳过工具直接续写，体验会退化成普通聊天卡，状态和剧情会开始分家。
 
-已重点测试：GPT-5.5。也测试过 Opus 4.5、DeepSeek V4 Pro。项目子代理默认使用 DeepSeek V4 Pro，可自行调整。
+已重点测试：GPT-5.5。也测试过 Opus 4.5、DeepSeek V4 Pro。后台导演与审计沿用结算模型。
 
 ### 双模型：结算与渲染分开
 
@@ -156,28 +143,19 @@ prompts/user/prose-lint.json
 - `scope`：`opening`（首个非空行）、`ending`（结尾窗口）、`anywhere`（全文）、`per-line`（逐行）。
 - `pattern`：JavaScript 正则字符串；运行时自动加 `g`/`u` flag。
 
-规则命中后渲染器会重写一次；重写后仍命中会在 UI 里告警。未揭示真名/宝具泄密是内置 block 规则，不能用本地配置关闭。
+规则命中后渲染器会重写一次；重写后仍命中则照常交付并记录规则。未揭示真名/宝具泄密是内置 block 规则，不能用本地配置关闭。
 
 ## Local State
 
-首次运行会在项目内创建隔离配置目录：
-
-```txt
-.pi/agent/
-```
-
-如果没有可用认证，请按 pi 的正常流程登录或配置 provider。
-
-## Tester Notes
-
-- 游玩存档在 `sessions/`。
-- `runtime/` 存放运行时状态和 debug export，不是发布内容。结算与渲染的逐次调用上下文默认写入 `runtime/debug/`；设置 `FATE_DEBUG_API=0` 可关闭。
-- `.pi/agent/auth.json` 包含本地认证信息，不要分享。
-- 后台导演与 showrunner 审计由引擎直接 fork `pi -p` 子进程（ADR 0005 / 0007），不依赖任何子代理框架；其 session 落在 gitignored 的 `.pi/agent/` 树下。
+- `games/`：存档，每局一个 SQLite 文件。里面有未揭示的真相，直接打开会被剧透。
+- `runtime/`：导出与调试产物。结算与渲染的逐次调用上下文默认写入 `runtime/debug/`；设置 `FATE_DEBUG_API=0` 可关闭。
+- 登录凭据只在 `~/.pi/agent`，不会复制进项目。
+- `pnpm export:book` 导出成书（`export:book:html` 为 HTML），`pnpm audit:session` 审计叙事纪律；默认读取最近的存档。
+- 旧版（pi extension）的 `sessions/*.jsonl` 存档无法打开。
 
 ## License
 
-GPL-3.0-or-later. See `LICENSE`. **GPL 仅覆盖代码**（引擎、扩展、工具、提示词框架）。
+GPL-3.0-or-later. See `LICENSE`. **GPL 仅覆盖代码**（引擎、宿主、工具、提示词框架）。
 
 `world-data/` 目录不适用 GPL：其中是基于 Fate / TYPE-MOON 作品整理的同人设定数据，版权归 TYPE-MOON 及各自权利方所有，仅供非商业同人用途，详见 `world-data/NOTICE.md`。这是同人实验项目。
 
@@ -193,4 +171,4 @@ pnpm run pack:release
 dist/
 ```
 
-发布包不包含 `node_modules/`、`sessions/`、`runtime/`、`.pi/agent/`、`.pi/npm/`、`prompts/user/`、`docs/` 和 `*.test.ts`。
+发布包不包含 `node_modules/`、`games/`、`runtime/`、`prompts/user/`、`docs/` 和 `*.test.ts`。

@@ -2,7 +2,7 @@ import type { Static } from "typebox";
 
 import type {
   BACKSTAGE_OBLIGATION_SCHEMA,
-  BACKSTAGE_PENDING_HARVEST_SCHEMA,
+  BACKSTAGE_RUN_SCHEMA,
   BACKSTAGE_REVIEW_ENTRY_SCHEMA,
   FACTION_CLOCK_SCHEMA,
   SCHEDULED_EVENT_SCHEMA,
@@ -24,6 +24,6 @@ export type {
 
 export type BackstageObligation = Static<typeof BACKSTAGE_OBLIGATION_SCHEMA>;
 export type BackstageReviewEntry = Static<typeof BACKSTAGE_REVIEW_ENTRY_SCHEMA>;
-export type BackstagePendingHarvest = Static<typeof BACKSTAGE_PENDING_HARVEST_SCHEMA>;
+export type BackstageRun = Static<typeof BACKSTAGE_RUN_SCHEMA>;
 export type FactionClock = Static<typeof FACTION_CLOCK_SCHEMA>;
 export type ScheduledEvent = Static<typeof SCHEDULED_EVENT_SCHEMA>;

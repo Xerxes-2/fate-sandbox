@@ -12,7 +12,7 @@ void test("buildBackstageDirectorPrompt composes persona + safe context + assemb
 
   const prompt = buildBackstageDirectorPrompt(draft, {
     lineId: "caster-ryudou",
-    timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
+    elapsedMinutes: 60,
   });
 
   // persona (single source of truth) travels inside the prompt
@@ -43,7 +43,7 @@ void test("buildBackstageDirectorPrompt carries privateFacts (hidden knowledge b
 
   const prompt = buildBackstageDirectorPrompt(draft, {
     lineId: "caster-ryudou",
-    timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
+    elapsedMinutes: 60,
   });
 
   // firewall posture: the hermetic director IS fed hidden facts on purpose

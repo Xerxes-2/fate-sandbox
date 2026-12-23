@@ -1,91 +1,42 @@
 /**
  * 成书导出 CLI（backlog #10）。
  *
- * 从 session JSONL 提取 fsn-prose（双 pass 渲染后的干净正文）和
- * 玩家输入，拼装成连续叙事 Markdown / HTML。
+ * 从存档的当前分支提取渲染正文和玩家输入，拼装成连续叙事 Markdown / HTML。
  *
  * 用法：
- *   node scripts/export-book.ts [--html] [--no-player] [session.jsonl ...]
+ *   node scripts/export-book.ts [--html] [--no-player] [games/<id>.sqlite ...]
  *
- * 不传文件时取 sessions/ 下最新的 .jsonl。
+ * 不传文件时取 games/ 下最近修改的存档。
  * --html 输出 HTML 而非 Markdown。
  * --no-player 不包含玩家输入段落。
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import type { PlayerTurn } from "../host/branch.ts";
+
+import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { parseSessionJsonl, reconstructActivePath } from "../engine/audit/session-audit.ts";
+import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
+import { newestSave, readSave } from "../host/save-reader.ts";
 
-const SESSIONS_DIR = join(import.meta.dirname, "..", "sessions");
 const OUTPUT_DIR = join(import.meta.dirname, "..", "runtime", "exports");
-const PROSE_CUSTOM_TYPE = "fsn-prose";
 
-// ─── entry classification ────────────────────────────────────────
+// ─── turns → segments ────────────────────────────────────────
 
 interface BookSegment {
   kind: "prose" | "player";
   text: string;
 }
 
-function extractBookSegments(
-  entries: readonly ReturnType<typeof parseSessionJsonl>[number][],
-  includePlayer: boolean,
-): BookSegment[] {
-  const segments: BookSegment[] = [];
-
-  for (const entry of entries) {
-    // fsn-prose custom message (rendered narrative)
-    if (entry.type === "custom_message" && entry.customType === PROSE_CUSTOM_TYPE) {
-      const text = extractCustomContent(entry);
-      if (text.length > 0) {
-        segments.push({ kind: "prose", text });
-      }
-      continue;
-    }
-
-    // Player input
-    if (includePlayer && entry.type === "message" && entry.message?.["role"] === "user") {
-      const text = extractUserText(entry);
-      if (text.length > 0 && !isMetaCommand(text)) {
-        segments.push({ kind: "player", text });
-      }
-    }
-  }
-
-  return segments;
-}
-
-function extractCustomContent(entry: { content?: unknown }): string {
-  if (typeof entry.content === "string") return entry.content.trim();
-  return "";
-}
-
-function extractUserText(entry: { message?: Record<string, unknown> }): string {
-  const content = entry.message?.["content"];
-  if (typeof content === "string") return content.trim();
-  if (Array.isArray(content)) {
-    return content
-      .filter(
-        (block): block is { type: string; text: string } =>
-          typeof block === "object" &&
-          block !== null &&
-          "type" in block &&
-          block.type === "text" &&
-          "text" in block &&
-          typeof block.text === "string",
-      )
-      .map((block) => block.text.trim())
-      .filter((text) => text.length > 0)
-      .join("\n");
-  }
-  return "";
-}
-
-function isMetaCommand(text: string): boolean {
-  return /^\/(?:status|inventory|relations|hooks|journal|recap|fuck|bookmark|skill)/i.test(
-    text.trim(),
-  );
+function extractBookSegments(turns: readonly PlayerTurn[], includePlayer: boolean): BookSegment[] {
+  return turns.flatMap(({ playerInput, inputText, delivery }): BookSegment[] => {
+    // 技能调用是给 GM 的流程指令，不属于故事。
+    const isStoryInput = includePlayer && parseSkillInvocation(inputText) === undefined;
+    return [
+      ...(isStoryInput ? [{ kind: "player" as const, text: playerInput.trim() }] : []),
+      ...(delivery === undefined ? [] : [{ kind: "prose" as const, text: delivery.text.trim() }]),
+    ].filter((segment) => segment.text !== "");
+  });
 }
 
 // ─── Markdown output ─────────────────────────────────────────────
@@ -93,7 +44,7 @@ function isMetaCommand(text: string): boolean {
 function buildMarkdown(segments: readonly BookSegment[], sessionName: string): string {
   const lines: string[] = [];
   lines.push(`# ${sessionName}`, "");
-  lines.push(`> 导出自 Fate Sandbox session · ${new Date().toISOString().slice(0, 10)}`, "");
+  lines.push(`> 导出自 Fate Sandbox · ${new Date().toISOString().slice(0, 10)}`, "");
   lines.push("---", "");
 
   for (const segment of segments) {
@@ -172,7 +123,7 @@ function buildHtml(segments: readonly BookSegment[], sessionName: string): strin
 </head>
 <body>
 <h1>${escapeHtml(sessionName)}</h1>
-<p class="meta">导出自 Fate Sandbox session · ${new Date().toISOString().slice(0, 10)}</p>
+<p class="meta">导出自 Fate Sandbox · ${new Date().toISOString().slice(0, 10)}</p>
 ${body.join("\n")}
 </body>
 </html>`;
@@ -180,37 +131,27 @@ ${body.join("\n")}
 
 // ─── CLI ─────────────────────────────────────────────────────────
 
-function newestSessionFile(): string {
-  const files = readdirSync(SESSIONS_DIR)
-    .filter((name) => name.endsWith(".jsonl"))
-    .toSorted();
-  const newest = files.at(-1);
-  if (newest === undefined) {
-    throw new Error(`export-book: sessions/ 下没有 .jsonl 文件`);
-  }
-  return join(SESSIONS_DIR, newest);
-}
-
-function main(): void {
+async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const useHtml = args.includes("--html");
   const includePlayer = !args.includes("--no-player");
   const files = args.filter((arg) => !arg.startsWith("--"));
-  const sessionPaths = files.length > 0 ? files : [newestSessionFile()];
+  const savePaths = files.length > 0 ? files : [await newestSave()];
+  const saves = await Promise.all(
+    savePaths.map(async (path) => ({ path, turns: (await readSave(path)).turns })),
+  );
 
   mkdirSync(OUTPUT_DIR, { recursive: true });
 
-  for (const sessionPath of sessionPaths) {
-    const content = readFileSync(sessionPath, "utf-8");
-    const entries = reconstructActivePath(parseSessionJsonl(content));
-    const segments = extractBookSegments(entries, includePlayer);
+  for (const { path, turns } of saves) {
+    const segments = extractBookSegments(turns, includePlayer);
 
     if (segments.length === 0) {
-      console.log(`⚠ ${sessionPath}: 没有找到 fsn-prose 正文，跳过。`);
+      console.log(`⚠ ${path}: 没有找到正文，跳过。`);
       continue;
     }
 
-    const sessionName = basename(sessionPath, ".jsonl");
+    const sessionName = basename(path, ".sqlite");
     const ext = useHtml ? ".html" : ".md";
     const output = useHtml
       ? buildHtml(segments, sessionName)
@@ -225,4 +166,4 @@ function main(): void {
   }
 }
 
-main();
+await main();

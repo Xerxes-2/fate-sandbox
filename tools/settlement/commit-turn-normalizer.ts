@@ -2,23 +2,35 @@ import type { ScenePresenceInput } from "../../engine/core/actor/actor.ts";
 import type { MemoryEvent } from "../../engine/core/memory/memory.ts";
 import type { TurnCommitEvent, TurnCommitInput } from "../../engine/core/turn/turn-commit.ts";
 
-import { parseServantFormEvent } from "../../engine/core/actor/servant-schema.ts";
-import { parseEconomyEvent } from "../../engine/core/economy/economy-schema.ts";
-import { parseMemoryEvent } from "../../engine/core/memory/memory-schema.ts";
-import { parseSceneEvent } from "../../engine/core/scene/scene-schema.ts";
+import { ACTOR_CONDITION_EVENT_KINDS } from "../../engine/core/actor/actor-condition-schema.ts";
+import {
+  SERVANT_FORM_EVENT_KINDS,
+  parseServantFormEvent,
+} from "../../engine/core/actor/servant-schema.ts";
+import {
+  ECONOMY_EVENT_KINDS,
+  parseEconomyEvent,
+} from "../../engine/core/economy/economy-schema.ts";
+import { MEMORY_EVENT_KINDS, parseMemoryEvent } from "../../engine/core/memory/memory-schema.ts";
+import { SCENE_EVENT_KINDS, parseSceneEvent } from "../../engine/core/scene/scene-schema.ts";
 import { parseTurnTimePolicySchema } from "../../engine/core/turn/turn-time-schema.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { normalizeActorConditionEvent } from "./actor-condition-normalizer.ts";
 
 const DEFAULT_SUMMARY = "本轮状态变化。";
-const TURN_EVENT_KINDS = [
-  "scene",
-  "scene-presence",
-  "actor-condition",
-  "servant-form",
-  "economy",
-  "memory",
-] as const;
+const PRESENCE_KIND = "scene-presence";
+/** 换装的常见误写；归一化在 actor-condition-normalizer 里完成。 */
+const OUTFIT_ALIASES = ["update-outfit", "change-clothes"];
+const DOMAIN_BY_KIND: ReadonlyMap<string, TurnCommitEvent["kind"]> = new Map([
+  ...SCENE_EVENT_KINDS.map((kind) => [kind, "scene"] as const),
+  [PRESENCE_KIND, "scene-presence"] as const,
+  ...[...ACTOR_CONDITION_EVENT_KINDS, ...OUTFIT_ALIASES].map(
+    (kind) => [kind, "actor-condition"] as const,
+  ),
+  ...SERVANT_FORM_EVENT_KINDS.map((kind) => [kind, "servant-form"] as const),
+  ...ECONOMY_EVENT_KINDS.map((kind) => [kind, "economy"] as const),
+  ...MEMORY_EVENT_KINDS.map((kind) => [kind, "memory"] as const),
+]);
 
 export function normalizeTurnCommitInput(params: unknown): TurnCommitInput {
   const input = assertRecord(params, "commit_turn 参数");
@@ -33,62 +45,39 @@ export function normalizeTurnCommitInput(params: unknown): TurnCommitInput {
 }
 
 function normalizeTurnCommitEvent(value: unknown, summary: string): TurnCommitEvent {
-  const event = assertRecord(value, "events[]");
-  const normalizedKind = normalizeTurnEventKind(event["kind"]);
-  switch (normalizedKind) {
+  const input = assertRecord(value, "events[]");
+  const kind = normalizeKindText(input["kind"]);
+  const domain = DOMAIN_BY_KIND.get(kind);
+  if (domain === undefined) {
+    throw new Error(formatUnknownKindError(input["kind"]));
+  }
+  const event = withReason({ ...input, kind }, summary);
+  switch (domain) {
     case "scene":
-      return normalizeSceneTurnEvent(event, summary);
+      return {
+        kind: domain,
+        event: parseSceneEvent(normalizeSceneEventPayload(event), "commit_turn events[]"),
+      };
     case "scene-presence":
-      return {
-        kind: normalizedKind,
-        event: normalizeScenePresenceInput(
-          extractDomainEvent(event, "scene-presence.event"),
-          summary,
-        ),
-      };
+      return { kind: domain, event: normalizeScenePresenceInput(event, summary) };
     case "actor-condition":
-      return {
-        kind: normalizedKind,
-        event: normalizeActorConditionEvent(
-          withReason(extractDomainEvent(event, "actor-condition.event"), summary),
-          summary,
-        ),
-      };
+      return { kind: domain, event: normalizeActorConditionEvent(event, summary) };
     case "servant-form":
-      return {
-        kind: normalizedKind,
-        event: parseServantFormEvent(
-          withReason(extractDomainEvent(event, "servant-form.event"), summary),
-          "commit_turn servant-form.event",
-        ),
-      };
+      return { kind: domain, event: parseServantFormEvent(event, "commit_turn events[]") };
     case "economy":
-      return {
-        kind: normalizedKind,
-        event: parseEconomyEvent(
-          withReason(extractDomainEvent(event, "economy.event"), summary),
-          "commit_turn economy.event",
-        ),
-      };
+      return { kind: domain, event: parseEconomyEvent(event, "commit_turn events[]") };
     case "memory":
-      return { kind: normalizedKind, event: normalizeMemoryTurnEvent(event) };
+      return { kind: domain, event: normalizeMemoryTurnEvent(event) };
     default:
-      throw new Error(
-        `非法 commit_turn event.kind: ${formatUnknown(event["kind"])}。允许: scene / scene-presence / actor-condition / servant-form / economy / memory。`,
-      );
+      return domain satisfies never;
   }
 }
 
-function normalizeTurnEventKind(rawKind: unknown): TurnCommitEvent["kind"] {
-  const kind = normalizeKindText(rawKind);
-  for (const candidate of TURN_EVENT_KINDS) {
-    if (kind === candidate) {
-      return candidate;
-    }
-  }
-  throw new Error(
-    `非法 commit_turn event.kind: ${formatUnknown(rawKind)}。允许: ${TURN_EVENT_KINDS.join(" / ")}。`,
-  );
+function formatUnknownKindError(kind: unknown): string {
+  return [
+    `非法 commit_turn events[].kind: ${formatUnknown(kind)}。每项只有一层，kind 直接写具体事件，不要再包 event 对象。`,
+    `允许: ${[...DOMAIN_BY_KIND.keys()].filter((name) => !OUTFIT_ALIASES.includes(name)).join(" / ")}。`,
+  ].join("\n");
 }
 
 function normalizeKindText(value: unknown): string {
@@ -98,47 +87,27 @@ function normalizeKindText(value: unknown): string {
   return value.trim().toLowerCase().replace(/_/g, "-");
 }
 
-function extractDomainEvent(
-  event: Record<string, unknown>,
-  fieldName: string,
-): Record<string, unknown> {
-  if (isRecord(event["event"])) {
-    return event["event"];
-  }
-  return assertRecord(event, fieldName);
-}
-
-function normalizeMemoryTurnEvent(event: Record<string, unknown>): MemoryEvent {
-  const payload = extractDomainEvent(event, "memory.event");
+function normalizeMemoryTurnEvent(payload: Record<string, unknown>): MemoryEvent {
   const normalized =
     payload["kind"] === "pin-fact"
       ? { ...payload, sourceEventId: payload["sourceEventId"] ?? null }
       : payload;
-  return parseMemoryEvent(normalized, "commit_turn memory.event");
-}
-
-function normalizeSceneTurnEvent(event: Record<string, unknown>, summary: string): TurnCommitEvent {
-  const payload = normalizeSceneEventPayload(
-    withReason(extractDomainEvent(event, "scene.event"), summary),
-  );
-  return { kind: "scene", event: parseSceneEvent(payload, "commit_turn scene.event") };
+  return parseMemoryEvent(normalized, "commit_turn events[]");
 }
 
 /**
  * 进 TypeBox parser 之前的宽松预归一化：
- * kind 容错（大小写 / 下划线），resolve-objective 的空白选填字段降级为缺省。
+ * resolve-objective 的空白选填字段降级为缺省。
  * 结构与字段校验交给 parseSceneEvent。
  */
 function normalizeSceneEventPayload(
   payload: Record<string, unknown> & { reason: string },
 ): Record<string, unknown> & { reason: string } {
-  const kind = normalizeKindText(payload["kind"]);
-  if (kind !== "resolve-objective") {
-    return { ...payload, kind };
+  if (payload["kind"] !== "resolve-objective") {
+    return payload;
   }
   return {
     ...payload,
-    kind,
     objectiveId: normalizeOptionalString(payload["objectiveId"]) ?? undefined,
     objectiveSummary: normalizeOptionalString(payload["objectiveSummary"]) ?? undefined,
   };
@@ -173,26 +142,7 @@ function normalizeSummary(value: unknown, events: readonly unknown[], timeReason
 }
 
 function findReason(event: unknown): string | null {
-  if (!isRecord(event)) {
-    return null;
-  }
-  const directReason = normalizeOptionalString(event["reason"]);
-  if (directReason !== null) {
-    return directReason;
-  }
-  const payload = event["event"];
-  if (!isRecord(payload)) {
-    return null;
-  }
-  const payloadReason = normalizeOptionalString(payload["reason"]);
-  if (payloadReason !== null) {
-    return payloadReason;
-  }
-  const input = payload["input"];
-  if (!isRecord(input)) {
-    return null;
-  }
-  return normalizeOptionalString(input["reason"]);
+  return isRecord(event) ? normalizeOptionalString(event["reason"]) : null;
 }
 
 function withReason(

@@ -20,6 +20,9 @@ export interface PacketValidationContext {
   importantPresentActorIds: ReadonlySet<ActorId>;
 }
 
+const INTERNAL_JARGON =
+  /\b(?:beat|packet|canon|(?:objective|threat|hook|offscreen-(?:event|fact))-\d+)\b/iu;
+
 export function buildPacketValidationContext(state: State): PacketValidationContext {
   const pub = state.public;
   const knownActorIds = new Set<ActorId>(Object.keys(pub.actors));
@@ -66,6 +69,7 @@ export function validateRenderDirectionPacket(
   ctx: PacketValidationContext,
 ): void {
   const errors: string[] = [];
+  assertNoInternalJargon(packet, errors);
   assertDeclarativeEndWindow(packet.endWindow, errors);
 
   const stanceActorIds = new Set<ActorId>();
@@ -124,6 +128,22 @@ const END_WINDOW_MENU_PATTERNS: readonly RegExp[] = [
   /\beither\b[^.?!\n]{1,80}\bor\b/iu,
   /\b(?:choose|decide)\b[^.?!\n]{1,80}\bor\b/iu,
 ];
+
+/** 这些字段原样显示给玩家，不能出现引擎术语或内部编号。 */
+function assertNoInternalJargon(packet: RenderDirectionPacket, errors: string[]): void {
+  const shown = [
+    ...packet.resolvedChanges.map((text, i) => [`resolvedChanges[${i}]`, text] as const),
+    ...(packet.suggestedActions ?? []).map(
+      ({ submitText }, i) => [`suggestedActions[${i}].submitText`, submitText] as const,
+    ),
+  ];
+  for (const [path, text] of shown) {
+    const term = INTERNAL_JARGON.exec(text)?.[0];
+    if (term !== undefined) {
+      errors.push(`${path} 会直接显示给玩家，不能出现内部术语「${term}」；改写成剧情里发生的事。`);
+    }
+  }
+}
 
 function assertDeclarativeEndWindow(endWindow: string, errors: string[]): void {
   if (END_WINDOW_MENU_PATTERNS.some((pattern) => pattern.test(endWindow))) {

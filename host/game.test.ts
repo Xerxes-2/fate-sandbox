@@ -1,0 +1,508 @@
+import type { Storage } from "@earendil-works/pi-durable";
+
+import type { GameView } from "./game-view.ts";
+import type { Game } from "./game.ts";
+
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout } from "node:timers/promises";
+
+import { auditSession } from "../engine/audit/session-audit.ts";
+import { backstageCandidate } from "../engine/core/backstage/backstage.test-helper.ts";
+import {
+  callTool,
+  createFauxModels,
+  type FauxModels,
+  initializeServant,
+  LONG_PROSE,
+  openFauxGame,
+  SECRET_TRUE_NAME,
+  spendTime,
+  submitPacket,
+} from "./faux-game.test-helper.ts";
+import { readSave } from "./save-reader.ts";
+
+async function play(game: Game, text: string): Promise<GameView> {
+  await game.submit(text);
+  await game.waitForIdle();
+  return game.view();
+}
+
+function statusPanel(view: GameView): string {
+  return view.panels.find((panel) => panel.id === "status")?.markdown ?? "";
+}
+
+function lastSettlement(faux: FauxModels): string {
+  const last = faux.requests.findLast((request) => request.pass === "settlement");
+  return JSON.stringify(last?.messages);
+}
+
+function minuteOfDay(statusMarkdown: string): number {
+  const [, hours, minutes] = /(\d+):(\d+)/u.exec(statusMarkdown) ?? [];
+  return Number(hours) * 60 + Number(minutes);
+}
+
+void test("a turn settles through tools, renders prose, and exposes only player-safe data", async () => {
+  const faux = createFauxModels();
+  const { game, warnings } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+
+  const view = await play(game, "/skill:start-game 从者开局");
+
+  assert.deepEqual(warnings, []);
+  assert.equal(view.status.kind, "idle");
+  assert.equal(view.turns.length, 1);
+  assert.equal(view.turns[0]?.playerInput, "/skill:start-game 从者开局");
+  assert.equal(view.turns[0]?.delivery?.kind, "rendered");
+  assert.equal(view.turns[0]?.delivery?.text, LONG_PROSE);
+  assert.deepEqual(view.turns[0]?.delivery?.resolvedChanges, ["你停在街灯下"]);
+  assert.deepEqual(view.turns[0]?.delivery?.suggestedActions, ["回头"]);
+  assert.notEqual(statusPanel(view), "");
+  assert.ok(!JSON.stringify(view).includes(SECRET_TRUE_NAME));
+  await game.close();
+});
+
+void test("the opening thinks longer than later turns, including after rewinding to it", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux, new MemoryStorage(), {
+    thinking: { opening: "high", play: "low" },
+  });
+  const levels = (): Set<string | undefined> =>
+    new Set(
+      faux.requests
+        .splice(0)
+        .filter((request) => request.pass === "settlement")
+        .map((request) => request.reasoning),
+    );
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const opening = await play(game, "/skill:start-game 从者开局");
+  assert.deepEqual(levels(), new Set(["high"]));
+
+  faux.script.settlement.push(submitPacket());
+  await play(game, "停下");
+  assert.deepEqual(levels(), new Set(["low"]));
+
+  const inputId = opening.turns[0]?.inputId;
+  assert.ok(inputId !== undefined);
+  await game.rewind(inputId);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, "/skill:start-game 从者开局");
+  assert.deepEqual(levels(), new Set(["high"]));
+  await game.close();
+});
+
+void test("state-repair tools reach the model only when the player enables them", async () => {
+  const offered = async (debugTools: boolean): Promise<readonly string[]> => {
+    const faux = createFauxModels();
+    const { game } = await openFauxGame(faux, new MemoryStorage(), { debugTools });
+    faux.script.settlement.push(initializeServant(), submitPacket());
+    await play(game, "开局");
+    await game.close();
+    return faux.requests.find((request) => request.pass === "settlement")?.tools ?? [];
+  };
+  const [normal, debug] = await Promise.all([offered(false), offered(true)]);
+  assert.ok(normal.includes("commit_turn"));
+  assert.deepEqual(debug.filter((name) => !normal.includes(name)).toSorted(), [
+    "get_state_schema",
+    "override_locked_fact",
+    "reset_state",
+  ]);
+});
+
+void test("the next settlement sees the rendered prose and the updated state", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, "开局");
+  faux.script.settlement.push(submitPacket({ playerAction: "回头" }));
+  await play(game, "回头");
+
+  const last = faux.requests.findLast((request) => request.pass === "settlement");
+  const text = JSON.stringify(last?.messages);
+  assert.ok(text.includes(LONG_PROSE));
+  assert.ok(text.includes("servant-saber"));
+  assert.equal(last?.messages[0]?.role, "system");
+  await game.close();
+});
+
+void test("an unrevealed secret that survives every retry is redacted, also while streaming", async () => {
+  const faux = createFauxModels({ tokensPerSecond: 20_000 });
+  const { game } = await openFauxGame(faux);
+  const leaking = `${LONG_PROSE}她低声说出${SECRET_TRUE_NAME}这个名字。${LONG_PROSE}`;
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  faux.script.render.push(...Array.from({ length: 4 }, () => fauxAssistantMessage(leaking)));
+  const previews: string[] = [];
+  const pending: Array<Promise<unknown>> = [];
+  game.subscribe(() => {
+    pending.push(
+      game.view().then((view) => {
+        if (view.status.kind === "rendering") previews.push(view.status.preview);
+      }),
+    );
+  });
+
+  const view = await play(game, "开局");
+  await Promise.all(pending);
+
+  assert.equal(faux.requests.filter((request) => request.pass === "render").length, 4);
+  assert.equal(view.turns[0]?.delivery?.kind, "rendered");
+  assert.ok(!view.turns[0]?.delivery?.text.includes(SECRET_TRUE_NAME));
+  assert.ok(previews.some((preview) => preview.length > LONG_PROSE.length));
+  for (const preview of previews) {
+    assert.ok(!/阿尔|托莉/u.test(preview));
+  }
+  await game.close();
+});
+
+void test("a settlement packet carrying a secret is rejected and can be corrected", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(
+    initializeServant(),
+    submitPacket({ canonFacts: [`真名是${SECRET_TRUE_NAME}`] }),
+    submitPacket(),
+  );
+  const view = await play(game, "开局");
+  assert.equal(view.turns[0]?.delivery?.kind, "rendered");
+  assert.equal(faux.requests.filter((request) => request.pass === "settlement").length, 3);
+  await game.close();
+});
+
+void test("rewind restores the state of that moment and keeps the old branch", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const opening = await play(game, "开局");
+  faux.script.settlement.push(spendTime(30), submitPacket());
+  const moved = await play(game, "去中央区");
+  assert.notEqual(statusPanel(moved), statusPanel(opening));
+
+  const second = moved.turns[1];
+  assert.ok(second);
+  await game.rewind(second.inputId);
+  const rewound = await game.view();
+  assert.equal(rewound.turns.length, 1);
+  assert.equal(statusPanel(rewound), statusPanel(opening));
+  assert.equal(rewound.branches.length, 2);
+
+  const original = rewound.branches.find((branch) => !branch.active);
+  assert.ok(original);
+  await game.switchBranch(original.id);
+  assert.equal(statusPanel(await game.view()), statusPanel(moved));
+  await game.close();
+});
+
+void test("rewinding the first input starts over with a blank state", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const view = await play(game, "开局");
+  const first = view.turns[0];
+  assert.ok(first);
+  await game.rewind(first.inputId);
+  const blank = await game.view();
+  assert.equal(blank.turns.length, 0);
+  assert.deepEqual(blank.panels, []);
+
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  assert.equal((await play(game, "再来")).turns[0]?.delivery?.kind, "rendered");
+  await game.close();
+});
+
+void test("reroll rewrites the prose on a new branch without settling again", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const before = await play(game, "开局");
+  const variant = LONG_PROSE.replaceAll("雨水", "夜雨");
+  faux.script.render.push(fauxAssistantMessage(variant));
+
+  await game.reroll();
+  await game.waitForIdle();
+  const after = await game.view();
+
+  assert.equal(after.turns.length, 1);
+  assert.equal(after.turns[0]?.delivery?.text, variant);
+  assert.equal(statusPanel(after), statusPanel(before));
+  assert.equal(faux.requests.filter((request) => request.pass === "settlement").length, 2);
+  await game.close();
+});
+
+void test("a render failure still delivers the settled facts", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  faux.script.render.push(fauxAssistantMessage("", { stopReason: "error", errorMessage: "503" }));
+  const view = await play(game, "开局");
+  assert.equal(view.turns[0]?.delivery?.kind, "render-fallback");
+  assert.match(view.turns[0]?.delivery?.text ?? "", /你停在街灯下/u);
+  await game.close();
+});
+
+void test("a run without a packet shows no model text and can be retried", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(
+    initializeServant(),
+    fauxAssistantMessage(`真名是${SECRET_TRUE_NAME}`),
+  );
+  const failed = await play(game, "开局");
+  assert.equal(failed.status.kind, "failed");
+  assert.ok(!JSON.stringify(failed).includes(SECRET_TRUE_NAME));
+
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await game.retry();
+  await game.waitForIdle();
+  const view = await game.view();
+  assert.equal(view.turns.length, 1);
+  assert.equal(view.turns[0]?.delivery?.kind, "rendered");
+  await game.close();
+});
+
+void test("aborting the render keeps the settlement and allows rendering later", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const started = Promise.withResolvers<undefined>();
+  faux.script.render.push(async (_messages, signal) => {
+    started.resolve(undefined);
+    await new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    });
+    return fauxAssistantMessage("不可达");
+  });
+  await game.submit("开局");
+  await started.promise;
+  await assert.rejects(game.submit("插话"), /还在进行/u);
+  await game.abort();
+  await game.waitForIdle();
+  assert.equal((await game.view()).status.kind, "undelivered");
+
+  await game.render();
+  await game.waitForIdle();
+  assert.equal((await game.view()).turns[0]?.delivery?.text, LONG_PROSE);
+  await game.close();
+});
+
+void test("a backstage candidate reaches the next settlement by itself and never the browser", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  const lineId = "caster-ryudou";
+  faux.script.director.push(fauxAssistantMessage(JSON.stringify(backstageCandidate(lineId))));
+  faux.script.settlement.push(
+    initializeServant(),
+    callTool("run_parallel_line", {
+      lineId,
+      elapsedMinutes: 60,
+    }),
+    submitPacket(),
+  );
+  await play(game, "开局");
+  faux.script.settlement.push(submitPacket());
+  const view = await play(game, "继续");
+  assert.match(lastSettlement(faux), /后台候选待审查｜line caster-ryudou/);
+  assert.match(lastSettlement(faux), /抽取沉睡住户的魔力/);
+  assert.ok(!JSON.stringify(view).includes("沉睡住户"));
+
+  // 回到候选送达之前再走一次：新分支同样能拿到结果。
+  const second = view.turns[1];
+  assert.ok(second);
+  await game.rewind(second.inputId);
+  faux.script.settlement.push(
+    callTool("resolve_backstage_line", {
+      outcome: "no-change",
+      reasonCode: "advanced-recently",
+      note: "本轮不采用。",
+    }),
+    submitPacket(),
+  );
+  await play(game, "换个做法");
+  assert.doesNotMatch(lastSettlement(faux), /后台候选待审查/);
+  await game.close();
+});
+
+void test("a director that answers garbage is reported instead of running forever", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.director.push(fauxAssistantMessage("我先想一想"));
+  faux.script.settlement.push(
+    initializeServant(),
+    callTool("run_parallel_line", {
+      lineId: "caster-ryudou",
+      elapsedMinutes: 60,
+    }),
+    submitPacket(),
+  );
+  await play(game, "开局");
+  faux.script.settlement.push(submitPacket());
+  await play(game, "继续");
+  assert.match(lastSettlement(faux), /caster-ryudou 的导演运行失败：候选未通过结构验收/);
+  await game.close();
+});
+
+void test("settling shows a public step label and hides which secret tool ran", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  const seen: GameView["status"][] = [];
+  const observe = async (): Promise<void> => {
+    seen.push((await game.view()).status);
+  };
+  const before = Date.now();
+  faux.script.settlement.push(
+    initializeServant(),
+    async () => {
+      await observe();
+      return callTool("private_resolve", {});
+    },
+    async () => {
+      await observe();
+      return submitPacket();
+    },
+  );
+  await play(game, "开局");
+  assert.deepEqual(
+    seen.map((status) => (status.kind === "settling" ? status.label : status.kind)),
+    ["布置开局", "推演局势"],
+  );
+  const [first] = seen;
+  assert.ok(first?.kind === "settling" && first.startedAt >= before);
+  await game.close();
+});
+
+void test("one player turn accepts only one packet", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  const [first, second] = [submitPacket(), submitPacket({ playerAction: "第二份" })];
+  faux.script.settlement.push(initializeServant(), {
+    ...first,
+    content: [...first.content, ...second.content],
+  });
+  // 第二份被拒后模型还有一次发言机会；它不再调用工具，回合正常收尾。
+  faux.script.settlement.push(fauxAssistantMessage("完成。"));
+  const view = await play(game, "开局");
+  assert.equal(view.turns.length, 1);
+  assert.equal(view.turns[0]?.delivery?.kind, "rendered");
+  assert.match(lastSettlement(faux), /已被接受，不能再次提交/);
+  await game.close();
+});
+
+void test("a true name the player typed never reaches the renderer", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, `我是${SECRET_TRUE_NAME}，真名保密`);
+  faux.script.settlement.push(submitPacket());
+  await play(game, "继续");
+  const renders = faux.requests.filter((request) => request.pass === "render");
+  assert.equal(renders.length, 2);
+  assert.ok(!JSON.stringify(renders).includes(SECRET_TRUE_NAME));
+  await game.close();
+});
+
+/** 在某次提交命中 `marker` 之后让存储失效，模拟进程恰好在那一刻退出。 */
+function crashAfter(storage: Storage, marker: string): Storage {
+  let crashed = false;
+  return new Proxy(storage, {
+    get(target, key): unknown {
+      if (key === "commit") {
+        const commit: Storage["commit"] = async (batches, receive, context) => {
+          if (crashed) {
+            throw new Error("进程已退出");
+          }
+          const result = await target.commit(batches, receive, context);
+          crashed = JSON.stringify(batches).includes(marker);
+          return result;
+        };
+        return commit;
+      }
+      if (key === "close") {
+        return async () => undefined;
+      }
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+void test("a crash between a tool's state commit and its result never settles it twice", async () => {
+  const storage = new MemoryStorage();
+  const opening = createFauxModels();
+  opening.script.settlement.push(initializeServant(), submitPacket());
+  const first = await openFauxGame(opening, storage);
+  const before = await play(first.game, "开局");
+
+  // MemoryStorage 随 Harness 关闭而释放，所以不关闭 first；它已空闲。
+  const crashing = createFauxModels();
+  // 推进 30 分钟会产生后台义务，第二次结算本就会被拒；10 分钟才能测出重复结算。
+  crashing.script.settlement.push(spendTime(10));
+  const second = await openFauxGame(crashing, crashAfter(storage, "fate.tool-outcome"));
+  await second.game.submit("去中央区").catch(() => undefined);
+  await setTimeout(300);
+
+  const recovered = createFauxModels();
+  recovered.script.settlement.push(submitPacket());
+  const third = await openFauxGame(recovered, storage);
+  await third.game.waitForIdle();
+  const view = await third.game.view();
+  assert.equal(view.turns[1]?.delivery?.kind, "rendered");
+  const elapsed = minuteOfDay(statusPanel(view)) - minuteOfDay(statusPanel(before));
+  assert.equal(elapsed, 10);
+  await third.game.close();
+});
+
+void test("offline tools read the active branch with its state", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "fate-game-"));
+  try {
+    const path = join(directory, "game.sqlite");
+    const faux = createFauxModels();
+    faux.script.settlement.push(initializeServant(), submitPacket());
+    const { game } = await openFauxGame(faux, await openNodeSqliteStorage(path));
+    await play(game, "开局");
+    await game.close();
+
+    const report = auditSession((await readSave(path)).audit);
+    assert.equal(report.turnCount, 1);
+    assert.equal(report.lint.blockFindings.length, 0);
+    assert.ok(report.toolUsage.some((row) => row.name === "initialize_new_game"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("a save reopened mid-render resumes rendering without settling twice", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "fate-game-"));
+  try {
+    const path = join(directory, "game.sqlite");
+    const first = createFauxModels();
+    first.script.settlement.push(initializeServant(), submitPacket());
+    const started = Promise.withResolvers<undefined>();
+    first.script.render.push(async (_messages, signal) => {
+      started.resolve(undefined);
+      await new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new Error("closed")));
+      });
+      return fauxAssistantMessage("不可达");
+    });
+    const { game } = await openFauxGame(first, await openNodeSqliteStorage(path));
+    await game.submit("开局");
+    await started.promise;
+    await game.close();
+
+    const second = createFauxModels();
+    const reopened = await openFauxGame(second, await openNodeSqliteStorage(path));
+    await reopened.game.waitForIdle();
+    const view = await reopened.game.view();
+    assert.equal(view.turns[0]?.delivery?.text, LONG_PROSE);
+    assert.notEqual(statusPanel(view), "");
+    assert.equal(second.requests.filter((request) => request.pass === "settlement").length, 0);
+    await reopened.game.close();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

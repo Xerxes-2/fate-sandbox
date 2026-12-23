@@ -7,25 +7,19 @@ import { overrideLockedFactTool } from "./override-locked-fact.ts";
 
 void test("overrideLockedFactTool can hide an accidentally revealed true name", () => {
   resetState();
-  upsertActorTool(
-    {
-      kind: "upsert-servant",
-      servant: baseServant(),
-      reason: "建立测试从者",
-    },
-    createNoopSessionManager(),
-  );
+  upsertActorTool({
+    kind: "upsert-servant",
+    servant: baseServant(),
+    reason: "建立测试从者",
+  });
 
-  overrideLockedFactTool(
-    {
-      kind: "servant-true-name",
-      actorId: "caster",
-      display: "Caster",
-      status: "hidden",
-      reason: "修正误公开真名",
-    },
-    createNoopSessionManager(),
-  );
+  overrideLockedFactTool({
+    kind: "servant-true-name",
+    actorId: "caster",
+    display: "Caster",
+    status: "hidden",
+    reason: "修正误公开真名",
+  });
 
   assert.deepEqual(getState().public.actors["caster"]?.servantForm?.identity.trueName, {
     status: "hidden",
@@ -35,24 +29,18 @@ void test("overrideLockedFactTool can hide an accidentally revealed true name", 
 
 void test("overrideLockedFactTool defaults true name override to revealed", () => {
   resetState();
-  upsertActorTool(
-    {
-      kind: "upsert-servant",
-      servant: baseServant(),
-      reason: "建立测试从者",
-    },
-    createNoopSessionManager(),
-  );
+  upsertActorTool({
+    kind: "upsert-servant",
+    servant: baseServant(),
+    reason: "建立测试从者",
+  });
 
-  overrideLockedFactTool(
-    {
-      kind: "servant-true-name",
-      actorId: "caster",
-      display: "美狄亚",
-      reason: "测试默认公开真名",
-    },
-    createNoopSessionManager(),
-  );
+  overrideLockedFactTool({
+    kind: "servant-true-name",
+    actorId: "caster",
+    display: "美狄亚",
+    reason: "测试默认公开真名",
+  });
 
   assert.deepEqual(getState().public.actors["caster"]?.servantForm?.identity.trueName, {
     status: "revealed",
@@ -91,8 +79,4 @@ function baseServant(): Record<string, unknown> {
     manaSupply: "starved",
     currentOrder: "自主行动",
   };
-}
-
-function createNoopSessionManager(): unknown {
-  return { appendCustomEntry: () => "entry-test" };
 }

@@ -15,15 +15,11 @@ import {
   type RecallMemoryQuery,
   type RecallMemoryResult,
 } from "../../engine/core/memory/memory-recall.ts";
-import { hydrateStateFromSessionManager } from "../../engine/core/state/session-hydration.ts";
 import { getState } from "../../engine/core/state/state-store.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { textResult } from "../runtime/tool-result.ts";
 
-export function recallMemoryTool(params: unknown, sessionManager: unknown): ToolResult {
-  if (sessionManager !== undefined) {
-    hydrateStateFromSessionManager(sessionManager);
-  }
+export function recallMemoryTool(params: unknown): ToolResult {
   const state = getState();
   const query = parseToolInput(params);
   const result = recallMemory(state, query);
@@ -150,6 +146,5 @@ export const recallMemoryToolDefinition: FateToolDefinition = {
     ),
     limit: Type.Optional(Type.Number({ description: "最多返回条数（默认 8，上限 20）" })),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    recallMemoryTool(params, ctx.sessionManager),
+  execute: async (params) => recallMemoryTool(params),
 };

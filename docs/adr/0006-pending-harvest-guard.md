@@ -1,5 +1,7 @@
 # Guard pending backstage candidates with a harvest ledger
 
+> Superseded by ADR 0009: candidates are now delivered automatically, so there is no harvest step. The invariant still applies: a produced candidate cannot be discarded without an explicit decision.
+
 ## Problem
 
 After ADR 0005 moved the backstage director to a detached engine process, `run_parallel_line` returned a `run_id` but provided no supported retrieval path. Session filenames include an unpredictable ISO timestamp, and the pi-actors `inspect` tool has no record of engine-forked processes.

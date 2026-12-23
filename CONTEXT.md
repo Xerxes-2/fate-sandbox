@@ -28,6 +28,10 @@ _Avoid_: State-writing review, GM self-check, narrative rewrite
 The hidden slice of Game State. It stores hidden patches and truth slots for entities whose player-safe skeletons live in Public Game State; only Private Resolution tools may read it.
 _Avoid_: Hidden fields, secret prompt, duplicate actor state
 
+**Offscreen Fact**:
+One thing that happened outside the protagonist's view, with the actors who know it and marker phrases only they could say. Marker phrases may not enter Public Game State or a direction packet until the protagonist learns the fact.
+_Avoid_: Consequence, offscreen summary, hidden event text
+
 **Player-Safe Skeleton**:
 The public version of an actor or campaign object that can appear in the GM Brief without leaking hidden truth. Actor skeletons live in the Public Actor Registry, and Secret Game State may attach hidden truth slots to them by Actor ID.
 _Avoid_: Public copy, filtered entity
@@ -145,7 +149,7 @@ The durable session tree retained for audit, rewind, repair, and debugging. It r
 _Avoid_: Model context, Game State, canonical event ledger
 
 **Session Chronology**:
-A deterministic, read-only interpretation of the active Session Log branch that groups player input, accepted turn directions, and their player-visible deliveries into ordered Narrative Turns and Direct Turns. It represents an accepted turn awaiting delivery explicitly, reports contradictory history instead of guessing associations, and never overrides Game State.
+The ordered Narrative Turns and Direct Turns of the active branch. Accepting a direction packet writes one turn record that names its player input; the delivery names that record. The chronology reads those records instead of inferring turns from tool calls, and never overrides Game State.
 _Avoid_: Session timeline, turnLog mirror, message scanner, canonical event ledger
 
 **Narrative Turn**:

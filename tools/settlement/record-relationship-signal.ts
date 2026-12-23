@@ -18,9 +18,8 @@ interface RecordRelationshipSignalResult {
   signal: RelationshipSignal;
 }
 
-export function recordRelationshipSignalTool(params: unknown, sessionManager: unknown): ToolResult {
+export function recordRelationshipSignalTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => executeRecordRelationshipSignal(draft, params),
     details: (result) => ({ result }),
     message: formatResult,
@@ -98,6 +97,5 @@ export const recordRelationshipSignalToolDefinition: FateToolDefinition = {
     ),
     visibility: Type.String({ description: "player-known / secret" }),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    recordRelationshipSignalTool(params, ctx.sessionManager),
+  execute: async (params) => recordRelationshipSignalTool(params),
 };

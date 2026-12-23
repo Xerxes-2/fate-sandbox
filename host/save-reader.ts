@@ -1,0 +1,103 @@
+import type { AuditInput, AuditTurn } from "../engine/audit/session-audit.ts";
+
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { createModels } from "@earendil-works/pi-ai";
+import { createRegistry, Harness } from "@earendil-works/pi-durable";
+import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { existsSync } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+
+import { collectUnrevealedSecretStrings } from "../engine/audit/lint-rules.ts";
+import { type PlayerTurn, readBranch, readTurns } from "./branch.ts";
+import { GameDoc, GameStateDoc, ProseDigestDoc } from "./documents.ts";
+
+export const DEFAULT_GAMES_DIRECTORY = join(import.meta.dirname, "..", "games");
+
+export interface SaveContents {
+  /** 当前分支，按时间顺序。 */
+  turns: PlayerTurn[];
+  audit: AuditInput;
+  digests: ReadonlyMap<string, string>;
+}
+
+/** 离线脚本用的只读入口：不启动任务，不修改存档。 */
+export async function readSave(path: string): Promise<SaveContents> {
+  if (!existsSync(path)) {
+    throw new Error(`存档不存在：${path}`);
+  }
+  const context = BACKGROUND_CONTEXT;
+  const harness = await Harness.open(
+    await openNodeSqliteStorage(path),
+    { models: createModels(), registry: createRegistry(), readOnly: true },
+    context,
+  );
+  try {
+    const activeBranch = (await harness.snapshot(GameDoc, context))?.activeBranch ?? null;
+    const conversation =
+      activeBranch === null ? undefined : await harness.conversation(activeBranch, context);
+    if (conversation === undefined) {
+      throw new Error(`不是 Fate Sandbox 存档：${path}`);
+    }
+    const turns = readTurns(await readBranch(conversation, context));
+    const secrets = await Promise.all(
+      turns.map(async (turn) => {
+        const last = turn.entries.at(-1);
+        const at = last?.id ?? turn.inputId;
+        const doc = await harness.snapshotAsOf(GameStateDoc, conversation.id, at, context);
+        return doc?.state?.["secrets"];
+      }),
+    );
+    const digests = await harness.snapshot(ProseDigestDoc, context);
+    return {
+      turns,
+      audit: {
+        turns: turns.map((turn, index) => auditTurn(turn, index + 1, secrets[index])),
+        secrets: secrets.at(-1),
+      },
+      digests: new Map(Object.entries(digests?.digests ?? {})),
+    };
+  } finally {
+    await harness.close(context);
+  }
+}
+
+function auditTurn(turn: PlayerTurn, index: number, secrets: unknown): AuditTurn {
+  const messages = turn.entries.flatMap((entry) => entry.model ?? []);
+  const accepted = new Set(
+    messages.flatMap((message) =>
+      message.role === "toolResult" && !message.isError ? [message.toolCallId] : [],
+    ),
+  );
+  const parts = messages.flatMap((message) =>
+    message.role === "assistant" ? message.content : [],
+  );
+  return {
+    index,
+    toolCalls: parts.flatMap((part) =>
+      part.type === "toolCall"
+        ? [{ name: part.name, args: part.arguments, accepted: accepted.has(part.id) }]
+        : [],
+    ),
+    settlementText: parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"),
+    finalProse: turn.settlement?.turn.kind === "narrative" ? (turn.delivery?.text ?? "") : "",
+    unrevealedSecrets: collectUnrevealedSecretStrings(secrets),
+  };
+}
+
+export async function newestSave(directory: string = DEFAULT_GAMES_DIRECTORY): Promise<string> {
+  const names = existsSync(directory) ? await readdir(directory) : [];
+  const saves = await Promise.all(
+    names
+      .filter((name) => name.endsWith(".sqlite"))
+      .map(async (name) => {
+        const path = join(directory, name);
+        return { path, modifiedAt: (await stat(path)).mtimeMs };
+      }),
+  );
+  const newest = saves.toSorted((left, right) => right.modifiedAt - left.modifiedAt)[0];
+  if (newest === undefined) {
+    throw new Error(`${directory} 下没有存档`);
+  }
+  return newest.path;
+}

@@ -23,9 +23,8 @@ import { runDomainEventTool } from "./domain-tool-runner.ts";
 
 const UPDATE_HOOK_KINDS = ["open", "surface", "park", "escalate", "pay", "retire"] as const;
 
-export function updateHookTool(params: unknown, sessionManager: unknown): ToolResult {
+export function updateHookTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => executeUpdateHook(draft, params),
     details: (message) => ({ message }),
     message: (message) => message,
@@ -137,6 +136,5 @@ export const updateHookToolDefinition: FateToolDefinition = {
     payoff: Type.Optional(Type.String({ description: "pay 必填：兑现内容" })),
     reason: Type.Optional(Type.String({ description: "park/retire 必填" })),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    updateHookTool(params, ctx.sessionManager),
+  execute: async (params) => updateHookTool(params),
 };

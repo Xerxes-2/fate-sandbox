@@ -11,22 +11,19 @@ void test("resolveCombatExchangeTool returns player-safe constraints and state d
   insertActor(servantActor("saber", "Saber", params("B")));
   insertActor(servantActor("caster", "Caster", params("A")));
 
-  const result = resolveCombatExchangeTool(
-    {
-      actorId: "saber",
-      opponentId: "caster",
-      intent: "护住御主从术式火线中撤出",
-      tactic: "protect",
-      actorParameter: "agility",
-      opponentParameter: "mana",
-      targetObjective: "护住御主撤离",
-      committedResources: ["Saber 主动承受术式余波"],
-      knownAdvantages: ["撤离目标明确"],
-      knownDisadvantages: ["Caster 处于阵地内"],
-      riskTolerance: "high",
-    },
-    createNoopSessionManager(),
-  );
+  const result = resolveCombatExchangeTool({
+    actorId: "saber",
+    opponentId: "caster",
+    intent: "护住御主从术式火线中撤出",
+    tactic: "protect",
+    actorParameter: "agility",
+    opponentParameter: "mana",
+    targetObjective: "护住御主撤离",
+    committedResources: ["Saber 主动承受术式余波"],
+    knownAdvantages: ["撤离目标明确"],
+    knownDisadvantages: ["Caster 处于阵地内"],
+    riskTolerance: "high",
+  });
 
   const text = result.content[0]?.text ?? "";
   assert.match(text, /交锋裁决：/u);
@@ -98,8 +95,4 @@ function params(rank: FateParams["strength"]): FateParams {
     luck: rank,
     noblePhantasm: rank,
   };
-}
-
-function createNoopSessionManager(): unknown {
-  return { appendCustomEntry: () => "entry-test" };
 }

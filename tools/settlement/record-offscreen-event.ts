@@ -7,32 +7,48 @@ import {
   resetBackstagePressure,
   settleOldestBackstageObligation,
 } from "../../engine/core/backstage/backstage-obligation.ts";
-import { clearPendingHarvestByLine } from "../../engine/core/backstage/backstage-pending.ts";
+import { clearBackstageLine } from "../../engine/core/backstage/backstage-runs.ts";
 import { parseRecordOffscreenEventInput } from "../../engine/core/backstage/offscreen-event-schema.ts";
-import { recordOffscreenEvent } from "../../engine/core/backstage/offscreen-event.ts";
+import {
+  offscreenTimeRange,
+  recordOffscreenEvent,
+} from "../../engine/core/backstage/offscreen-event.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function recordOffscreenEventTool(params: unknown, sessionManager: unknown): ToolResult {
+export function recordOffscreenEventTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => {
       assertNotPlayerKnown(params);
       const event = parseRecordOffscreenEventInput(params, "record_offscreen_event 参数");
-      const result = recordOffscreenEvent(draft, event);
+      const result = recordOffscreenEvent(draft, {
+        ...event,
+        timeRange: offscreenTimeRange(draft, event.lineId),
+      });
       // 后台进展落地：完成最旧一条未处理义务（若有），并打断 no-cost 连击。
       settleOldestBackstageObligation(draft, {
         outcome: "landed",
         reasonCode: "candidate-landed",
         note: event.summary,
       });
-      // 该 line 的候选已落地：清掉它的 pending-harvest 标记（含未经 harvest 直接手动落地的情形）。
-      clearPendingHarvestByLine(draft, event.lineId);
+      // 该 line 已有定论：对应的运行（含仍在跑的）不再需要审查。
+      clearBackstageLine(draft, event.lineId);
       resetBackstagePressure(draft);
-      return { event, result };
+      return { result };
     },
     details: ({ result }) => ({ result }),
-    message: ({ event, result }) => `幕后事件已记录：${result.eventId}\n- ${event.summary}`,
+    message: ({ result }) =>
+      [
+        `幕后事件已记录：${result.eventId}`,
+        ...result.facts.map(
+          (fact) =>
+            `- ${fact.id}｜知情：${fact.knownBy.join("、")}｜${fact.text}｜拦截短语：${fact.markers.join("、") || "(无)"}`,
+        ),
+        ...(result.publicMarkers.length === 0
+          ? []
+          : [`这些短语早已公开，不再拦截：${result.publicMarkers.join("、")}`]),
+        "主角不知道以上内容。commit_turn 的威胁、目标、记忆和 packet 的每个字段都会给玩家看到，只写主角此刻能看到、听到或被告知的表象。主角或其他 NPC 得知时用 disclose_offscreen_fact。",
+      ].join("\n"),
   });
 }
 
@@ -58,10 +74,21 @@ export const recordOffscreenEventToolDefinition: FateToolDefinition = {
   parameters: Type.Object({
     lineId: Type.String(),
     actorIds: Type.Array(Type.String()),
-    timeRange: Type.Object({ start: Type.String(), end: Type.String() }),
+    hiddenNames: Type.Array(Type.String(), {
+      description: "本次事件里主角还不知道姓名的人物；没有就填空数组",
+    }),
     visibility: Type.String({ description: "允许: secret / foreshadowed" }),
     summary: Type.String(),
-    consequences: Type.Array(Type.String()),
+    facts: Type.Array(
+      Type.Object({
+        text: Type.String({ description: "一条主角不知道的事实" }),
+        knownBy: Type.Array(Type.String(), { description: "知情的 actor id；不能包含主角" }),
+        markers: Type.Array(Type.String(), {
+          description:
+            "1-3 个短语，取最短的核心名词，2-6 字，如「帆布包」而不是「烧焦一角的帆布包」；主角不知情时玩家看得到的文本里出现就会被拦截。不要用主角现场可能看到的常见词",
+        }),
+      }),
+    ),
     futureHooks: Type.Array(Type.String()),
     createdFrom: Type.String({ description: "允许: parallel-line-subagent / gm / debug" }),
     pressureType: Type.String({
@@ -74,6 +101,5 @@ export const recordOffscreenEventToolDefinition: FateToolDefinition = {
       }),
     ),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    recordOffscreenEventTool(params, ctx.sessionManager),
+  execute: async (params) => recordOffscreenEventTool(params),
 };

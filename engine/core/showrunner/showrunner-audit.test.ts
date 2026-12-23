@@ -1,14 +1,12 @@
+import type { ShowrunnerAnswer, ShowrunnerAuditor } from "./showrunner-auditor.ts";
+import type { TimelineShowrunnerInput } from "./showrunner-prompt.ts";
+
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
 
 import { createInitialState } from "../state/state-store.ts";
 import { runShowrunnerAudit } from "./showrunner-audit.ts";
 import { VALID_SHOWRUNNER_OUTPUT } from "./showrunner-output-schema.test.ts";
-import { type TimelineShowrunnerInput } from "./showrunner-prompt.ts";
-import { setShowrunnerSpawnerForTest, type ShowrunnerSpawnOutcome } from "./showrunner-spawn.ts";
 
 const INPUT: TimelineShowrunnerInput = {
   timelineId: "fsf",
@@ -23,65 +21,42 @@ const INPUT: TimelineShowrunnerInput = {
   suspectedDrift: ["world motion stale"],
 };
 
-/** fake spawner that optionally writes a session jsonl fixture before exiting. */
-function fakeSpawner(
-  sessionDir: string,
-  outcome: ShowrunnerSpawnOutcome,
-  assistantText?: string,
-): { prompts: string[]; personas: string[] } {
-  const calls = { prompts: [] as string[], personas: [] as string[] };
-  setShowrunnerSpawnerForTest(async (prompt, persona, runId) => {
-    calls.prompts.push(prompt);
-    calls.personas.push(persona);
-    if (assistantText !== undefined) {
-      const entry = {
-        type: "message",
-        message: { role: "assistant", content: [{ type: "text", text: assistantText }] },
-      };
-      writeFileSync(join(sessionDir, `2026-07-09T10-00-00_${runId}.jsonl`), JSON.stringify(entry));
-    }
-    return outcome;
-  });
-  return calls;
+const SIGNAL = new AbortController().signal;
+
+function answering(answer: ShowrunnerAnswer): ShowrunnerAuditor {
+  return async () => answer;
 }
 
-void test("runShowrunnerAudit: verdict 只有过 schema gate 才回 GM", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "showrunner-audit-"));
-  t.after(() => {
-    setShowrunnerSpawnerForTest(null);
-    rmSync(dir, { recursive: true, force: true });
-  });
-  const calls = fakeSpawner(
-    dir,
-    { kind: "exited", exitCode: 0 },
-    JSON.stringify(VALID_SHOWRUNNER_OUTPUT),
+void test("runShowrunnerAudit: verdict 只有过 schema gate 才回 GM", async () => {
+  const calls: Array<{ prompt: string; persona: string }> = [];
+  const result = await runShowrunnerAudit(
+    createInitialState(),
+    INPUT,
+    async (prompt, persona) => {
+      calls.push({ prompt, persona });
+      return { kind: "answered", raw: JSON.stringify(VALID_SHOWRUNNER_OUTPUT) };
+    },
+    SIGNAL,
   );
 
-  const result = await runShowrunnerAudit(createInitialState(), INPUT, dir);
   assert.equal(result.kind, "verdict");
   if (result.kind === "verdict") {
     assert.equal(result.output.verdict, "conditional-pass");
     assert.equal(result.output.worldMotion.status, "stale");
   }
-  // the engine assembled prompt + persona itself (no tool_call hook, no guessing)
-  assert.match(calls.prompts[0] ?? "", /<timeline_state_context>/);
-  assert.match(calls.prompts[0] ?? "", /"timelineId": "fsf"/);
-  assert.match(calls.personas[0] ?? "", /timeline-showrunner/);
+  assert.match(calls[0]?.prompt ?? "", /<timeline_state_context>/);
+  assert.match(calls[0]?.prompt ?? "", /"timelineId": "fsf"/);
+  assert.match(calls[0]?.persona ?? "", /timeline-showrunner/);
 });
 
-void test("runShowrunnerAudit: schema 不合法 → invalid-output 结构化失败，不漏裸文本", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "showrunner-audit-"));
-  t.after(() => {
-    setShowrunnerSpawnerForTest(null);
-    rmSync(dir, { recursive: true, force: true });
-  });
-  fakeSpawner(
-    dir,
-    { kind: "exited", exitCode: 0 },
-    JSON.stringify({ verdict: "pass", note: "RAW-CHILD-PROSE" }),
+void test("runShowrunnerAudit: schema 不合法 → invalid-output，不漏裸文本", async () => {
+  const raw = JSON.stringify({ verdict: "pass", note: "RAW-CHILD-PROSE" });
+  const result = await runShowrunnerAudit(
+    createInitialState(),
+    INPUT,
+    answering({ kind: "answered", raw }),
+    SIGNAL,
   );
-
-  const result = await runShowrunnerAudit(createInitialState(), INPUT, dir);
   assert.equal(result.kind, "failure");
   if (result.kind === "failure") {
     assert.equal(result.reason, "invalid-output");
@@ -90,57 +65,19 @@ void test("runShowrunnerAudit: schema 不合法 → invalid-output 结构化失�
   }
 });
 
-void test("runShowrunnerAudit: 超时 → timeout 失败，绝不静默当审计通过", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "showrunner-audit-"));
-  t.after(() => {
-    setShowrunnerSpawnerForTest(null);
-    rmSync(dir, { recursive: true, force: true });
-  });
-  fakeSpawner(dir, { kind: "killed", signal: "SIGKILL", timeoutMs: 300000 });
-
-  const result = await runShowrunnerAudit(createInitialState(), INPUT, dir);
-  assert.equal(result.kind, "failure");
-  if (result.kind === "failure") {
-    assert.equal(result.reason, "timeout");
-    assert.match(result.detail, /SIGKILL/);
-    assert.match(result.detail, /300000ms/);
-  }
-});
-
-void test("runShowrunnerAudit: 启动失败与非零退出 → spawn-failed", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "showrunner-audit-"));
-  t.after(() => {
-    setShowrunnerSpawnerForTest(null);
-    rmSync(dir, { recursive: true, force: true });
-  });
-  fakeSpawner(dir, { kind: "launch-error", message: "spawn pi ENOENT" });
-  const launchFailed = await runShowrunnerAudit(createInitialState(), INPUT, dir);
-  assert.equal(launchFailed.kind, "failure");
-  if (launchFailed.kind === "failure") {
-    assert.equal(launchFailed.reason, "spawn-failed");
-    assert.match(launchFailed.detail, /ENOENT/);
-  }
-
-  fakeSpawner(dir, { kind: "exited", exitCode: 1 });
-  const exitFailed = await runShowrunnerAudit(createInitialState(), INPUT, dir);
-  assert.equal(exitFailed.kind, "failure");
-  if (exitFailed.kind === "failure") {
-    assert.equal(exitFailed.reason, "spawn-failed");
-    assert.match(exitFailed.detail, /退出码 1/);
-  }
-});
-
-void test("runShowrunnerAudit: 子进程无输出 → no-output 失败", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "showrunner-audit-"));
-  t.after(() => {
-    setShowrunnerSpawnerForTest(null);
-    rmSync(dir, { recursive: true, force: true });
-  });
-  fakeSpawner(dir, { kind: "exited", exitCode: 0 }); // no session file written
-
-  const result = await runShowrunnerAudit(createInitialState(), INPUT, dir);
-  assert.equal(result.kind, "failure");
-  if (result.kind === "failure") {
-    assert.equal(result.reason, "no-output");
+void test("runShowrunnerAudit: 超时、请求失败、无输出都是结构化失败", async () => {
+  const cases: Array<{ answer: ShowrunnerAnswer; reason: string; detail: RegExp }> = [
+    { answer: { kind: "timeout", timeoutMs: 300_000 }, reason: "timeout", detail: /300000ms/ },
+    { answer: { kind: "failed", reason: "HTTP 503" }, reason: "request-failed", detail: /503/ },
+    { answer: { kind: "answered", raw: "  " }, reason: "no-output", detail: /没有返回文本/ },
+  ];
+  for (const { answer, reason, detail } of cases) {
+    // oxlint-disable-next-line no-await-in-loop -- 用例按序断言，便于定位失败项。
+    const result = await runShowrunnerAudit(createInitialState(), INPUT, answering(answer), SIGNAL);
+    assert.equal(result.kind, "failure");
+    if (result.kind === "failure") {
+      assert.equal(result.reason, reason);
+      assert.match(result.detail, detail);
+    }
   }
 });

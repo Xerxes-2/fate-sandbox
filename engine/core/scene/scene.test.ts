@@ -179,20 +179,20 @@ void test("transitionSceneBeat can close current beat and open the next beat", (
   transitionSceneBeat(draft, {
     completedBeatId: "active-beat",
     resolveAllObjectives: true,
-    nextBeat: {
-      storyWindow: {
-        currentArcId: "B1",
-        currentBeatId: "next-beat",
-        title: "下一个 beat",
-        allowedActions: ["整理"],
-        forbiddenEscalations: [],
-        completionCriteria: ["整理完成"],
-        nextBeatHints: [],
-      },
-      objectives: ["整理完成"],
-      reason: "线性切换 beat",
-    },
     reason: "完成当前 beat",
+  });
+  beginSceneBeat(draft, {
+    storyWindow: {
+      currentArcId: "B1",
+      currentBeatId: "next-beat",
+      title: "下一个 beat",
+      allowedActions: ["整理"],
+      forbiddenEscalations: [],
+      completionCriteria: ["整理完成"],
+      nextBeatHints: [],
+    },
+    objectives: ["整理完成"],
+    reason: "线性切换 beat",
   });
 
   assert.equal(draft.public.scene.storyWindow?.currentBeatId, "next-beat");
@@ -242,7 +242,6 @@ void test("transitionSceneBeat refuses unresolved objectives", () => {
       transitionSceneBeat(draft, {
         completedBeatId: "wrapup",
         resolvedObjectiveIds: [beat.objectiveIds[0] ?? "missing"],
-        nextBeat: null,
         reason: "尝试提前结束",
       }),
     /仍有未解决目标/,
@@ -377,21 +376,21 @@ void test("transitionSceneBeat clears completed window and can open next beat", 
   const result = transitionSceneBeat(draft, {
     completedBeatId: "wrapup",
     resolvedObjectiveIds: beat.objectiveIds,
-    nextBeat: {
-      storyWindow: {
-        currentArcId: "B2",
-        currentBeatId: "home-debrief",
-        title: "回宅复盘",
-        allowedActions: ["整理情报"],
-        forbiddenEscalations: ["不得跳到次日战斗"],
-        completionCriteria: ["列出下一步问题"],
-        nextBeatHints: [],
-      },
-      objectives: ["整理情报"],
-      reason: "进入下一 beat",
-    },
     memoryPrompt: "如果侦察结果有长期影响，调用 record_memory。",
     reason: "beat 完成",
+  });
+  beginSceneBeat(draft, {
+    storyWindow: {
+      currentArcId: "B2",
+      currentBeatId: "home-debrief",
+      title: "回宅复盘",
+      allowedActions: ["整理情报"],
+      forbiddenEscalations: ["不得跳到次日战斗"],
+      completionCriteria: ["列出下一步问题"],
+      nextBeatHints: [],
+    },
+    objectives: ["整理情报"],
+    reason: "进入下一 beat",
   });
 
   const state = draft;
@@ -576,7 +575,7 @@ void test("updateScene begin-beat opens a Scene Beat with objectives and threats
   assert.equal(draft.public.scene.threats.length, 1);
 });
 
-void test("updateScene complete-beat closes the beat, records memory, and opens nextBeat", () => {
+void test("updateScene complete-beat closes the beat so the next one can begin", () => {
   const draft = createInitialState();
   updateScene(draft, {
     kind: "begin-beat",
@@ -588,22 +587,18 @@ void test("updateScene complete-beat closes the beat, records memory, and opens 
   const result = updateScene(draft, {
     kind: "complete-beat",
     outcome: "得到中立保证但察觉言峰藏有私心。",
-    memory: {
-      title: "教会会谈",
-      summary: "监督者承诺中立。",
-      claims: [{ kind: "mundane", statement: "监督者承诺中立。", certainty: "confirmed" }],
-    },
-    nextBeat: {
-      title: "返回宅邸",
-      objectives: ["安全返回"],
-    },
+  });
+  updateScene(draft, {
+    kind: "begin-beat",
+    title: "返回宅邸",
+    purpose: "离开教会",
+    objectives: ["安全返回"],
   });
 
-  assert.match(result.message, /Scene Beat 已切换/);
+  assert.match(result.message, /Scene Beat 已完成/);
   assert.equal(draft.public.scene.storyWindow?.title, "返回宅邸");
   assert.equal(draft.public.scene.objectives.length, 1);
   assert.equal(draft.public.scene.objectives[0]?.status, "active");
-  assert.ok(draft.public.memory.eventLog.some((event) => event.title === "教会会谈"));
 });
 
 void test("updateScene complete-beat without active beat throws guidance", () => {

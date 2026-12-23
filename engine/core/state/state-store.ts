@@ -1,133 +1,101 @@
-import type { HumanActorState, PublicGameState, State, StateExport } from "./state.ts";
+import type { BackstageResults } from "../backstage/backstage-runs.ts";
+import type { HumanActorState, PublicGameState, State } from "./state.ts";
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 import { pruneExpiredParamModifiers } from "../actor/servant.ts";
-import { formatHumanTime, nowIso } from "../utils/date-time.ts";
+import { nowIso } from "../utils/date-time.ts";
 import { generateSeed } from "../utils/seeded-rng.ts";
-import { assertNonEmptyString, formatUnknown, isRecord } from "../utils/typebox-validation.ts";
-import { migrateRawGameState } from "./state-migration.ts";
+import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 import { parseStateSchema } from "./state-schema.ts";
-import { CURRENT_STATE_SCHEMA_VERSION } from "./state.ts";
 
-const DEBUG_STATE_PATH = "runtime/state.json";
 const INITIAL_CURRENT_TIME = "2004-01-30T07:00:00.000Z";
 const INITIAL_PLAYER_ACTOR_ID = "actor-1";
 const ACTOR_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
 
 /**
- * 模块级单例。状态在每个入口（context / tool_call / session_start / 面板命令）
- * 都会先从 session entries 重新 hydrate，因此即使模块被重复实例化，
- * 各实例也会从同一份 session 数据收敛，无需跨实例共享 globalThis。
+ * 一局游戏某条分支的内存状态槽。宿主从 durable 文档打开它，在 `runWithStateSlot`
+ * 内执行引擎代码，再把 `state` 写回文档。引擎自身不碰持久化。
  */
-let store: State | undefined;
+export interface StateSlot {
+  state: State;
+  /** 每次提交自增；宿主据此判断本次调用是否需要落盘。 */
+  revision: number;
+  /** 已结束的后台导演运行，按 run id；宿主在每次打开槽时刷新，不随 state 落盘。 */
+  backstageResults: BackstageResults;
+}
+
+/**
+ * 当前异步调用链绑定的状态槽。多局、多分支在同一进程内并发时，各调用链
+ * 只能看到自己的槽；离开作用域后没有任何可读写的“当前状态”。
+ */
+const activeSlot = new AsyncLocalStorage<StateSlot>();
+
+/** 单测没有宿主；只在 node --test 子进程里提供一个默认槽。 */
+let testSlot: StateSlot | undefined;
+
+/** 打开状态槽；`raw` 缺省表示尚未开局。 */
+export function openStateSlot(raw?: unknown): StateSlot {
+  const state = raw === undefined ? createInitialState() : parseStateSchema(raw);
+  return { state: pruneExpiredParamModifiers(state), revision: 0, backstageResults: new Map() };
+}
+
+export function runWithStateSlot<T>(slot: StateSlot, run: () => T): T {
+  return activeSlot.run(slot, run);
+}
 
 export function getState(): State {
   return cloneState();
 }
 
 export function getPublicState(): PublicGameState {
-  return structuredClone(getStore().public);
+  return structuredClone(currentSlot().state.public);
 }
 
 export function cloneState(): State {
-  return structuredClone(getStore());
+  return structuredClone(currentSlot().state);
 }
 
-export function exportState(): StateExport {
-  return toStateExport(getStore());
+export function getBackstageResults(): BackstageResults {
+  return currentSlot().backstageResults;
 }
 
-export function patchState(ops: ReadonlyArray<unknown>): State {
-  if (ops.length > 0) {
-    throw new Error(
-      "patch_state 是 debug-only 工具，不接受裸 JSON Patch；请使用领域 update 工具。",
-    );
-  }
-  return cloneState();
-}
-
-export function replaceStateForDebug(state: State): State {
-  const validated = assertState(state);
-  setStore(touchState(validated));
-  return cloneState();
+/** 当前槽的身份；供按局去重的调用方用作 WeakMap key。 */
+export function currentStateSlot(): object {
+  return currentSlot();
 }
 
 /**
  * Game State Store 的唯一提交入口。仅供 Domain Event Tool Runner 与
- * store 生命周期代码（session hydration、new game）调用；领域事件函数
+ * store 生命周期代码（new game、debug 工具）调用；领域事件函数
  * 本身是 (draft, event) 形态的确定性函数，不得直接提交。
  */
 export function commitState(next: State): State {
-  setStore(touchState(assertState(next)));
+  writeSlot(touchState(parseStateSchema(next)));
   return cloneState();
 }
 
 export function resetState(): State {
-  const fresh = createInitialState();
-  setStore(fresh);
-  return structuredClone(fresh);
+  writeSlot(createInitialState());
+  return cloneState();
 }
 
-export function hydrateState(raw: unknown): void {
-  const state = assertState(raw);
-  setStore(state);
-}
-
-export function migrateState(raw: unknown): State {
-  return assertState(raw);
-}
-
-function getStore(): State {
-  if (!store) {
-    store = createInitialState();
+function currentSlot(): StateSlot {
+  const slot = activeSlot.getStore();
+  if (slot !== undefined) {
+    return slot;
   }
-  return store;
-}
-
-function setStore(state: State): void {
-  const normalizedState = pruneExpiredParamModifiers(structuredClone(state));
-  store = normalizedState;
-  writeStateDebugSnapshot(normalizedState);
-}
-
-/** 上次落盘的序列化快照；hydrate 在每个入口都会触发，内容不变时跳过同步磁盘写。 */
-let lastWrittenSnapshot: string | undefined;
-
-function writeStateDebugSnapshot(state: State): void {
-  // node --test 子进程里的 commitState/resetState 不得覆写 runtime/state.json，
-  // 否则跑一轮测试就会把调试快照砋成最后一个测试用例的近初始状态。
-  if (process.env["NODE_TEST_CONTEXT"] !== undefined) {
-    return;
+  if (process.env["NODE_TEST_CONTEXT"] === undefined) {
+    throw new Error("Game State 只能在 runWithStateSlot 作用域内访问。");
   }
-  const payload = `${JSON.stringify(toStateExport(state), null, 2)}\n`;
-  if (payload === lastWrittenSnapshot) {
-    return;
-  }
-  mkdirSync("state", { recursive: true });
-  writeFileSync(DEBUG_STATE_PATH, payload, "utf-8");
-  lastWrittenSnapshot = payload;
+  testSlot ??= openStateSlot();
+  return testSlot;
 }
 
-function toStateExport(state: State): StateExport {
-  const snapshot = structuredClone(state);
-  const humanTime = formatHumanTime(
-    snapshot.public.clock.currentAt,
-    snapshot.public.clock.timezone,
-  );
-  return {
-    ...snapshot,
-    public: {
-      ...snapshot.public,
-      clock: {
-        ...snapshot.public.clock,
-        displayTime: humanTime.display,
-        date: humanTime.date,
-        weekday: humanTime.weekday,
-        time: humanTime.time,
-      },
-    },
-  };
+function writeSlot(state: State): void {
+  const slot = currentSlot();
+  slot.state = pruneExpiredParamModifiers(structuredClone(state));
+  slot.revision += 1;
 }
 
 export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_ID): State {
@@ -136,7 +104,6 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
   const protagonist = createInitialProtagonist(actorId);
   return {
     meta: {
-      schemaVersion: CURRENT_STATE_SCHEMA_VERSION,
       createdAt: now,
       updatedAt: now,
       rngSeed: generateSeed(),
@@ -219,7 +186,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       backstageObligations: [],
       backstageReviewLog: [],
       backstagePressure: { consecutiveNoCostTurns: 0 },
-      backstagePendingHarvests: [],
+      backstageRuns: [],
     },
   };
 }
@@ -258,17 +225,6 @@ function assertPlayerActorId(value: string): string {
     );
   }
   return actorId;
-}
-
-function assertState(raw: unknown): State {
-  if (!isRecord(raw)) {
-    throw new Error(`非法状态: ${formatUnknown(raw)}。状态必须是对象。`);
-  }
-  const stateRaw = isRecord(raw["state"]) ? raw["state"] : raw;
-  if (!isRecord(stateRaw)) {
-    throw new Error(`非法状态: ${formatUnknown(raw)}。state 必须是对象。`);
-  }
-  return parseStateSchema(migrateRawGameState(stateRaw));
 }
 
 function touchState(state: State): State {

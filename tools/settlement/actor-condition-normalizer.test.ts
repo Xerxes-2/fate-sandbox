@@ -21,16 +21,13 @@ void test("normalizeActorConditionEvent accepts update-outfit alias", () => {
 void test("updateActorConditionTool recovers mistaken update-wound outfit payload", () => {
   resetState();
 
-  updateActorConditionTool(
-    {
-      kind: "update-wound",
-      actorId: "actor-1",
-      conditionId: "",
-      outfit: { label: "员工外套", details: "深色后勤员工外套。" },
-      reason: "换装伪装",
-    },
-    createNoopSessionManager(),
-  );
+  updateActorConditionTool({
+    kind: "update-wound",
+    actorId: "actor-1",
+    conditionId: "",
+    outfit: { label: "员工外套", details: "深色后勤员工外套。" },
+    reason: "换装伪装",
+  });
 
   assert.equal(getState().public.actors["actor-1"]?.presentation.outfit.label, "员工外套");
 });
@@ -112,30 +109,20 @@ void test("normalizeActorConditionEvent reports invalid condition enums clearly"
 void test("commitTurnTool accepts actor-condition update-outfit alias", () => {
   resetState();
 
-  commitTurnTool(
-    {
-      summary: "Saber 灵子化和服并换上员工外套。",
-      time: { kind: "elapsed", elapsedMinutes: 1, reason: "换装耗时。" },
-      events: [
-        {
-          kind: "actor-condition",
-          event: {
-            kind: "update-outfit",
-            actorId: "actor-1",
-            outfit: {
-              label: "后勤员工外套",
-              details: "宽大的后勤员工外套披在身上，显眼和服灵装退入灵子化。",
-            },
-          },
+  commitTurnTool({
+    summary: "Saber 灵子化和服并换上员工外套。",
+    time: { kind: "elapsed", elapsedMinutes: 1, reason: "换装耗时。" },
+    events: [
+      {
+        kind: "update-outfit",
+        actorId: "actor-1",
+        outfit: {
+          label: "后勤员工外套",
+          details: "宽大的后勤员工外套披在身上，显眼和服灵装退入灵子化。",
         },
-      ],
-    },
-    createNoopSessionManager(),
-  );
+      },
+    ],
+  });
 
   assert.equal(getState().public.actors["actor-1"]?.presentation.outfit.label, "后勤员工外套");
 });
-
-function createNoopSessionManager(): unknown {
-  return { appendCustomEntry: () => "entry-test" };
-}

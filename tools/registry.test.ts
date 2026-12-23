@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { toolResultRetention } from "./registry.ts";
+import { RETAINED_RESULT_TOOLS } from "./registry.ts";
 
 /**
  * 工具文件只组装参数契约，不重复声明领域 union；模型接口与执行校验需要的
@@ -42,16 +42,8 @@ void test("tool descriptions avoid checklist headings that bait reasoning", () =
   }
 });
 
-void test("registry exposes explicit cross-turn tool-result handoffs", () => {
-  assert.deepEqual(toolResultRetention("commit_turn"), { kind: "current-player-turn" });
-  assert.deepEqual(toolResultRetention("harvest_backstage_candidate"), {
-    kind: "until-tool-call",
-    terminalTools: ["record_offscreen_event", "resolve_backstage_line"],
-  });
-  assert.deepEqual(toolResultRetention("run_showrunner_audit"), {
-    kind: "latest-cross-player-turn",
-  });
-  assert.deepEqual(toolResultRetention("unknown_tool"), { kind: "current-player-turn" });
+void test("only the showrunner verdict outlives its player turn", () => {
+  assert.deepEqual([...RETAINED_RESULT_TOOLS], ["run_showrunner_audit"]);
 });
 
 void test("registry stays a thin list without inline contracts", () => {

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { commitState, exportState, createInitialState } from "../state/state-store.ts";
+import { commitState, createInitialState, getPublicState } from "../state/state-store.ts";
+import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
 
 void test("configureCampaign applies FSF Snowfield preset", () => {
@@ -23,7 +24,7 @@ void test("configureCampaign applies FSF Snowfield preset", () => {
   assert.equal(state.public.economy.currency, "USD");
   assert.equal(state.public.economy.accessibleFunds[0]?.amount, 200);
   commitState(draft);
-  assert.equal(exportState().public.clock.displayTime, "2008年06月02日 星期一 21:28");
+  assert.equal(displayTime(), "2008年06月02日 星期一 21:28");
 });
 
 void test("configureCampaign applies Fate EXTRA SE.RA.PH preset", () => {
@@ -48,7 +49,7 @@ void test("configureCampaign applies Fate EXTRA SE.RA.PH preset", () => {
   assert.equal(state.public.scene.location.boundary, "otherworld");
   assert.equal(state.public.economy.currency, "custom");
   commitState(draft);
-  assert.equal(exportState().public.clock.displayTime, "2032年01月01日 星期四 00:00");
+  assert.equal(displayTime(), "2032年01月01日 星期四 00:00");
 });
 
 void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
@@ -75,7 +76,7 @@ void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
   assert.equal(state.public.scene.location.boundary, "otherworld");
   assert.equal(state.public.economy.currency, "custom");
   commitState(draft);
-  assert.equal(exportState().public.clock.displayTime, "2032年01月01日 星期四 00:00");
+  assert.equal(displayTime(), "2032年01月01日 星期四 00:00");
 });
 
 void test("configureCampaign rejects unknown preset", () => {
@@ -86,3 +87,8 @@ void test("configureCampaign rejects unknown preset", () => {
     /campaign preset 不存在: missing/,
   );
 });
+
+function displayTime(): string {
+  const { currentAt, timezone } = getPublicState().clock;
+  return formatHumanTime(currentAt, timezone).display;
+}

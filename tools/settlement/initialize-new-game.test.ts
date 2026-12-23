@@ -1,39 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { sessionKey } from "../../engine/core/state/state-persistence.ts";
 import { getState, resetState } from "../../engine/core/state/state-store.ts";
 import { initializeNewGameTool } from "./initialize-new-game.ts";
 
 void test("initializeNewGameTool initializes human protagonist and persists details", () => {
   resetState();
-  const sessionManager = createMockSessionManager();
 
-  const result = initializeNewGameTool(
-    {
-      kind: "human-protagonist",
-      campaign: { presetId: "fsn_2004_fuyuki" },
-      protagonist: {
-        actorId: "fuyuki-student",
-        internalName: "你",
-        publicIdentity: "不了解魔术的本地学生",
-        background: "普通日常被异常打断。",
-        apparentAge: "高中生",
-        outfit: { label: "日常服装", details: "便于行动的普通衣物。" },
-        demeanor: "谨慎而困惑。",
-        ordinaryItems: ["手机", "学生证"],
-      },
-      presence: { presentActorIds: ["fuyuki-student"] },
-      reason: "tool-level 初始化普通人 protagonist",
+  const result = initializeNewGameTool({
+    kind: "human-protagonist",
+    campaign: { presetId: "fsn_2004_fuyuki" },
+    protagonist: {
+      actorId: "fuyuki-student",
+      internalName: "你",
+      publicIdentity: "不了解魔术的本地学生",
+      background: "普通日常被异常打断。",
+      apparentAge: "高中生",
+      outfit: { label: "日常服装", details: "便于行动的普通衣物。" },
+      demeanor: "谨慎而困惑。",
+      ordinaryItems: ["手机", "学生证"],
     },
-    sessionManager,
-  );
+    presence: { presentActorIds: ["fuyuki-student"] },
+    reason: "tool-level 初始化普通人 protagonist",
+  });
 
   assert.match(textOf(result), /新游戏 state 已初始化/);
-  assert.equal(sessionManager.entries.length, 1);
-  // session 可写时 state 只走 custom entry，details 不再冗余携带全量 state。
-  assert.equal(result.details[sessionKey()], undefined);
-  const state = getStateDetail(sessionManager);
+  const state = getState();
   assert.equal(state.public.protagonistActorId, "fuyuki-student");
   assert.deepEqual(state.public.scene.presentActorIds, ["fuyuki-student"]);
   assert.equal(
@@ -42,60 +34,86 @@ void test("initializeNewGameTool initializes human protagonist and persists deta
   );
 });
 
+void test("initializeNewGameTool keeps the preset start unless the player asked for one", () => {
+  const open = (campaign: Record<string, unknown>): string => {
+    resetState();
+    return textOf(
+      initializeNewGameTool({
+        kind: "servant-protagonist",
+        campaign: { presetId: "fsf_2008_snowfield", ...campaign },
+        protagonist: {
+          actorId: "servant-saber",
+          internalName: "Saber",
+          publicIdentity: "刚现界的 Saber",
+          apparentAge: "青年",
+          outfit: { label: "战斗礼装", details: "轻甲。" },
+          demeanor: "克制。",
+          className: "Saber",
+          trueNameDisplay: "Saber",
+          trueNameStatus: "hidden",
+        },
+        reason: "验证开局时间",
+      }),
+    );
+  };
+
+  // 顶层 startedAt 不再是字段：模型自己挑的日期不会生效。
+  const byPreset = open({ startedAt: "2008-10-18T05:40:00Z" });
+  assert.equal(getState().public.clock.currentAt, "2008-06-03T03:00:00.000Z");
+  assert.match(byPreset, /openingHooks[^]*从者：[^]*御主站在面前/u);
+  assert.doesNotMatch(byPreset, /普通人：/u);
+
+  open({ startOverride: { startedAt: "2008-10-18T05:40:00Z", playerRequest: "十月开局" } });
+  assert.equal(getState().public.clock.currentAt, "2008-10-18T05:40:00.000Z");
+});
+
 void test("initializeNewGameTool rejects a one-segment player actor id", () => {
   resetState();
 
   assert.throws(
     () =>
-      initializeNewGameTool(
-        {
-          kind: "human-protagonist",
-          campaign: { presetId: "fsn_2004_fuyuki" },
-          protagonist: {
-            actorId: "player",
-            internalName: "你",
-            publicIdentity: "身份待定",
-            background: "开局身份仍在确认。",
-            apparentAge: "青年",
-            outfit: { label: "日常服装", details: "普通衣物。" },
-            demeanor: "谨慎。",
-          },
-          reason: "验证玩家 actor id 契约",
+      initializeNewGameTool({
+        kind: "human-protagonist",
+        campaign: { presetId: "fsn_2004_fuyuki" },
+        protagonist: {
+          actorId: "player",
+          internalName: "你",
+          publicIdentity: "身份待定",
+          background: "开局身份仍在确认。",
+          apparentAge: "青年",
+          outfit: { label: "日常服装", details: "普通衣物。" },
+          demeanor: "谨慎。",
         },
-        createMockSessionManager(),
-      ),
+        reason: "验证玩家 actor id 契约",
+      }),
     /protagonist\.actorId/,
   );
 });
 
 void test("initializeNewGameTool initializes servant protagonist hidden true name", () => {
   resetState();
-  const sessionManager = createMockSessionManager();
-  initializeNewGameTool(
-    {
-      kind: "servant-protagonist",
-      campaign: { presetId: "fsf_2008_snowfield" },
-      protagonist: {
-        actorId: "servant-saber",
-        internalName: "Saber",
-        publicIdentity: "刚现界且真名未公开的 Saber",
-        apparentAge: "青年",
-        outfit: { label: "战斗礼装", details: "灵基投影出的轻甲。" },
-        demeanor: "警戒而克制。",
-        className: "Saber",
-        trueNameDisplay: "Saber",
-        trueNameStatus: "hidden",
-      },
-      hiddenTrueName: {
-        value: "隐藏真名",
-        revealConditions: ["剧情内提出可验证证据"],
-      },
-      reason: "tool-level 初始化玩家从者并隐藏真名",
+  initializeNewGameTool({
+    kind: "servant-protagonist",
+    campaign: { presetId: "fsf_2008_snowfield" },
+    protagonist: {
+      actorId: "servant-saber",
+      internalName: "Saber",
+      publicIdentity: "刚现界且真名未公开的 Saber",
+      apparentAge: "青年",
+      outfit: { label: "战斗礼装", details: "灵基投影出的轻甲。" },
+      demeanor: "警戒而克制。",
+      className: "Saber",
+      trueNameDisplay: "Saber",
+      trueNameStatus: "hidden",
     },
-    sessionManager,
-  );
+    hiddenTrueName: {
+      value: "隐藏真名",
+      revealConditions: ["剧情内提出可验证证据"],
+    },
+    reason: "tool-level 初始化玩家从者并隐藏真名",
+  });
 
-  const state = getStateDetail(sessionManager);
+  const state = getState();
   assert.equal(state.public.protagonistActorId, "servant-saber");
   assert.equal(
     state.public.actors["servant-saber"]?.servantForm?.identity.trueName.status,
@@ -109,25 +127,22 @@ void test("initializeNewGameTool rejects public revealed servant protagonist tru
 
   assert.throws(
     () =>
-      initializeNewGameTool(
-        {
-          kind: "servant-protagonist",
-          campaign: { presetId: "fsf_2008_snowfield" },
-          protagonist: {
-            actorId: "servant-saber",
-            internalName: "Saber",
-            publicIdentity: "真名不该公开的 Saber",
-            apparentAge: "青年",
-            outfit: { label: "战斗礼装", details: "灵基投影出的轻甲。" },
-            demeanor: "警戒而克制。",
-            className: "Saber",
-            trueNameDisplay: "两仪式",
-            trueNameStatus: "revealed",
-          },
-          reason: "tool-level 测试拒绝开局公开真名",
+      initializeNewGameTool({
+        kind: "servant-protagonist",
+        campaign: { presetId: "fsf_2008_snowfield" },
+        protagonist: {
+          actorId: "servant-saber",
+          internalName: "Saber",
+          publicIdentity: "真名不该公开的 Saber",
+          apparentAge: "青年",
+          outfit: { label: "战斗礼装", details: "灵基投影出的轻甲。" },
+          demeanor: "警戒而克制。",
+          className: "Saber",
+          trueNameDisplay: "两仪式",
+          trueNameStatus: "revealed",
         },
-        createMockSessionManager(),
-      ),
+        reason: "tool-level 测试拒绝开局公开真名",
+      }),
     /protagonist.trueNameStatus/,
   );
 });
@@ -135,92 +150,29 @@ void test("initializeNewGameTool rejects public revealed servant protagonist tru
 void test("initializeNewGameTool coerces scalar reveal conditions into an array", () => {
   resetState();
 
-  initializeNewGameTool(
-    {
-      kind: "servant-protagonist",
-      campaign: { presetId: "fsf_2008_snowfield" },
-      protagonist: {
-        actorId: "servant-saber",
-        internalName: "Saber",
-        publicIdentity: "刚现界且真名未公开的 Saber",
-        apparentAge: "青年",
-        outfit: { label: "战斗礼装", details: "灵基投影出的轻甲。" },
-        demeanor: "警戒而克制。",
-        className: "Saber",
-        trueNameDisplay: "Saber",
-        trueNameStatus: "hidden",
-      },
-      // TypeBox Convert 的系统性宽容：标量字符串自动包装为单元素数组。
-      hiddenTrueName: { value: "隐藏真名", revealConditions: "剧情内证据" },
-      reason: "tool-level 测试标量 revealConditions coercion",
+  initializeNewGameTool({
+    kind: "servant-protagonist",
+    campaign: { presetId: "fsf_2008_snowfield" },
+    protagonist: {
+      actorId: "servant-saber",
+      internalName: "Saber",
+      publicIdentity: "刚现界且真名未公开的 Saber",
+      apparentAge: "青年",
+      outfit: { label: "战斗礼装", details: "灵基投影出的轻甲。" },
+      demeanor: "警戒而克制。",
+      className: "Saber",
+      trueNameDisplay: "Saber",
+      trueNameStatus: "hidden",
     },
-    createMockSessionManager(),
-  );
+    // TypeBox Convert 的系统性宽容：标量字符串自动包装为单元素数组。
+    hiddenTrueName: { value: "隐藏真名", revealConditions: "剧情内证据" },
+    reason: "tool-level 测试标量 revealConditions coercion",
+  });
 
   const trueName = getState().secrets.actorStates["servant-saber"]?.secrets?.trueName;
   assert.equal(trueName?.value, "隐藏真名");
   assert.deepEqual(trueName?.revealConditions, ["剧情内证据"]);
 });
-
-interface MockSessionManager {
-  entries: unknown[];
-  appendCustomEntry(customType: string, data?: unknown): string;
-}
-
-function createMockSessionManager(): MockSessionManager {
-  return {
-    entries: [],
-    appendCustomEntry(customType: string, data?: unknown): string {
-      const entryId = `entry-${this.entries.length + 1}`;
-      this.entries.push({ customType, data, id: entryId });
-      return entryId;
-    },
-  };
-}
-
-function getStateDetail(sessionManager: MockSessionManager): {
-  public: {
-    protagonistActorId: string;
-    scene: { presentActorIds: string[] };
-    actors: Record<
-      string,
-      | {
-          identity: { publicIdentity: string };
-          servantForm: { identity: { trueName: { status: string } } } | null;
-        }
-      | undefined
-    >;
-  };
-  secrets: { actorStates: Record<string, { secrets?: unknown } | undefined> };
-} {
-  const entry = sessionManager.entries[sessionManager.entries.length - 1];
-  const data =
-    typeof entry === "object" && entry !== null && "data" in entry ? entry.data : undefined;
-  if (!isStateEntry(data)) {
-    throw new Error("initialize_new_game session entries missing persisted state entry");
-  }
-  return data.state;
-}
-
-function isStateEntry(value: unknown): value is {
-  state: {
-    public: {
-      protagonistActorId: string;
-      scene: { presentActorIds: string[] };
-      actors: Record<
-        string,
-        | {
-            identity: { publicIdentity: string };
-            servantForm: { identity: { trueName: { status: string } } } | null;
-          }
-        | undefined
-      >;
-    };
-    secrets: { actorStates: Record<string, { secrets?: unknown } | undefined> };
-  };
-} {
-  return typeof value === "object" && value !== null && "state" in value;
-}
 
 function textOf(result: { content: Array<{ text: string }> }): string {
   return result.content.map((part) => part.text).join("\n");

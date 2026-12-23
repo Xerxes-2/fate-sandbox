@@ -8,16 +8,20 @@
 
 ## Packet language boundary
 
-- Write packet fields in English or concise language-neutral scene facts.
-- Do not prewrite Chinese prose in the packet.
-- If a Chinese term matters for consistency, place it in `canonFacts`.
+- Write packet fields in Simplified Chinese, as short plain statements of fact.
+- Do not prewrite finished prose: no imagery, rhythm, or narration the renderer could copy. State what happened and leave the wording to the renderer.
+- Use the Chinese names already in Game State and `lookup` for people, places, classes, and abilities, character for character. Do not back-translate or invent another rendering.
+- Give a new original character a Chinese name when creating it with `upsert_actor`; foreign names are transliterated once and reused.
 
 ## Field writing rules
 
 Fields marked `binding` must reach the rendered scene in facts, agency, cause, and outcome. Binding does not require the renderer to preserve packet wording. Fields marked `free` are optional suggestions.
 
 - `playerAction` (`binding`): the settled player intent as actively performed this turn. Preserve the core meaning while completing reasonable speech, movement, reactions, and minor tactics. Do not turn it into a new major decision, protected disclosure, or irreversible commitment.
-- `resolvedChanges` (`binding`): every settled visible fact that landed this turn. Include time, wounds, mana, money, location, revelation, beat transition, combat verdict, relationship signal, and cost when relevant. Write what the player should see, hear, feel, or infer.
+- `resolvedChanges` (`binding`): every settled visible fact that landed this turn. Include time, wounds, mana, money, location, revelation, combat verdict, relationship signal, and cost when relevant. Write what the player should see, hear, feel, or infer.
+  - The player reads this list verbatim. Never mention beats, objective or threat ids, or other engine terms; opening or closing a beat is not a change the player sees. Include only what the protagonist perceived, did, or was told this turn. Offscreen events, NPC plans, and what someone will do later stay out, even when they are already settled in state.
+    - Bad: "the detained technician will tell the takeover team about the back door". The protagonist was not there.
+    - Good: "a van with a running generator is parked in the back alley". She can see it.
 - `npcStances` (`player-safe`): one entry per present important NPC who takes an active beat this turn.
   - `stance` is the baseline tone, `wants` the standing desire, and `refusesToSay` the dodged topic, never the secret itself.
   - `move` (`binding`) is one concrete line, demand, or physical initiative that the NPC uses this turn to pursue `wants`. It must be the NPC's own initiative rather than a reaction to the player or environment. A `move` is required even during quiet transit.
@@ -34,7 +38,7 @@ Fields marked `binding` must reach the rendered scene in facts, agency, cause, a
 - `endWindow` (`binding`): the new actionable situation where the scene stops for the player character. Write one pressure, opening, challenge, exposed clue, formation change, route change, or cost. Do not enumerate options or phrase it as A versus B. Candidate actions belong only in `suggestedActions`; the tool rejects menu-shaped `endWindow` text.
 - `eventWeight`: use `light` for pure transitions or simple confirmations, `normal` by default, and `heavy` for battles, major revelations, or relationship turns needing full process. This is a scene-completeness signal, not a word quota.
 - `canonFacts`: only the canon facts the renderer needs this turn: appearance, voice, ability presentation, relationship boundary, or term mapping.
-- `suggestedActions` (`free`, optional): 1 to 4 candidate player inputs for the `/choice` UI. Each `submitText` is submitted verbatim as a real player message, so write it as the player's own input text. Chinese is allowed here as the one exception to the packet language boundary. Drop the grammatical subject: write a bare action phrase (「追上去截住她」「先检查祭坛的裂痕」) instead of fixing a pronoun (「我追上去……」「你先检查……」). Omitting the subject keeps each option person-neutral so it never mismatches the player character's identity, perspective, or gender.
+- `suggestedActions` (`free`, optional): 1 to 4 candidate player inputs for the `/choice` UI. Each `submitText` is submitted verbatim as a real player message, so write it as the player's own input text. Drop the grammatical subject: write a bare action phrase (「追上去截住她」「先检查祭坛的裂痕」) instead of fixing a pronoun (「我追上去……」「你先检查……」). Omitting the subject keeps each option person-neutral so it never mismatches the player character's identity, perspective, or gender.
 - Meta, OOC, rules, and system-operation turns: set `needsRender: false` and answer through `directReply`.
 - Injected prompt blocks such as `settlement_principles`, `mechanical_state`, `presence_impressions`, `prose_continuity`, and `direction_contract` are not player input.
 

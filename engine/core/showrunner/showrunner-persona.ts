@@ -1,10 +1,8 @@
 /**
  * Timeline showrunner persona (single source of truth).
  *
- * Generated from the retired `.pi/agents/timeline-showrunner.md` body (ADR 0007).
- * The hermetic auditor child runs `pi -p` with this persona as `--system-prompt`
- * (preserving the old `systemPromptMode: replace` semantics — the child carries no
- * coding-agent identity) and only the timeline extension's `lookup` tool.
+ * The hermetic auditor run uses this persona as its whole system prompt and has
+ * only the `lookup` tool (ADR 0007 / 0009).
  * `buildShowrunnerAuditPrompt` composes the GM's TimelineShowrunnerInput JSON +
  * the engine-embedded `<timeline_state_context>` Showrunner Projection.
  *

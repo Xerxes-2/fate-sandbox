@@ -1,9 +1,10 @@
 # Gameplay-generated files
 /runtime/
-/sessions/
+/games/
 /prompts/user/
 
-# Pi isolation (auto-generated on first run)
+# 旧 pi 底座的本地数据（可能含凭据与旧存档，仍不得入库）
+/sessions/
 .pi/agent/
 .pi/npm/
 .pi-lens/

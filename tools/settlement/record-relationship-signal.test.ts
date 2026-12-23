@@ -7,29 +7,23 @@ import { recordRelationshipSignalTool } from "./record-relationship-signal.ts";
 void test("recordRelationshipSignalTool writes player-known and secret ledgers", () => {
   resetState();
 
-  const publicResult = recordRelationshipSignalTool(
-    {
-      actorId: "actor-1",
-      targetActorId: "actor-1",
-      signal: "she changes the subject before the apology",
-      interpretation: "guarded concern",
-      boundary: "not a confession",
-      visibility: "player-known",
-    },
-    undefined,
-  );
-  recordRelationshipSignalTool(
-    {
-      actorId: "actor-1",
-      targetActorId: "actor-1",
-      signal: "she checks whether the family name lands",
-      interpretation: "private test",
-      boundary: "do not render the test directly",
-      sourceEventId: "event-1",
-      visibility: "secret",
-    },
-    undefined,
-  );
+  const publicResult = recordRelationshipSignalTool({
+    actorId: "actor-1",
+    targetActorId: "actor-1",
+    signal: "she changes the subject before the apology",
+    interpretation: "guarded concern",
+    boundary: "not a confession",
+    visibility: "player-known",
+  });
+  recordRelationshipSignalTool({
+    actorId: "actor-1",
+    targetActorId: "actor-1",
+    signal: "she checks whether the family name lands",
+    interpretation: "private test",
+    boundary: "do not render the test directly",
+    sourceEventId: "event-1",
+    visibility: "secret",
+  });
 
   const state = cloneState();
   assert.match(publicResult.content[0]?.text ?? "", /关系信号已记账/);
@@ -43,33 +37,27 @@ void test("recordRelationshipSignalTool rejects invalid visibility and actors", 
 
   assert.throws(
     () =>
-      recordRelationshipSignalTool(
-        {
-          actorId: "actor-1",
-          targetActorId: "actor-1",
-          signal: "pause",
-          interpretation: "concern",
-          boundary: "not confession",
-          visibility: "public",
-        },
-        undefined,
-      ),
+      recordRelationshipSignalTool({
+        actorId: "actor-1",
+        targetActorId: "actor-1",
+        signal: "pause",
+        interpretation: "concern",
+        boundary: "not confession",
+        visibility: "public",
+      }),
     /visibility 必须是允许值之一/,
   );
 
   assert.throws(
     () =>
-      recordRelationshipSignalTool(
-        {
-          actorId: "ghost",
-          targetActorId: "actor-1",
-          signal: "pause",
-          interpretation: "concern",
-          boundary: "not confession",
-          visibility: "player-known",
-        },
-        undefined,
-      ),
+      recordRelationshipSignalTool({
+        actorId: "ghost",
+        targetActorId: "actor-1",
+        signal: "pause",
+        interpretation: "concern",
+        boundary: "not confession",
+        visibility: "player-known",
+      }),
     /actor ghost 不存在/,
   );
 });

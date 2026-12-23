@@ -2,6 +2,8 @@ import type {
   OffscreenEvent,
   OffscreenEventSource,
   OffscreenEventVisibility,
+  OffscreenFact,
+  OffscreenFactInput,
   State,
 } from "../state/state.ts";
 
@@ -14,15 +16,20 @@ import {
 import { createId } from "../utils/ids.ts";
 import { assertOneOfString } from "../utils/string-enum.ts";
 import { assertIsoDateString, assertNonEmptyString } from "../utils/typebox-validation.ts";
+import { publicTexts } from "./offscreen-knowledge.ts";
 
 export type { OffscreenEventSource, OffscreenEventVisibility } from "../state/state.ts";
 
-export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id" | "pressureSlotId"> & {
+export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id" | "pressureSlotId" | "facts"> & {
+  facts: OffscreenFactInput[];
   pressureSlotId?: string | null;
 };
 
 export interface RecordOffscreenEventResult {
   eventId: string;
+  facts: OffscreenFact[];
+  /** 早已公开、因此不再拦截的短语。 */
+  publicMarkers: string[];
 }
 
 export function recordOffscreenEvent(
@@ -42,9 +49,6 @@ export function recordOffscreenEvent(
   };
   assertClosedTimeRange(draft, timeRange);
   const summary = assertNonEmptyString(input.summary, "summary");
-  const consequences = input.consequences.map((consequence) =>
-    assertNonEmptyString(consequence, "consequences[]"),
-  );
   const futureHooks = input.futureHooks.map((futureHook) =>
     assertNonEmptyString(futureHook, "futureHooks[]"),
   );
@@ -55,6 +59,9 @@ export function recordOffscreenEvent(
       ? null
       : assertNonEmptyString(input.pressureSlotId, "pressureSlotId");
 
+  const visibleTexts = publicTexts(draft);
+  const isPublic = (marker: string): boolean => visibleTexts.some((text) => text.includes(marker));
+  const facts: OffscreenFact[] = [];
   draft.secrets.offscreenEventLog.push({
     id: eventId,
     lineId,
@@ -62,14 +69,48 @@ export function recordOffscreenEvent(
     timeRange,
     visibility,
     summary,
-    consequences,
+    facts,
+    hiddenNames: input.hiddenNames.filter((name) => !isPublic(name)),
     futureHooks,
     createdFrom,
     pressureType,
     pressureSlotId,
   });
 
-  return { eventId };
+  for (const fact of input.facts) {
+    if (fact.knownBy.includes(draft.public.protagonistActorId)) {
+      throw new Error(
+        `幕后事实的 knownBy 不能包含主角：${fact.text}。主角已知的事请改用 record_memory。`,
+      );
+    }
+    facts.push({
+      id: createId(draft, "offscreen-fact"),
+      text: assertNonEmptyString(fact.text, "facts[].text"),
+      knownBy: [...fact.knownBy],
+      markers: fact.markers.filter((marker) => !isPublic(marker)),
+    });
+  }
+
+  const publicMarkers = [
+    ...input.facts.flatMap((fact) => fact.markers),
+    ...input.hiddenNames,
+  ].filter(isPublic);
+  return { eventId, facts, publicMarkers };
+}
+
+/**
+ * 幕后事件覆盖的时段由游戏时钟推出，不由模型填写：从这条线上次推进到现在。
+ * 没有历史的线最多回看一天，且不早于开局。
+ */
+export function offscreenTimeRange(state: State, lineId: string): OffscreenEvent["timeRange"] {
+  const { startedAt, currentAt } = state.public.clock;
+  const previous = state.secrets.offscreenEventLog.findLast((event) => event.lineId === lineId);
+  if (previous !== undefined) {
+    return { start: previous.timeRange.end, end: currentAt };
+  }
+  const dayAgo = Temporal.Instant.from(currentAt).subtract({ hours: 24 });
+  const start = Temporal.Instant.compare(dayAgo, startedAt) > 0 ? dayAgo.toString() : startedAt;
+  return { start, end: currentAt };
 }
 
 function assertClosedTimeRange(draft: State, timeRange: OffscreenEvent["timeRange"]): void {

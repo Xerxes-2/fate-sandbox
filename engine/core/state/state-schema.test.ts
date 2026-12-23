@@ -41,15 +41,6 @@ void test("parseStateSchema rejects dangling actor references", () => {
   assert.throws(() => parseStateSchema(raw), /非法allyActorIds\[\]: actor no-such-actor 不存在/);
 });
 
-void test("parseStateSchema defaults a missing offscreenEventLog to an empty array", () => {
-  const raw = rawState();
-  delete section(raw, "secrets")["offscreenEventLog"];
-
-  const parsed = parseStateSchema(raw);
-
-  assert.deepEqual(parsed.secrets.offscreenEventLog, []);
-});
-
 void test("parseStateSchema trims strings and strips unknown fields", () => {
   const raw = rawState();
   section(section(raw, "public"), "campaign")["title"] = "  冬木圣杯战争  ";

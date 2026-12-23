@@ -21,6 +21,7 @@ import type {
 
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
+import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
 
 /** 单轮时间推进达到此分钟数即触发后台推进义务。沿用 audit 阈值。 */
 export const BACKSTAGE_BIG_TIME_ADVANCE_MINUTES = 30;
@@ -37,14 +38,28 @@ export interface CanonicalTurnBackstageInput {
 }
 
 /**
- * canonical commit 开始前的硬阻断：账未清则拒绝整次提交。
- * 处理路径写进错误文案，引导 GM 先推进后台世界线。
+ * canonical commit 开始前的硬阻断：账未清则拒绝整次提交。唯一的例外是导演正在
+ * 运行——义务仍在账上，候选一送达就重新阻断，直到 GM 落地或不采用。
  */
-export function assertNoOpenBackstageObligation(draft: State): void {
+export function assertNoOpenBackstageObligation(draft: State, results: BackstageResults): void {
   const open = draft.secrets.backstageObligations;
-  if (open.length > 0) {
+  if (open.length === 0) {
+    return;
+  }
+  const { running, ready } = groupBackstageRuns(draft, results);
+  if (ready.length > 0) {
+    throw new Error(formatUndecidedCandidates(ready.map(({ run }) => run.lineId)));
+  }
+  if (running.length === 0) {
     throw new Error(formatOpenBackstageObligations(open));
   }
+}
+
+function formatUndecidedCandidates(lineIds: readonly string[]): string {
+  return [
+    `后台导演的候选已送达（${lineIds.join("、")}），而后台义务尚未完成，拒绝开始新的 canonical turn。`,
+    "候选全文见后台账本。审查后用 record_offscreen_event 落地，或用 resolve_backstage_line 说明不采用的理由。",
+  ].join("\n");
 }
 
 /**
@@ -146,7 +161,7 @@ function formatOpenBackstageObligations(obligations: readonly BackstageObligatio
     "存在未完成的后台世界推进义务，拒绝开始新的 canonical turn。先推进后台世界线：",
     ...obligations.map((entry) => `- [${entry.trigger}] ${entry.summary}`),
     "处理方式（任选其一）：",
-    "1. run_parallel_line（引擎直接 fork 后台导演，不用手动 spawn）→ 用返回的 run_id 单次调用 harvest_backstage_candidate（内部等待并验收）→ record_offscreen_event 落地；",
+    "1. run_parallel_line 启动后台导演；启动后本轮可以照常结算，候选完成后会自动出现在后台账本；",
     "2. 经审查确无可推进时，用 resolve_backstage_line 记录 no-change / blocked（窄结构化理由）。",
     "导演失败或未调用不算完成义务。",
   ].join("\n");

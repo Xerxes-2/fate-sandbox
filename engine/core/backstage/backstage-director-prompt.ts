@@ -1,9 +1,8 @@
 /**
  * Backstage director prompt builder (engine-direct async director, slice A).
  *
- * The faction-director child runs `pi -p --no-tools --no-approve
- * --no-context-files`: zero tools, no project extension, its own empty session.
- * It therefore loads NO agent definition and NO canonical state — its entire
+ * The director is a single model call with zero tools and no conversation. It sees
+ * NO canonical state beyond what we pass — its entire
  * world is the single prompt we hand it. This builder assembles that prompt:
  *
  *   1. the backstage persona/contract (BACKSTAGE_DIRECTOR_PERSONA),
@@ -12,10 +11,10 @@
  *      faction's hidden knowledge it must act on).
  *
  * Firewall posture: the child is fed hidden facts on purpose (that is the whole
- * point of a backstage line). Safety is process isolation + zero tools + its
+ * point of a backstage line). Safety is an isolated context + zero tools + its
  * inability to write canon + the GM reviewing the candidate before landing — NOT
- * "the child knows no secret". The child's durable session therefore holds
- * secrets and must live outside the repo (see the spawn instructions / recipe).
+ * "the director knows no secret". The durable task input therefore holds secrets
+ * inside the gitignored save file.
  */
 
 import type { State } from "../state/state.ts";
@@ -42,7 +41,7 @@ export function buildBackstageContextBlock(state: State): string {
     "This is the subagent-safe summary of current canonical state. It contains NO secrets and NO hidden knowledge; do not ask the main GM to repeat it and do not write it verbatim to the player.",
     "Check recentOffscreenEvents and pressurePalette.coolingDown first: avoid repeating the same actor/faction/pressureType; if the same pressure type was just used, prefer another ecological slot for this timeline or return no-change/blocked.",
     "actor.agenda / actor.knowledgeLens are the NPC autonomy and knowledge-boundary ledgers; relationshipSignals is the relationship-evidence ledger. Use them for autonomy and relationship costs, but never write hidden knowledge or secret signals verbatim as player-visible text.",
-    "All output timeRange.start/end must be ISO UTC strings; displayTime is local-only — never treat the local clock as UTC. timeRange.end must not be later than currentAt.",
+    "Times are given for reference only: do not output timestamps, and do not state clock times in facts. The engine dates the event itself.",
     JSON.stringify(context, null, 2),
     CONTEXT_CLOSE_TAG,
   ].join("\n");

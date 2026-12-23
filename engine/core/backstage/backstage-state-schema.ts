@@ -17,7 +17,7 @@ import {
 
 /**
  * Backstage 状态树 schema（自 state-schema.ts 分拆而来）：
- * offscreen 事件账本、阵营时钟、到期事件、义务/复盘/压力/待收割。
+ * offscreen 事件账本、阵营时钟、到期事件、义务/复盘/压力/导演运行。
  * 状态类型在 backstage-state.ts 从这里派生，schema 是唯一事实源。
  */
 
@@ -28,7 +28,15 @@ export const OFFSCREEN_EVENT_SCHEMA = Type.Object({
   timeRange: Type.Object({ start: ISO_INSTANT_SCHEMA, end: ISO_INSTANT_SCHEMA }),
   visibility: OFFSCREEN_EVENT_VISIBILITY_SCHEMA,
   summary: NON_EMPTY_STRING_SCHEMA,
-  consequences: NON_EMPTY_STRING_ARRAY_SCHEMA,
+  facts: Type.Array(
+    Type.Object({
+      id: NON_EMPTY_STRING_SCHEMA,
+      text: NON_EMPTY_STRING_SCHEMA,
+      knownBy: NON_EMPTY_STRING_ARRAY_SCHEMA,
+      markers: NON_EMPTY_STRING_ARRAY_SCHEMA,
+    }),
+  ),
+  hiddenNames: NON_EMPTY_STRING_ARRAY_SCHEMA,
   futureHooks: NON_EMPTY_STRING_ARRAY_SCHEMA,
   createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,
   pressureType: NON_EMPTY_STRING_SCHEMA,
@@ -64,10 +72,11 @@ export const BACKSTAGE_OBLIGATION_SCHEMA = Type.Object({
   createdAt: ISO_INSTANT_SCHEMA,
 });
 
-export const BACKSTAGE_PENDING_HARVEST_SCHEMA = Type.Object({
+/** 一次已启动、尚未审查的后台导演运行；结果不在 state 里，由宿主按 runId 提供。 */
+export const BACKSTAGE_RUN_SCHEMA = Type.Object({
   runId: NON_EMPTY_STRING_SCHEMA,
   lineId: NON_EMPTY_STRING_SCHEMA,
-  spawnedAt: ISO_INSTANT_SCHEMA,
+  startedAt: ISO_INSTANT_SCHEMA,
 });
 
 /** 后台义务的处理结果：landed=落地候选；no-change/blocked=经审查的显式无推进 */

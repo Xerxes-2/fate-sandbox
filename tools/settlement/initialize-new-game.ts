@@ -7,9 +7,8 @@ import { initializeNewGame } from "../../engine/core/campaign/new-game-initializ
 import { parseNewGameInitializationInput } from "../../engine/core/campaign/new-game-schema.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function initializeNewGameTool(params: unknown, sessionManager: unknown): ToolResult {
+export function initializeNewGameTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) =>
       initializeNewGame(draft, parseNewGameInitializationInput(params, "initialize_new_game 参数")),
     details: resultDetails,
@@ -38,8 +37,18 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
       }),
       title: Type.Optional(Type.String()),
       premise: Type.Optional(Type.String()),
-      startedAt: Type.Optional(Type.String({ description: "UTC ISO instant" })),
-      currentAt: Type.Optional(Type.String({ description: "UTC ISO instant" })),
+      startOverride: Type.Optional(
+        Type.Object(
+          {
+            startedAt: Type.String({ description: "UTC ISO instant" }),
+            playerRequest: Type.String({ description: "玩家指定开局时间的原话" }),
+          },
+          {
+            description:
+              "只有玩家在开局选择里明确指定了日期或时刻才传；否则省略，沿用 preset 的开局时间。",
+          },
+        ),
+      ),
       reason: Type.Optional(Type.String()),
     }),
     protagonist: Type.Unknown({
@@ -65,6 +74,5 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     ),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    initializeNewGameTool(params, ctx.sessionManager),
+  execute: async (params) => initializeNewGameTool(params),
 };

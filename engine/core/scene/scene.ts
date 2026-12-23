@@ -10,8 +10,7 @@ import type {
 import type { SceneBeatThreatInput } from "./scene-beat-schema.ts";
 import type { SceneEvent } from "./scene-schema.ts";
 
-import { setScenePresence } from "../actor/actor.ts";
-import { recordMemory } from "../memory/memory.ts";
+import { scenePresenceWithProtagonist } from "../actor/actor-presence.ts";
 import { settleOldestObligation } from "../turn/obligations.ts";
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
@@ -22,10 +21,6 @@ export const DEFAULT_ALLOWED_ACTIONS = ["观察当前局势", "回应在场角�
 
 const MIN_BEAT_OBJECTIVES = 1;
 const MAX_BEAT_OBJECTIVES = 5;
-
-export type SceneBeatTurnEvent =
-  | { kind: "begin-beat"; input: SceneBeatInput }
-  | { kind: "transition-beat"; input: SceneBeatTransitionInput };
 
 export interface SceneBeatInput {
   storyWindow: StoryWindowState;
@@ -44,7 +39,6 @@ export interface SceneBeatTransitionInput {
   resolvedObjectiveIds?: SceneObjectiveId[];
   resolvedObjectiveSummaries?: string[];
   resolveAllObjectives?: boolean;
-  nextBeat?: SceneBeatInput | null;
   memoryPrompt?: string;
   reason: string;
 }
@@ -62,7 +56,6 @@ export interface SceneBeatResult {
 export interface SceneBeatTransitionResult {
   message: string;
   resolvedObjectiveIds: SceneObjectiveId[];
-  nextBeat: SceneBeatResult | null;
   memoryPrompt: string | null;
 }
 
@@ -94,7 +87,7 @@ function beginSceneBeatOnDraft(
   }
   if (input.presentActorIds !== undefined) {
     assertActorsExist(draft.public.actors, input.presentActorIds, "presentActorIds");
-    draft.public.scene.presentActorIds = uniqueActorIds(input.presentActorIds);
+    draft.public.scene.presentActorIds = scenePresenceWithProtagonist(draft, input.presentActorIds);
   }
   if (input.allyActorIds !== undefined) {
     assertActorsExist(draft.public.actors, input.allyActorIds, "allyActorIds");
@@ -129,7 +122,6 @@ export function transitionSceneBeat(
 ): SceneBeatTransitionResult {
   assertNonEmptyString(input.reason, "reason");
   const memoryPrompt = normalizeOptionalString(input.memoryPrompt);
-  let nextBeat: SceneBeatResult | null = null;
   const currentWindow = draft.public.scene.storyWindow;
   if (currentWindow === null) {
     throw new Error(`无法 transition beat：当前没有 storyWindow。`);
@@ -160,13 +152,9 @@ export function transitionSceneBeat(
     throw new Error(formatUnresolvedObjectivesError(activeObjectives));
   }
   clearBeatScopedSceneState(draft);
-  if (input.nextBeat !== undefined && input.nextBeat !== null) {
-    nextBeat = beginSceneBeat(draft, input.nextBeat);
-  }
   return {
-    message: nextBeat === null ? "Scene Beat 已完成。" : `Scene Beat 已切换：${nextBeat.message}`,
+    message: "Scene Beat 已完成。",
     resolvedObjectiveIds,
-    nextBeat,
     memoryPrompt,
   };
 }
@@ -191,8 +179,7 @@ function settleSceneEventObligations(draft: State, event: SceneEvent): void {
   if (
     event.kind === "add-threat" ||
     event.kind === "clear-threat" ||
-    (event.kind === "begin-beat" && (event.threats?.length ?? 0) > 0) ||
-    (event.kind === "complete-beat" && (event.nextBeat?.threats?.length ?? 0) > 0)
+    (event.kind === "begin-beat" && (event.threats?.length ?? 0) > 0)
   ) {
     settleOldestObligation(draft, ["scene-threat"]);
   }
@@ -230,15 +217,15 @@ function beginBeat(
       currentArcId: draft.public.scene.storyWindow?.currentArcId ?? "main",
       currentBeatId: event.beatId ?? createId(draft, "beat"),
       title: event.title,
-      allowedActions: event.actionPolicy?.allowedActions ?? DEFAULT_ALLOWED_ACTIONS,
-      forbiddenEscalations: event.actionPolicy?.forbiddenEscalations ?? [],
-      completionCriteria: event.actionPolicy?.completionCriteria ?? event.objectives,
-      nextBeatHints: event.actionPolicy?.nextBeatHints ?? [],
+      allowedActions: event.allowedActions ?? DEFAULT_ALLOWED_ACTIONS,
+      forbiddenEscalations: event.forbiddenEscalations ?? [],
+      completionCriteria: event.completionCriteria ?? event.objectives,
+      nextBeatHints: event.nextBeatHints ?? [],
     },
     objectives: event.objectives,
     threats: event.threats,
-    presentActorIds: event.presence?.presentActorIds,
-    allyActorIds: event.presence?.allyActorIds,
+    presentActorIds: event.presentActorIds,
+    allyActorIds: event.allyActorIds,
     situation: event.situation,
     reason: event.purpose,
   };
@@ -253,83 +240,15 @@ function completeBeat(
   const currentWindow = draft.public.scene.storyWindow;
   if (currentWindow === null) {
     throw new Error(
-      "complete-beat 需要当前存在 Scene Beat。当前没有 active beat；新场景请用 scene event kind=begin-beat，普通状态变化通过 commit_turn 的其他 event kind 提交。",
+      "complete-beat 需要当前存在 Scene Beat。当前没有 active beat；新场景请用 事件 kind=begin-beat，普通状态变化通过 commit_turn 的其他 event kind 提交。",
     );
   }
-  const completedBeatId = currentWindow.currentBeatId;
-  const completedArcId = currentWindow.currentArcId;
   const transition = transitionSceneBeat(draft, {
-    completedBeatId,
+    completedBeatId: currentWindow.currentBeatId,
     resolveAllObjectives: true,
-    nextBeat: buildNextBeatInput(event, completedArcId, completedBeatId),
     reason: event.outcome,
   });
-  if (event.memory !== undefined) {
-    recordMemory(draft, {
-      kind: "record-major-event",
-      title: event.memory.title,
-      summary: event.memory.summary,
-      consequences: event.memory.consequences,
-      claims: event.memory.claims,
-    });
-  }
-  if (shouldApplyPostCompletionPresence(event)) {
-    setScenePresence(draft, {
-      presentActorIds: event.presence?.presentActorIds ?? draft.public.scene.presentActorIds,
-      allyActorIds: event.presence?.allyActorIds ?? draft.public.allyActorIds,
-      reason: event.outcome,
-    });
-  }
-  if (shouldApplyPostCompletionSituation(event)) {
-    updateScene(draft, {
-      kind: "set-situation",
-      situation: event.situation,
-      reason: event.outcome,
-    });
-  }
   return { message: transition.message };
-}
-
-function buildNextBeatInput(
-  event: Extract<SceneEvent, { kind: "complete-beat" }>,
-  completedArcId: string,
-  completedBeatId: string,
-): SceneBeatInput | null {
-  if (event.nextBeat === undefined || event.nextBeat === null) {
-    return null;
-  }
-  const nextBeat = event.nextBeat;
-  return {
-    storyWindow: {
-      currentArcId: completedArcId,
-      currentBeatId: nextBeat.beatId ?? `${completedBeatId}-next`,
-      title: nextBeat.title,
-      allowedActions: nextBeat.actionPolicy?.allowedActions ?? DEFAULT_ALLOWED_ACTIONS,
-      forbiddenEscalations: nextBeat.actionPolicy?.forbiddenEscalations ?? [],
-      completionCriteria: nextBeat.actionPolicy?.completionCriteria ?? nextBeat.objectives,
-      nextBeatHints: nextBeat.actionPolicy?.nextBeatHints ?? [],
-    },
-    objectives: nextBeat.objectives,
-    threats: nextBeat.threats,
-    presentActorIds: nextBeat.presence?.presentActorIds ?? event.presence?.presentActorIds,
-    allyActorIds: nextBeat.presence?.allyActorIds ?? event.presence?.allyActorIds,
-    situation: nextBeat.situation ?? event.situation,
-    reason: event.outcome,
-  };
-}
-
-function shouldApplyPostCompletionPresence(
-  event: Extract<SceneEvent, { kind: "complete-beat" }>,
-): boolean {
-  return event.nextBeat === undefined || event.nextBeat === null
-    ? event.presence !== undefined
-    : false;
-}
-
-function shouldApplyPostCompletionSituation(
-  event: Extract<SceneEvent, { kind: "complete-beat" }>,
-): event is Extract<SceneEvent, { kind: "complete-beat" }> & { situation: SituationKind } {
-  return (event.nextBeat === undefined || event.nextBeat === null) && event.situation !== undefined;
 }
 
 function setLocation(
@@ -394,7 +313,7 @@ function resolveObjective(
     throw new Error(formatObjectiveIdNotFoundError(objectiveId, draft.public.scene.objectives));
   }
   // 局部推进只允许解决非最终目标；若这是本 beat 最后一个未解决目标，
-  // 收口必须走 complete-beat（带 memory/presence/situation/nextBeat 结尾）。
+  // 收口必须走 complete-beat。
   const remainingActive = draft.public.scene.objectives.filter(
     (entry) => entry.status !== "resolved" && entry.id !== objectiveId,
   );
@@ -560,7 +479,7 @@ function resolveObjectiveIds(
 function formatActiveBeatExistsError(storyWindow: StoryWindowState): string {
   return [
     `无法开始新的 Scene Beat：当前已有 active beat ${storyWindow.currentBeatId}（${storyWindow.title}）。`,
-    "同一时间只能有一个 active storyWindow；请先使用 scene event kind=complete-beat 收口当前 beat。",
+    "同一时间只能有一个 active storyWindow；请先使用 事件 kind=complete-beat 收口当前 beat，再在同一 events 里它的后面 begin-beat。",
   ].join("\n");
 }
 
@@ -590,7 +509,7 @@ function formatMissingObjectiveSelectorError(
 ): string {
   return [
     "resolve-objective 必须提供 objectiveId 或 objectiveSummary。",
-    "如果当前 beat 已全部完成，优先使用 scene event kind=complete-beat 收口。",
+    "如果当前 beat 已全部完成，优先使用 事件 kind=complete-beat 收口。",
     "可用 objectiveId / objectiveSummary：",
     ...renderIdSummaryList(objectives),
   ].join("\n");
@@ -611,7 +530,7 @@ function assertActiveStoryWindow(draft: State, action: string): void {
       [
         `无法执行 ${action}：当前没有 active Scene Beat。`,
         "objectives/threats 是 beat-scoped 状态，只能在 active storyWindow 内增删。",
-        "复杂新场景请先用 scene event kind=begin-beat 锁定 beat 边界。",
+        "复杂新场景请先用 事件 kind=begin-beat 锁定 beat 边界。",
       ].join("\n"),
     );
   }
@@ -620,8 +539,7 @@ function assertActiveStoryWindow(draft: State, action: string): void {
 function formatLastObjectiveError(): string {
   return [
     "无法用 resolve-objective 解决本 beat 的最后一个未解决目标。",
-    "resolve-objective 只能局部推进非最终目标；收口整个 beat 请在 commit_turn events 里改用 scene event kind=complete-beat，",
-    "以便一并处理 memory/presence/situation/nextBeat 结尾。",
+    "resolve-objective 只能局部推进非最终目标；收口整个 beat 请在 commit_turn events 里改用 事件 kind=complete-beat。",
   ].join("\n");
 }
 

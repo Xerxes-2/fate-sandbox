@@ -30,7 +30,7 @@ export function buildGmBrief(publicState: PublicGameState): string {
     ...formatHookLedgerLines(publicState),
     `最近关系信号：${formatRecentRelationshipSignals(publicState)}`,
     `最近重大记忆：${formatRecentEvents(publicState)}`,
-    "本轮工具纪律：每轮 time 必须用 elapsed/travel 推进时间；Scene Beat lifecycle 用 begin-beat/complete-beat scene 子事件；actor 入场/离场用 set_scene_presence。不要输出 JSON、数值表、schema 字段。",
+    "本轮工具纪律：每轮 time 必须用 elapsed/travel 推进时间；Scene Beat lifecycle 用 begin-beat/complete-beat 事件；actor 入场/离场用 set_scene_presence。不要输出 JSON、数值表、schema 字段。",
   ].join("\n");
 }
 
@@ -51,7 +51,7 @@ export function buildStatusMarkdown(publicState: PublicGameState): string {
   return [
     "## 当前状态",
     "",
-    `- 时间：${publicState.clock.currentAt}（${publicState.clock.timezone}）`,
+    `- 时间：${formatHumanTime(publicState.clock.currentAt, publicState.clock.timezone).display}`,
     `- 地点：${formatPublicLocation(publicState.scene.location)}`,
     `- 场景：${publicState.scene.situation}`,
     `- 在场：${formatPresentActors(publicState)}`,
@@ -110,12 +110,12 @@ function formatObjectiveRouting(publicState: PublicGameState): string {
     (objective) => objective.status !== "resolved",
   );
   if (publicState.scene.storyWindow === null) {
-    return "当前没有 active Scene Beat；objectives 是 beat-scoped 状态，不能用 commit_turn 增删。复杂新场景先用 begin-beat scene 事件；普通状态变化用 commit_turn。";
+    return "当前没有 active Scene Beat；objectives 是 beat-scoped 状态，不能用 commit_turn 增删。复杂新场景先用 begin-beat 事件；普通状态变化用 commit_turn。";
   }
   if (activeObjectives.length === 0) {
-    return "当前 beat 的目标已全部解决；用 complete-beat scene 事件收口。";
+    return "当前 beat 的目标已全部解决；用 complete-beat 事件收口。";
   }
-  return "active beat 收口用 complete-beat scene 事件；仅在局部解决非最终目标时，commit_turn 的 scene event 用 resolve-objective 并用 objectiveSummary 逐字复制上方 summary（不能解决最后一个目标）。";
+  return "active beat 收口用 complete-beat 事件；仅在局部解决非最终目标时，commit_turn 用 resolve-objective 事件 并用 objectiveSummary 逐字复制上方 summary（不能解决最后一个目标）。";
 }
 
 function formatSceneThreats(
@@ -133,13 +133,13 @@ function formatThreatRouting(publicState: PublicGameState): string {
   if (publicState.scene.threats.length === 0) {
     return "当前没有可清除的威胁；不要使用 clear-threat。";
   }
-  return "用 commit_turn 局部清除威胁时，scene event 用 clear-threat，并用 threatSummary 逐字复制上方威胁的 summary（或用上方方括号前的 threatId）。";
+  return "用 commit_turn 局部清除威胁时，用 clear-threat 事件，并用 threatSummary 逐字复制上方威胁的 summary（或用上方方括号前的 threatId）。";
 }
 
 function formatStoryWindow(publicState: PublicGameState): string {
   const window = publicState.scene.storyWindow;
   if (window === null) {
-    return "未设定；复杂场景应先用 begin-beat scene 事件锁定 beat 边界";
+    return "未设定；复杂场景应先用 begin-beat 事件锁定 beat 边界";
   }
   const allowed = window.allowedActions.length === 0 ? "未列出" : window.allowedActions.join("、");
   const forbidden =

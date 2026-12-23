@@ -7,9 +7,8 @@ import { updateActorCondition } from "../../engine/core/actor/actor-condition.ts
 import { normalizeActorConditionEvent } from "./actor-condition-normalizer.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function updateActorConditionTool(params: unknown, sessionManager: unknown): ToolResult {
+export function updateActorConditionTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => updateActorCondition(draft, normalizeActorConditionEvent(params)),
     details: resultDetails,
     message: (result) => result.message,
@@ -91,6 +90,5 @@ export const updateActorConditionToolDefinition: FateToolDefinition = {
     ),
     reason: Type.Optional(Type.String()),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    updateActorConditionTool(params, ctx.sessionManager),
+  execute: async (params) => updateActorConditionTool(params),
 };

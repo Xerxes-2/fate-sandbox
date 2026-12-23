@@ -9,9 +9,8 @@ import { parseEconomyEvent } from "../../engine/core/economy/economy-schema.ts";
 import { updateEconomy } from "../../engine/core/economy/economy.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function updateEconomyTool(params: unknown, sessionManager: unknown): ToolResult {
+export function updateEconomyTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => {
       const event = parseEconomyEvent(params, "update_economy 参数");
       assertExistingPurseIdIfPresent(draft, event);
@@ -84,6 +83,5 @@ export const updateEconomyToolDefinition: FateToolDefinition = {
     ),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    updateEconomyTool(params, ctx.sessionManager),
+  execute: async (params) => updateEconomyTool(params),
 };

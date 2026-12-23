@@ -1,90 +1,36 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  setBackstageDirectorSpawnerForTest,
-  type BackstageDirectorHandle,
-} from "../../engine/core/backstage/backstage-spawn.ts";
 import { getState, resetState } from "../../engine/core/state/state-store.ts";
+import { createFakeToolHost } from "../runtime/tool-context.test-helper.ts";
 import { runParallelLineTool } from "./run-parallel-line.ts";
 
-/** Capture the engine-direct spawn without launching a real `pi` process. */
-function captureSpawn(): { calls: Array<{ prompt: string; runId: string }> } {
-  const calls: Array<{ prompt: string; runId: string }> = [];
-  setBackstageDirectorSpawnerForTest((prompt, runId): BackstageDirectorHandle => {
-    calls.push({ prompt, runId });
-    return {
-      runId,
-      pid: 4242,
-      sessionDir: ".pi/agent/backstage-sessions",
-    };
-  });
-  return { calls };
-}
-
-void test("runParallelLineTool engine-forks the async director (no main-loop spawn)", () => {
+void test("runParallelLineTool starts one director run and records it", async () => {
   resetState();
-  const { calls } = captureSpawn();
-  try {
-    const result = runParallelLineTool(
-      {
-        lineId: "caster-ryudou",
-        timeWindow: {
-          start: "2004-01-30T21:00:00.000Z",
-          end: "2004-01-30T23:00:00.000Z",
-        },
-      },
-      undefined,
-    );
+  const host = createFakeToolHost();
+  const result = await runParallelLineTool({ lineId: "caster-ryudou", elapsedMinutes: 60 }, host);
 
-    // the engine fired the director itself, exactly once
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0]?.runId, "bl-caster-ryudou");
-    assert.match(calls[0]?.prompt ?? "", /"lineId": "caster-ryudou"/);
+  assert.equal(host.directorRuns.length, 1);
+  assert.match(host.directorRuns[0]?.prompt ?? "", /"lineId": "caster-ryudou"/);
 
-    const text = result.content[0]?.text ?? "";
-    assert.match(text, /异步启动/);
-    assert.match(text, /run_id=bl-caster-ryudou/);
-    assert.match(text, /harvest_backstage_candidate/);
-    // GM is no longer asked to spawn anything
-    assert.doesNotMatch(text, /请【异步 spawn】/);
-    assert.doesNotMatch(text, /agentScope/);
+  const text = result.content[0]?.text ?? "";
+  assert.match(text, /后台导演已启动（line caster-ryudou）/);
+  // prompt 含 privateFacts：不得随工具结果进入结算器上下文或 session 明细。
+  assert.deepEqual(result.details, { runId: "bl-caster-ryudou-1", lineId: "caster-ryudou" });
 
-    assert.equal(result.details["runId"], "bl-caster-ryudou");
-    assert.equal(result.details["pid"], 4242);
-    const prompt = result.details["directorPrompt"];
-    assert.ok(typeof prompt === "string" && prompt.includes("caster-ryudou"));
-
-    // a pending-harvest marker is persisted so a forgotten harvest is dunned + guarded
-    const pending = getState().secrets.backstagePendingHarvests;
-    assert.equal(pending.length, 1);
-    assert.equal(pending[0]?.runId, "bl-caster-ryudou");
-    assert.equal(pending[0]?.lineId, "caster-ryudou");
-  } finally {
-    setBackstageDirectorSpawnerForTest(null);
-  }
+  const runs = getState().secrets.backstageRuns;
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0]?.runId, "bl-caster-ryudou-1");
+  assert.equal(runs[0]?.lineId, "caster-ryudou");
 });
 
-void test("runParallelLineTool rejects missing lineId", () => {
+void test("runParallelLineTool rejects bad input before starting a run", async () => {
   resetState();
-
-  assert.throws(
-    () =>
-      runParallelLineTool(
-        {
-          timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
-        },
-        undefined,
-      ),
+  const host = createFakeToolHost();
+  await assert.rejects(
+    runParallelLineTool({ elapsedMinutes: 60 }, host),
     /lineId 必须是非空字符串/,
   );
-});
-
-void test("runParallelLineTool rejects missing timeWindow", () => {
-  resetState();
-
-  assert.throws(
-    () => runParallelLineTool({ lineId: "test" }, undefined),
-    /timeWindow 必须是.*对象/,
-  );
+  await assert.rejects(runParallelLineTool({ lineId: "test" }, host), /elapsedMinutes 必须是/);
+  assert.equal(host.directorRuns.length, 0);
 });

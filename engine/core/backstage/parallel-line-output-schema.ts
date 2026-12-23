@@ -13,6 +13,7 @@ import { Compile } from "typebox/compile";
 
 import { TIMELINE_ID_SCHEMA, stringEnumSchema } from "../state/state-enum-schemas.ts";
 import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.ts";
+import { OFFSCREEN_FACT_INPUT_SCHEMA } from "./offscreen-event-schema.ts";
 
 const PARALLEL_LINE_OUTCOME_SCHEMA = stringEnumSchema([
   "no-change",
@@ -23,19 +24,14 @@ const PARALLEL_LINE_OUTCOME_SCHEMA = stringEnumSchema([
 
 const TONE_DRIFT_RISK_SCHEMA = stringEnumSchema(["none", "watch", "drifting"]);
 
-const TIME_WINDOW_SCHEMA = Type.Object({
-  start: Type.String({ minLength: 1 }),
-  end: Type.String({ minLength: 1 }),
-});
-
 const PARALLEL_LINE_OUTPUT_SCHEMA = Type.Object({
   lineId: Type.String({ minLength: 1 }),
   timelineId: TIMELINE_ID_SCHEMA,
   actorIds: Type.Array(Type.String({ minLength: 1 })),
-  timeRange: TIME_WINDOW_SCHEMA,
   outcome: PARALLEL_LINE_OUTCOME_SCHEMA,
   privateSummary: Type.String({ minLength: 1 }),
-  secretStateChanges: Type.Array(Type.String({ minLength: 1 })),
+  facts: Type.Array(OFFSCREEN_FACT_INPUT_SCHEMA),
+  hiddenNames: Type.Array(Type.String({ minLength: 2 })),
   publicLeakCandidates: Type.Array(Type.String({ minLength: 1 })),
   futureHooks: Type.Array(Type.String({ minLength: 1 })),
   toneDriftRisk: TONE_DRIFT_RISK_SCHEMA,

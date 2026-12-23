@@ -7,9 +7,8 @@ import { parseScenePresenceInput } from "../../engine/core/actor/actor-schema.ts
 import { setScenePresence } from "../../engine/core/actor/actor.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function setScenePresenceTool(params: unknown, sessionManager: unknown): ToolResult {
+export function setScenePresenceTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) =>
       setScenePresence(draft, parseScenePresenceInput(params, "set_scene_presence 参数")),
     details: resultDetails,
@@ -34,6 +33,5 @@ export const setScenePresenceToolDefinition: FateToolDefinition = {
     allyActorIds: Type.Array(Type.String()),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    setScenePresenceTool(params, ctx.sessionManager),
+  execute: async (params) => setScenePresenceTool(params),
 };

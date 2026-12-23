@@ -4,11 +4,16 @@ import { Type } from "typebox";
 
 import { collectUnrevealedSecretStrings } from "../../engine/audit/lint-rules.ts";
 import {
+  describeOffscreenLeaks,
+  findOffscreenLeaks,
+  guardedPhrases,
+} from "../../engine/core/backstage/offscreen-knowledge.ts";
+import {
   stringEnumSchema,
   stringEnumSchema as omissionReasonSchema,
 } from "../../engine/core/state/state-enum-schemas.ts";
 import { getState } from "../../engine/core/state/state-store.ts";
-import { scanDirectionPacket } from "../../engine/render/packet-firewall.ts";
+import { packetStrings, scanDirectionPacket } from "../../engine/render/packet-firewall.ts";
 import {
   type DirectionPacket,
   EVENT_WEIGHTS,
@@ -24,7 +29,7 @@ import { textResult, type ToolResult } from "../runtime/tool-result.ts";
 
 /**
  * 双 pass 收尾工具：验证 direction packet、过 secret 防火墙，terminate 结束
- * 结算循环；渲染由 two-pass-render 扩展在 agent_end 接手。本工具不改 state。
+ * 结算循环；渲染由宿主的 RenderTask 接手。本工具不改 state。
  */
 export function submitDirectionPacketTool(params: unknown): ToolResult & { terminate: true } {
   const packet = parseDirectionPacket(params, "direction packet");
@@ -40,6 +45,19 @@ export function submitDirectionPacketTool(params: unknown): ToolResult & { termi
     throw new Error(
       `direction packet 被 secret 防火墙拦截：${paths}。` +
         "渲染器不得接触未揭示秘密；请改写这些字段，只描述玩家可感知的表象，或先用 reveal_secret 正式揭示。",
+    );
+  }
+  const guarded = guardedPhrases(state);
+  const leaks = [...packetStrings(packet)].flatMap(([path, text]) =>
+    findOffscreenLeaks([text], guarded).map((leak) => ({
+      path,
+      leak,
+    })),
+  );
+  if (leaks.length > 0) {
+    throw new Error(
+      `direction packet 被知情边界拦截，字段 ${leaks.map(({ path }) => path).join("、")}：` +
+        describeOffscreenLeaks(leaks.map(({ leak }) => leak)),
     );
   }
   return { ...textResult(formatAccepted(packet), { packet }), terminate: true };
@@ -146,6 +164,5 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
       Type.String({ description: "直答轮的回复内容（needsRender=false 时必填）" }),
     ),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, _ctx) =>
-    submitDirectionPacketTool(params),
+  execute: async (params) => submitDirectionPacketTool(params),
 };

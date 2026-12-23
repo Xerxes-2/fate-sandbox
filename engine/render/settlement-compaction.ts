@@ -7,17 +7,16 @@
  * 的参数机械提取一行摘要，零成本、零漂移、字节稳定。
  */
 
-import type { SessionTurn } from "../session-chronology/session-chronology.ts";
+import type { SettledTurn } from "../session-chronology/session-chronology.ts";
 import type { RenderDirectionPacket } from "./packet-schema.ts";
 
-/** 摘要条目（回合）总数上限（含上次摘要折叠进来的行）。 */
+/** 摘要条目（回合）总数上限。 */
 const MAX_DIGEST_LINES = 160;
 const PLAYER_INPUT_EXCERPT_CHARS = 80;
 const DIRECT_REPLY_EXCERPT_CHARS = 200;
 /**
  * 两层梯度（回流自 lonestar settlement digest）：被压缩区域里最近若干轮在索引行下
  * 额外保留裁决细节（收尾窗口 / NPC 主动或静置 beat / 更长正文摘录）；更早回合只留一行。
- * 细节行不以 "- " 开头，所以再次 compaction 折叠时自动降级回单行索引。
  */
 const RECENT_FULL_TURNS = 12;
 const RECENT_PROSE_EXCERPT_CHARS = 200;
@@ -32,18 +31,11 @@ const SUMMARY_HEADER = [
 ].join("\n");
 
 /**
- * 从被压缩的消息里提取每轮一行的事件索引，并折叠上次摘要的旧行。
+ * 给每个被折叠的回合留一行事件索引。
  * 完全确定性：同样的输入永远产出同样的摘要。
  */
-export function buildSettlementCompactionSummary(
-  turns: readonly SessionTurn[],
-  previousSummary: string | undefined,
-): string {
-  const previousEntries: TurnDigestEntry[] = previousDigestLines(previousSummary).map((line) => ({
-    header: line,
-    details: [],
-  }));
-  const entries = [...previousEntries, ...turns.map(turnDigestEntry)];
+export function buildSettlementCompactionSummary(turns: readonly SettledTurn[]): string {
+  const entries = turns.map(turnDigestEntry);
   const kept = entries.slice(-MAX_DIGEST_LINES);
   const dropped = entries.length - kept.length;
   const sections = [SUMMARY_HEADER];
@@ -61,18 +53,16 @@ export function buildSettlementCompactionSummary(
 }
 
 /**
- * Replace completed direction-packet calls with stable narrative capsules. Each capsule is derived
- * only from its completed turn; adding tool calls inside the current player turn cannot rewrite it.
+ * Stable narrative capsules for completed turns, keyed by turnId. Each capsule is derived only from
+ * its own turn record.
  * The twelve-turn detail gradient matches compaction, so only the oldest rich capsule changes per turn.
  */
-export function buildSettlementWorkingSetCapsules(
-  turns: readonly SessionTurn[],
-): ReadonlyMap<string, string> {
+export function buildTurnCapsules(turns: readonly SettledTurn[]): ReadonlyMap<string, string> {
   const entries = turns.map(turnDigestEntry);
   const fullFrom = Math.max(0, entries.length - RECENT_FULL_TURNS);
   return new Map(
     entries.map((entry, index) => [
-      entry.toolCallId,
+      entry.turnId,
       [
         WORKING_SET_CAPSULE_HEADER,
         entry.header,
@@ -83,17 +73,17 @@ export function buildSettlementWorkingSetCapsules(
 }
 
 interface TurnDigestEntry {
-  toolCallId?: string;
+  turnId: string;
   /** 单行索引（"- " 开头，自洽）。 */
   header: string;
-  /** 裁决细节行（仅最近 RECENT_FULL_TURNS 轮输出；非 "- " 开头，再压缩时自动降级）。 */
+  /** 裁决细节行（仅最近 RECENT_FULL_TURNS 轮输出）。 */
   details: string[];
 }
 
-function turnDigestEntry(turn: SessionTurn): TurnDigestEntry & { toolCallId: string } {
-  const prose = turn.kind === "narrative" && turn.status === "delivered" ? turn.prose : undefined;
+function turnDigestEntry(turn: SettledTurn): TurnDigestEntry {
+  const prose = turn.kind === "narrative" ? turn.prose : undefined;
   return {
-    toolCallId: turn.toolCallId,
+    turnId: turn.turnId,
     header: formatTurnLine(turn, prose),
     details: turn.kind === "narrative" ? formatTurnDetails(turn.packet, prose) : [],
   };
@@ -120,7 +110,7 @@ function formatTurnDetails(packet: RenderDirectionPacket, prose: string | undefi
 
 const PROSE_EXCERPT_CHARS = 60;
 
-function formatTurnLine(turn: SessionTurn, prose: string | undefined): string {
+function formatTurnLine(turn: SettledTurn, prose: string | undefined): string {
   const input = excerpt(turn.playerInput, PLAYER_INPUT_EXCERPT_CHARS);
   if (turn.kind === "direct") {
     return `- 玩家「${input}」｜meta/OOC 轮，直答：${excerpt(turn.packet.directReply, DIRECT_REPLY_EXCERPT_CHARS)}`;
@@ -129,12 +119,6 @@ function formatTurnLine(turn: SessionTurn, prose: string | undefined): string {
     turn.packet.resolvedChanges.length > 0 ? `→ ${turn.packet.resolvedChanges.join("；")}` : "";
   const proseText = prose === undefined ? "" : ` ▸ 正文：${excerpt(prose, PROSE_EXCERPT_CHARS)}`;
   return `- 玩家「${input}」｜${turn.packet.playerAction}${changeText}${proseText}`;
-}
-
-/** 上次摘要里的索引行（"- " 开头）原样折叠进来，保持跨多次 compaction 的连续性。 */
-function previousDigestLines(previousSummary: string | undefined): string[] {
-  if (previousSummary === undefined) return [];
-  return previousSummary.split("\n").filter((line) => line.startsWith("- "));
 }
 
 function excerpt(text: string, maxChars: number): string {

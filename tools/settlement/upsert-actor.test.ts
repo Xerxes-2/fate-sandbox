@@ -7,14 +7,11 @@ import { upsertActorTool } from "./upsert-actor.ts";
 void test("upsertActorTool accepts omitted master fields for masterless servants", () => {
   resetState();
 
-  const result = upsertActorTool(
-    {
-      kind: "upsert-servant",
-      servant: baseMasterlessServant(),
-      reason: "测试无主从者工具输入",
-    },
-    createNoopSessionManager(),
-  );
+  const result = upsertActorTool({
+    kind: "upsert-servant",
+    servant: baseMasterlessServant(),
+    reason: "测试无主从者工具输入",
+  });
 
   assert.match(result.content[0]?.text ?? "", /从者已写入：masterless-caster/);
   const contract = getState().public.actors["masterless-caster"]?.servantForm?.contract;
@@ -26,18 +23,15 @@ void test("upsertActorTool accepts omitted master fields for masterless servants
 void test("upsertActorTool normalizes placeholder master fields for masterless servants", () => {
   resetState();
 
-  upsertActorTool(
-    {
-      kind: "upsert-servant",
-      servant: {
-        ...baseMasterlessServant(),
-        masterActorId: "none",
-        masterName: "无",
-      },
-      reason: "测试无主从者占位输入",
+  upsertActorTool({
+    kind: "upsert-servant",
+    servant: {
+      ...baseMasterlessServant(),
+      masterActorId: "none",
+      masterName: "无",
     },
-    createNoopSessionManager(),
-  );
+    reason: "测试无主从者占位输入",
+  });
 
   const contract = getState().public.actors["masterless-caster"]?.servantForm?.contract;
   assert.equal(contract?.masterActorId, null);
@@ -47,24 +41,21 @@ void test("upsertActorTool normalizes placeholder master fields for masterless s
 void test("upsertActorTool defaults omitted public NPC ordinary items", () => {
   resetState();
 
-  upsertActorTool(
-    {
-      kind: "upsert-public-npc",
-      npc: {
-        id: "ordinary-human",
-        kind: "human",
-        internalName: "普通市民",
-        publicIdentity: "附近居民",
-        apparentAge: "成年人",
-        outfit: { label: "便服", details: "朴素的日常衣物。" },
-        demeanor: "神情平静",
-        publicRoles: [],
-        relationshipToProtagonist: { stance: "neutral", summary: "尚不相识。" },
-      },
-      reason: "测试普通物品缺省值。",
+  upsertActorTool({
+    kind: "upsert-public-npc",
+    npc: {
+      id: "ordinary-human",
+      kind: "human",
+      internalName: "普通市民",
+      publicIdentity: "附近居民",
+      apparentAge: "成年人",
+      outfit: { label: "便服", details: "朴素的日常衣物。" },
+      demeanor: "神情平静",
+      publicRoles: [],
+      relationshipToProtagonist: { stance: "neutral", summary: "尚不相识。" },
     },
-    createNoopSessionManager(),
-  );
+    reason: "测试普通物品缺省值。",
+  });
 
   assert.deepEqual(getState().public.actors["ordinary-human"]?.inventory.ordinaryItems, []);
 });
@@ -72,19 +63,16 @@ void test("upsertActorTool defaults omitted public NPC ordinary items", () => {
 void test("upsertActorTool defaults omitted public NPC master role fields", () => {
   resetState();
 
-  upsertActorTool(
-    {
-      kind: "ensure-public-npc",
-      npc: {
-        actorId: "moon-master",
-        internalName: "未知御主",
-        publicIdentity: "月之圣杯战争参赛者",
-        publicRoles: [{ kind: "master" }],
-      },
-      reason: "测试 NPC Master role 缺省字段。",
+  upsertActorTool({
+    kind: "ensure-public-npc",
+    npc: {
+      actorId: "moon-master",
+      internalName: "未知御主",
+      publicIdentity: "月之圣杯战争参赛者",
+      publicRoles: [{ kind: "master" }],
     },
-    createNoopSessionManager(),
-  );
+    reason: "测试 NPC Master role 缺省字段。",
+  });
 
   const role = getState().public.actors["moon-master"]?.roles[0];
   assert.equal(role?.kind, "master");
@@ -98,17 +86,14 @@ void test("upsertActorTool reports invalid servant enums in domain language", ()
 
   assert.throws(
     () =>
-      upsertActorTool(
-        {
-          kind: "upsert-servant",
-          servant: {
-            ...baseMasterlessServant(),
-            contractStatus: "free",
-          },
-          reason: "测试非法契约状态",
+      upsertActorTool({
+        kind: "upsert-servant",
+        servant: {
+          ...baseMasterlessServant(),
+          contractStatus: "free",
         },
-        createNoopSessionManager(),
-      ),
+        reason: "测试非法契约状态",
+      }),
     /servant\.contractStatus 必须是允许值之一: stable, weak, cut, masterless/,
   );
 });
@@ -118,19 +103,16 @@ void test("upsertActorTool reports invalid npc relationship stance in domain lan
 
   assert.throws(
     () =>
-      upsertActorTool(
-        {
-          kind: "ensure-public-npc",
-          npc: {
-            actorId: "tohsaka-rin",
-            internalName: "远坂凛",
-            publicIdentity: "穗群原学园学生",
-            relationshipToProtagonist: { stance: "close", summary: "关系尚未明确。" },
-          },
-          reason: "测试非法关系 stance",
+      upsertActorTool({
+        kind: "ensure-public-npc",
+        npc: {
+          actorId: "tohsaka-rin",
+          internalName: "远坂凛",
+          publicIdentity: "穗群原学园学生",
+          relationshipToProtagonist: { stance: "close", summary: "关系尚未明确。" },
         },
-        createNoopSessionManager(),
-      ),
+        reason: "测试非法关系 stance",
+      }),
     /npc\.relationshipToProtagonist\.stance 必须是允许值之一: self, ally, friendly, neutral, wary, hostile, unknown/,
   );
 });
@@ -140,19 +122,16 @@ void test("upsertActorTool rejects revealed true name for protagonist servant se
 
   assert.throws(
     () =>
-      upsertActorTool(
-        {
-          kind: "upsert-servant",
-          servant: {
-            ...baseMasterlessServant(),
-            id: "actor-1",
-            trueNameDisplay: "两仪式",
-            trueNameStatus: "revealed",
-          },
-          reason: "测试玩家从者初始化真名泄露保护",
+      upsertActorTool({
+        kind: "upsert-servant",
+        servant: {
+          ...baseMasterlessServant(),
+          id: "actor-1",
+          trueNameDisplay: "两仪式",
+          trueNameStatus: "revealed",
         },
-        createNoopSessionManager(),
-      ),
+        reason: "测试玩家从者初始化真名泄露保护",
+      }),
     /玩家从者初始化不得把 servant\.trueNameStatus 写成 revealed/,
   );
 });
@@ -160,18 +139,15 @@ void test("upsertActorTool rejects revealed true name for protagonist servant se
 void test("upsertActorTool normalizes undefined protagonist setup optionals", () => {
   resetState();
 
-  upsertActorTool(
-    {
-      kind: "setup-protagonist",
-      actor: {
-        ...baseProtagonistActor(),
-        roles: [{ kind: "master", commandSpells: undefined, contractedServantIds: undefined }],
-        magecraft: { circuits: undefined, disciplines: undefined, affiliation: undefined },
-      },
-      reason: "测试模型传入 undefined 可选字段。",
+  upsertActorTool({
+    kind: "setup-protagonist",
+    actor: {
+      ...baseProtagonistActor(),
+      roles: [{ kind: "master", commandSpells: undefined, contractedServantIds: undefined }],
+      magecraft: { circuits: undefined, disciplines: undefined, affiliation: undefined },
     },
-    createNoopSessionManager(),
-  );
+    reason: "测试模型传入 undefined 可选字段。",
+  });
 
   const protagonist = getState().public.actors["actor-1"];
   const masterRole = protagonist?.roles[0];
@@ -185,27 +161,24 @@ void test("upsertActorTool normalizes undefined protagonist setup optionals", ()
 void test("upsertActorTool fills omitted magecraft discipline array", () => {
   resetState();
 
-  upsertActorTool(
-    {
-      kind: "setup-protagonist",
-      actor: {
-        ...baseProtagonistActor(),
-        magecraft: {
-          circuits: {
-            count: "未确认",
-            quality: "none",
-            od: 100,
-            status: "normal",
-            traits: undefined,
-          },
-          disciplines: undefined,
-          affiliation: undefined,
+  upsertActorTool({
+    kind: "setup-protagonist",
+    actor: {
+      ...baseProtagonistActor(),
+      magecraft: {
+        circuits: {
+          count: "未确认",
+          quality: "none",
+          od: 100,
+          status: "normal",
+          traits: undefined,
         },
+        disciplines: undefined,
+        affiliation: undefined,
       },
-      reason: "测试魔术字段缺省数组归一化。",
     },
-    createNoopSessionManager(),
-  );
+    reason: "测试魔术字段缺省数组归一化。",
+  });
 
   const magecraft = getState().public.actors["actor-1"]?.magecraft;
   assert.deepEqual(magecraft?.disciplines, []);
@@ -268,8 +241,4 @@ function baseMasterlessServant(): Record<string, unknown> {
     manaSupply: "starved",
     currentOrder: "自主行动——寻找魔力源维持现界",
   };
-}
-
-function createNoopSessionManager(): unknown {
-  return { appendCustomEntry: () => "entry-test" };
 }

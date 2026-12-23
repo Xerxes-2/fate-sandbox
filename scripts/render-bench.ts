@@ -1,7 +1,7 @@
 /**
  * 渲染器多模型横评（backlog：SOTA 区分度测量）。
  *
- * 从 session JSONL 取已渲染的历史轮，复刻生产渲染输入（system prompt +
+ * 从存档取已渲染的历史轮，复刻生产渲染输入（system prompt +
  * 分层散文史 + direction packet），对每个候选模型渲染 N 轮，落盘：
  *
  *   docs/render-bench/<ts>/turn-<n>/
@@ -12,7 +12,7 @@
  *   docs/render-bench/<ts>/index.md    汇总表
  *
  * 用法：
- *   node scripts/render-bench.ts [--session path] [--turns 1] [--rounds 3]
+ *   node scripts/render-bench.ts [--save games/<id>.sqlite] [--turns 1] [--rounds 3]
  *     [--models p/m,p/m,...] [--reasoning minimal] [--dry-run]
  *
  * --turns K：取最近 K 个已渲染轮各测一遍。--dry-run 只验证模型解析与输入装配。
@@ -20,22 +20,19 @@
 
 import type { Api, Message, Model, ThinkingLevel } from "@earendil-works/pi-ai";
 
-import type {
-  AwaitingNarrativeTurn,
-  DeliveredNarrativeTurn,
-  RenderChronologyView,
-} from "../engine/session-chronology/session-chronology.ts";
-
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { lintFinalProse } from "../engine/audit/lint-rules.ts";
-import { parseSessionJsonl, reconstructActivePath } from "../engine/audit/session-audit.ts";
 import { buildRendererSystemPrompt } from "../engine/prompt-assembly/injection.ts";
-import { loadProseDigests } from "../engine/render/prose-digest-store.ts";
 import { buildRendererMessages, type RendererMessage } from "../engine/render/render-turn.ts";
-import { projectSessionChronology } from "../engine/session-chronology/session-chronology.ts";
+import {
+  buildRenderHistory,
+  deliveredNarrativeTurns,
+} from "../engine/session-chronology/session-chronology.ts";
+import { settledTurns } from "../host/branch.ts";
+import { newestSave, readSave } from "../host/save-reader.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "..");
 const DEFAULT_MODELS = [
@@ -48,7 +45,8 @@ const DEFAULT_MODELS = [
 const RENDERER_MAX_TOKENS = 8192;
 
 interface CliOptions {
-  session: string;
+  /** 缺省为最近修改的存档。 */
+  save?: string;
   turns: number;
   rounds: number;
   models: string[];
@@ -58,7 +56,6 @@ interface CliOptions {
 
 function parseArgs(argv: string[]): CliOptions {
   const options: CliOptions = {
-    session: newestSessionFile(),
     turns: 1,
     rounds: 3,
     models: DEFAULT_MODELS,
@@ -68,7 +65,7 @@ function parseArgs(argv: string[]): CliOptions {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--dry-run") options.dryRun = true;
-    else if (arg === "--session") options.session = expectValue(argv, ++i, arg);
+    else if (arg === "--save") options.save = expectValue(argv, ++i, arg);
     else if (arg === "--turns") options.turns = Number(expectValue(argv, ++i, arg));
     else if (arg === "--rounds") options.rounds = Number(expectValue(argv, ++i, arg));
     else if (arg === "--models") options.models = expectValue(argv, ++i, arg).split(",");
@@ -101,17 +98,7 @@ function expectValue(argv: string[], index: number, flag: string): string {
   return value;
 }
 
-function newestSessionFile(): string {
-  const dir = join(PROJECT_ROOT, "sessions");
-  const files = readdirSync(dir)
-    .filter((name) => name.endsWith(".jsonl"))
-    .toSorted();
-  const newest = files.at(-1);
-  if (newest === undefined) throw new Error("render-bench: no session .jsonl found");
-  return join(dir, newest);
-}
-
-// ---------- session → 渲染输入复刻 ----------
+// ---------- 存档 → 渲染输入复刻 ----------
 
 interface BenchTurn {
   /** 该轮在 active path 上的 prose 序号（1-based，与渲染史的轮号一致） */
@@ -121,83 +108,24 @@ interface BenchTurn {
   messages: RendererMessage[];
 }
 
-/** RawEntry 流 → buildRendererMessages 期待的消息流形状。 */
-function entryToMessage(entry: {
-  type: string;
-  message?: Record<string, unknown>;
-  customType?: string;
-  content?: unknown;
-  details?: unknown;
-}): unknown {
-  if (entry.type === "message" && entry.message !== undefined) return entry.message;
-  if (entry.type === "custom_message") {
-    return {
-      role: "custom",
-      customType: entry.customType,
-      content: entry.content,
-      details: entry.details,
-    };
-  }
-  return undefined;
-}
-
-function collectBenchTurns(sessionPath: string, wanted: number): BenchTurn[] {
-  const entries = reconstructActivePath(parseSessionJsonl(readFileSync(sessionPath, "utf-8")));
-  const messages: unknown[] = [];
-  for (const entry of entries) {
-    const message = entryToMessage(entry);
-    if (message !== undefined) messages.push(message);
-  }
-
-  const chronology = projectSessionChronology({ kind: "messages", messages }, { kind: "render" });
-  if (chronology.kind !== "ready") {
-    throw new Error(
-      `render-bench: Session Chronology blocked (${chronology.anomalies.map((entry) => entry.kind).join(", ")})`,
-    );
-  }
-  const allTurns = chronology.value.turns;
-  const selectedTurns = allTurns.slice(-wanted);
-  const firstOrdinal = allTurns.length - selectedTurns.length;
-  const digests = loadProseDigests(join(PROJECT_ROOT, "runtime", "prose-digests.json"));
-  const turns = selectedTurns.map((turn, index) => {
+async function collectBenchTurns(savePath: string, wanted: number): Promise<BenchTurn[]> {
+  const { turns: played, digests } = await readSave(savePath);
+  const allTurns = deliveredNarrativeTurns(settledTurns(played));
+  const firstOrdinal = Math.max(0, allTurns.length - wanted);
+  const turns = allTurns.slice(firstOrdinal).map((turn, index) => {
     const ordinal = firstOrdinal + index;
-    const replay = replayChronology(allTurns, ordinal);
+    const history = buildRenderHistory(allTurns.slice(0, ordinal), turn.playerInput);
     return {
       turn: ordinal + 1,
       baseline: turn.prose,
-      systemPrompt: buildRendererSystemPrompt(replay.mode),
-      messages: buildRendererMessages(replay, turn.packet, digests),
+      systemPrompt: buildRendererSystemPrompt(history.mode),
+      messages: buildRendererMessages(history, turn.packet, digests),
     };
   });
   if (turns.length === 0) {
-    throw new Error("render-bench: no renderable turns found in session active path");
+    throw new Error("render-bench: no renderable turns found on the active branch");
   }
   return turns;
-}
-
-function replayChronology(
-  turns: readonly DeliveredNarrativeTurn[],
-  currentIndex: number,
-): RenderChronologyView {
-  const current = turns[currentIndex];
-  if (current === undefined) {
-    throw new Error(`render-bench: missing narrative turn ${currentIndex + 1}`);
-  }
-  const previous = turns.slice(0, currentIndex);
-  const awaiting: AwaitingNarrativeTurn = {
-    kind: "narrative",
-    status: "awaiting-delivery",
-    toolCallId: current.toolCallId,
-    playerInput: current.playerInput,
-    packet: current.packet,
-  };
-  const latestNarrativeProse = previous.at(-1)?.prose;
-  return {
-    mode: previous.length === 0 ? "opening" : "continuation",
-    turns: previous,
-    awaitingDelivery: awaiting,
-    ...(latestNarrativeProse === undefined ? {} : { latestNarrativeProse }),
-  };
 }
 
 // ---------- 渲染 ----------
@@ -389,9 +317,10 @@ function summaryTable(turn: BenchTurn, results: RoundResult[]): string {
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const modelRuntime = await ModelRuntime.create({ allowModelNetwork: false });
-  const turns = collectBenchTurns(options.session, options.turns);
+  const save = options.save ?? (await newestSave());
+  const turns = await collectBenchTurns(save, options.turns);
 
-  console.log(`session: ${options.session}`);
+  console.log(`save: ${save}`);
   console.log(`turns: ${turns.map((turn) => turn.turn).join(", ")} · rounds: ${options.rounds}`);
   for (const ref of options.models) {
     try {
@@ -424,7 +353,7 @@ async function main(): Promise<void> {
   const indexSections: string[] = [
     `# Render bench · ${new Date().toISOString()}`,
     "",
-    `- session: ${options.session}`,
+    `- save: ${save}`,
     `- models: ${options.models.join(", ")}`,
     `- rounds: ${options.rounds} · reasoning: ${options.reasoning}`,
     "",

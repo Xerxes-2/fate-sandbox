@@ -20,8 +20,12 @@ const NEW_GAME_CAMPAIGN_INPUT_SCHEMA = Type.Object({
   presetId: Type.String({ minLength: 1 }),
   title: Type.Optional(Type.String({ minLength: 1 })),
   premise: Type.Optional(Type.String({ minLength: 1 })),
-  startedAt: Type.Optional(Type.String({ minLength: 1 })),
-  currentAt: Type.Optional(Type.String({ minLength: 1 })),
+  startOverride: Type.Optional(
+    Type.Object({
+      startedAt: Type.String({ minLength: 1 }),
+      playerRequest: Type.String({ minLength: 1 }),
+    }),
+  ),
   reason: Type.Optional(Type.String({ minLength: 1 })),
 });
 

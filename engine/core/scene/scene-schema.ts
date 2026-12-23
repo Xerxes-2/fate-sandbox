@@ -18,13 +18,7 @@ import {
 } from "../state/state-enum-schemas.ts";
 import { LOCATION_STATE_SCHEMA } from "../turn/turn-time-schema.ts";
 import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
-import {
-  SCENE_BEAT_ACTION_POLICY_SCHEMA,
-  SCENE_BEAT_MEMORY_INPUT_SCHEMA,
-  SCENE_BEAT_NEXT_BEAT_INPUT_SCHEMA,
-  SCENE_BEAT_PRESENCE_INPUT_SCHEMA,
-  SCENE_BEAT_THREAT_INPUT_SCHEMA,
-} from "./scene-beat-schema.ts";
+import { SCENE_BEAT_THREAT_INPUT_SCHEMA } from "./scene-beat-schema.ts";
 
 /**
  * Scene 领域事件的工具边界 schema：单一事实来源。
@@ -46,25 +40,28 @@ const SCENE_EVENT_KIND_SCHEMA = stringEnumSchema(SCENE_EVENT_KINDS);
 // beat 开启/收口不再是独立工具；它们是 commit_turn events 里的 scene 子事件。
 // time 由 commit_turn 顶层提交，所以这里没有 time 字段。
 
+const TEXT_LIST_SCHEMA = Type.Array(Type.String({ minLength: 1 }));
+
 export const BEGIN_BEAT_EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("begin-beat"),
   title: Type.String({ minLength: 1 }),
-  objectives: Type.Array(Type.String({ minLength: 1 })),
+  objectives: TEXT_LIST_SCHEMA,
   purpose: Type.String({ minLength: 1 }),
   beatId: Type.Optional(Type.String({ minLength: 1 })),
-  actionPolicy: Type.Optional(SCENE_BEAT_ACTION_POLICY_SCHEMA),
+  allowedActions: Type.Optional(TEXT_LIST_SCHEMA),
+  forbiddenEscalations: Type.Optional(TEXT_LIST_SCHEMA),
+  completionCriteria: Type.Optional(TEXT_LIST_SCHEMA),
+  nextBeatHints: Type.Optional(TEXT_LIST_SCHEMA),
   threats: Type.Optional(Type.Array(SCENE_BEAT_THREAT_INPUT_SCHEMA)),
-  presence: Type.Optional(SCENE_BEAT_PRESENCE_INPUT_SCHEMA),
+  presentActorIds: Type.Optional(TEXT_LIST_SCHEMA),
+  allyActorIds: Type.Optional(TEXT_LIST_SCHEMA),
   situation: Type.Optional(SITUATION_KIND_SCHEMA),
 });
 
+/** 只负责收口。接着开新 beat、记忆、在场变化都用各自的事件，排在它后面。 */
 export const COMPLETE_BEAT_EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("complete-beat"),
   outcome: Type.String({ minLength: 1 }),
-  memory: Type.Optional(SCENE_BEAT_MEMORY_INPUT_SCHEMA),
-  nextBeat: Type.Optional(Type.Union([SCENE_BEAT_NEXT_BEAT_INPUT_SCHEMA, Type.Null()])),
-  presence: Type.Optional(SCENE_BEAT_PRESENCE_INPUT_SCHEMA),
-  situation: Type.Optional(SITUATION_KIND_SCHEMA),
 });
 
 // storyWindow 持久化 schema（state-schema 复用）。

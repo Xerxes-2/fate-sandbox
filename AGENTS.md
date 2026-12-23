@@ -15,8 +15,9 @@
 - `engine/core/`：确定性领域引擎。state、scene、actor、servant、economy、memory、secret、offscreen 等逻辑在这里落地。
 - `tools/`：GM 领域事件工具。工具不是状态栏更新器，而是 GM 改变世界的接口。
 - `world-data/`：型月世界数据、lookup 数据、campaign preset、timeline contract。
-- `extensions/`：pi extension。玩家 UI panel、compaction policy、showrunner 审计子进程的 lookup 载体都在这里。
-- `sessions/`、`state/`、`.pi/agent/`：运行产物/本地私有配置，不属于发布内容，不进 git。
+- `host/`：pi-durable 宿主。存档与分支、结算请求装配、渲染任务、后台导演/审计、模型接入、HTTP 服务（ADR 0009）。引擎和工具不得反向依赖它。
+- `web/`：浏览器 UI。只能拿到 `host/game-view.ts` 的玩家安全投影。
+- `games/`、`runtime/`：运行产物/本地私有配置，不属于发布内容，不进 git。
 
 ---
 
@@ -26,16 +27,16 @@
 
 本文件是工程纪律的单一权威源。违反宪章的代码不叫「能跑就行」，叫「不合格」。
 
-### 硬切优先，schema migration 负责持久化兼容
+### 硬切优先，文档迁移负责持久化兼容
 
 项目没有用户兼容性负担。旧概念一旦被判定为错误，就必须从当前契约中消失：
 
 - 不保留 alias、deprecated 字段、兼容 normalizer、旧工具入口或旧 engine public API。
 - 不在工具描述、prompt、错误信息里写「不要使用旧字段」；提到旧字段本身就是继续教模型使用它。
 - 不用运行时 fallback 读取新字段；state 只能先迁移到当前 schema，再进入业务逻辑。
-- 唯一允许的兼容层是 persisted state schema migration。
+- 唯一允许的兼容层是持久化文档的迁移。
 
-State schema 变更必须 bump `schemaVersion`，并提供程序化逐版本迁移。迁移链必须是线性的 `v1 -> v2 -> v3`，每个函数只负责相邻版本；禁止写 `v1 -> current`、`v2 -> current` 这种 O(n²) 迁移矩阵。
+Game State 的版本就是 `GameStateDoc.version`（`host/documents.ts`）。发布过存档之后再改 state 结构，必须 bump 它并在文档的 `migrate` 里写相邻版本的线性迁移；禁止写 `v1 -> current` 这种 O(n²) 迁移矩阵。
 
 ### Prompt 不是防线
 
@@ -60,7 +61,7 @@ Prompt 负责引导，不能承担正确性。模型常犯错时，优先把约�
 
 ### 零 `any`
 
-`any` 是瘟疫。项目里不应出现。如果 pi SDK 的类型定义确实返回 `any`，在消费点立即窄化——写到类型守卫、写到 assert 函数里，不要扩散到业务代码。
+`any` 是瘟疫。项目里不应出现。如果第三方 SDK 的类型定义确实返回 `any`，在消费点立即窄化——写到类型守卫、写到 assert 函数里，不要扩散到业务代码。
 
 ```ts
 // ❌ 不合格：把 any 传染出去
@@ -129,8 +130,7 @@ type SceneResult =
 
 不要把工具设计成“把状态改一下”。工具必须表达世界里发生的事：
 
-- `commit_turn`：非 Scene Beat lifecycle 的 canonical turn 提交入口；顶层 `time` 是必填 turn envelope。
-- `progress_scene_beat`：玩家当前 Scene Beat 行动窗口的开启与收口；顶层 `time` 是必填 turn envelope。
+- `commit_turn`：canonical turn 的唯一提交入口，Scene Beat 的开启与收口也在这里；顶层 `time` 是必填 turn envelope。`events` 每项只有一层，新增事件时 `kind` 必须全局唯一，不要再套对象——模型在深层嵌套里会数错括号。
 - `update_economy`：有账户、有来源、有 reason 的资金事件；修账户名用 `rename-purse`，不要伪造 spend/gain。
 - `update_actor_condition`：wound / affliction / outfit / tracked item 等可审计条件变化。
 - `reveal_secret`：隐藏真名、宝具、动机的配置与揭示；不能用叙事直接泄密。
@@ -149,7 +149,7 @@ type SceneResult =
 
 每个 canonical turn 都必须推进 clock：
 
-- `commit_turn.time` / `progress_scene_beat.time` 必填。
+- `commit_turn.time` 必填。
 - 当前时间裁决只允许 `elapsed` 或 `travel`。
 - 没有 `none`；短促对白、瞬间反应、换装、抬手格挡也至少 `elapsedMinutes: 1`。
 - 地点移动用 `time.kind="travel"`，非移动耗时用 `time.kind="elapsed"`。
@@ -185,7 +185,7 @@ type SceneResult =
 - 初始化 protagonist 从者不得直接 `trueNameStatus: "revealed"`。
 - 未在剧情世界内公开时，public trueName 必须是 `hidden` 或 `suspected`，display 填职阶名或疑似称呼，如 `Saber`。
 - 真实真名通过 `reveal_secret kind=configure-servant-secrets` 写入 secret slot。
-- 修档时可用 `override_locked_fact kind=servant-true-name status=hidden/suspected` 把误公开状态改回去。
+- 修档时可用 `FATE_DEBUG_TOOLS=1` 启动，再用 `override_locked_fact kind=servant-true-name status=hidden/suspected` 把误公开状态改回去。
 
 ### 新手模式
 
@@ -200,19 +200,19 @@ type SceneResult =
 
 ## 后台工作进程纪律
 
-后台工作进程是导演组/审计器，不是陪聊 NPC。两条都是引擎自有 spawn seam（`node:child_process` 直接 fork `pi -p`），不依赖任何子代理框架（理由见 `docs/adr/0005`、`docs/adr/0007`）；`.pi/agents/` 子代理定义已全部退役。
+后台工作进程是导演组/审计器，不是陪聊 NPC。引擎只定义宿主缝（`BackstageDirector`、`ShowrunnerAuditor`），由 `host/` 实现，不依赖任何子代理框架（理由见 `docs/adr/0005`、`0007`、`0009`）。
 
-当前两条引擎直起工作进程：
+当前两条后台工作：
 
-- **后台平行线（异步 hermetic 导演）**：persona/契约住在 engine（`engine/core/backstage/backstage-director-persona.ts`）；`run_parallel_line` 用 `buildBackstageDirectorPrompt` 拼出 hermetic director prompt，并【直接 fork 一个 detached `pi -p` 后台导演】（`engine/core/backstage/backstage-spawn.ts`，不经主 agent loop、不阻塞），只输出结构化 offscreen 候选，不改 state、不面向玩家写正文。隔轮用返回的 run_id 调 `harvest_backstage_candidate`（引擎按 run_id 定位 director session、取回+验收，见 `engine/core/backstage/backstage-session-read.ts`）后落地。忘了 harvest 不会静默丢：`run_parallel_line` 启动后立即记录 pending-harvest（`engine/core/backstage/backstage-pending.ts`），commit 逐轮返回待办提醒，且 `resolve_backstage_line` 在有未 harvest run 时拒绝关闭义务（防 no-change 丢弃已产出候选）。
-- **showrunner 审计（同步 hermetic 审计员，ADR 0007）**：世界线/题材审计，检查 drift、hook 滥用、NPC autonomy、world motion、beat closure。persona 住在 engine（`engine/core/showrunner/showrunner-persona.ts`）；`run_showrunner_audit` 拼 persona + typed 输入 + Showrunner Projection（`showrunner-context-block.ts`，引擎内嵌，无任何侧通道/入参改写），【阻塞 fork 一个 `pi -p` 审计子进程】（`showrunner-spawn.ts`）等它跑完，verdict 过 `TimelineShowrunnerOutput` schema gate 才返回 GM。失败（启动/超时/无输出/结构非法）返回结构化失败，零引擎重试，绝不静默当通过。
+- **后台平行线（异步 hermetic 导演）**：persona/契约住在 engine（`engine/core/backstage/backstage-director-persona.ts`）；`run_parallel_line` 用 `buildBackstageDirectorPrompt` 拼出 hermetic director prompt，并启动一个 durable 后台任务（`host/director-task.ts`，不经主 agent loop、不阻塞，重启后继续），只输出结构化 offscreen 候选，不改 state、不面向玩家写正文。导演结束时由宿主过结构验收，候选写进 session 级的 `BackstageResultDoc`，并自动出现在下一次结算请求的后台账本里；GM 用 `record_offscreen_event` 落地或用 `resolve_backstage_line` 不采用。state 只记启动过哪些 run（`secrets.backstageRuns`，`engine/core/backstage/backstage-runs.ts`）。义务的硬阻断只在导演正在运行时放行，候选一到就恢复；失败、超时、中止都会送达一份失败结果，不算完成义务。
+- **showrunner 审计（同步 hermetic 审计员，ADR 0007）**：世界线/题材审计，检查 drift、hook 滥用、NPC autonomy、world motion、beat closure。persona 住在 engine（`engine/core/showrunner/showrunner-persona.ts`）；`run_showrunner_audit` 拼 persona + typed 输入 + Showrunner Projection（`showrunner-context-block.ts`，引擎内嵌，无任何侧通道/入参改写），在进程内跑一个有限轮审计循环（`host/showrunner.ts`），verdict 过 `TimelineShowrunnerOutput` schema gate 才返回 GM。失败（请求/超时/无输出/结构非法）返回结构化失败，零引擎重试，绝不静默当通过。
 
 硬规则：
 
-- 子进程隔离由 spawn 现场的 flags 结构性保障，不靠 prompt：导演 `--no-tools`；审计员 `--no-extensions -e extensions/subagents/timeline/index.ts --no-builtin-tools`（唯一工具是 `lookup`，无 `read`/`bash`/写工具）。两者都带 `--no-approve --no-context-files`（审计员另加 `--no-skills --no-prompt-templates`），不加载项目 `extension.ts`/AGENTS.md/skills。
-- 子进程 session 必须落 gitignored `.pi/agent/` 树（`backstage-sessions/`、`showrunner-sessions/`）：transcript 含 hidden-canonical 内容，不得进 git。
-- 子进程输出必须是 bare JSON；回程必须过 engine schema 验收（`parseParallelLineOutput` / `parseShowrunnerOutput`）才能回到 GM 或落地，验收失败只报字段路径、不回流裸文本。
-- spawn 失败/超时/无输出不得静默当成成功；导演失败不清 backstage 义务，审计失败不算审计通过。
+- 隔离靠构造上下文，不靠 prompt：导演是一次没有工具、没有对话的模型调用；审计员唯一工具是 `lookup`。不得给它们任何能读写 state 或对话的工具。
+- 它们的输入输出含 hidden-canonical 内容，只能落在 gitignored 的存档里，不得发给浏览器。
+- 输出必须是 bare JSON；回程必须过 engine schema 验收（`parseParallelLineOutput` / `parseShowrunnerOutput`）才能回到 GM 或落地，验收失败只报字段路径、不回流裸文本。
+- 运行失败/超时/无输出不得静默当成成功；导演失败不清 backstage 义务，审计失败不算审计通过。
 - 后台事件必须归属到 actor / faction / location / consequence，并给前台一个可行动痕迹；新闻、巡逻、门响、信件不能替代事件本体。
 
 ---
@@ -221,7 +221,7 @@ type SceneResult =
 
 发布包不是 git 工作区原样打包。
 
-- 不要提交或发布 `.pi/agent/auth.json`、`sessions/`、`state/`、`.pi/npm/`、本地 session HTML。
+- 不要提交或发布 `games/`、`runtime/` 或任何凭据。
 - 不要把 `prompts/user/` 本地玩家角色印象打进发布包。
 - `docs/` 是开发文档，不进 release zip。
 - 发布脚本会删除 `prompts/user/` 和 `*.test.ts`；不要移除这道防线。
@@ -244,15 +244,15 @@ engine/                # 确定性运行时引擎
 world-data/                  # 结构化世界数据、campaign preset、timeline contract
 
 tools/                 # 工具定义与注册
-  registry.ts          # pi tool schema/description/execute 注册
+  registry.ts          # 工具注册清单
   state/               # 状态领域工具
   debug/               # debug/修档工具；常规玩法不得依赖
   lookup/              # 世界数据查询工具
 
 prompts/                # GM prompt 分层模块
 skills/                # 玩家可调用技能，如 start-game
-extensions/            # pi extension 动态注入、UI panel、审计子进程 lookup 载体
-  subagents/
+host/                  # pi-durable 宿主、后台任务、HTTP 服务
+web/                   # 浏览器 UI（独立 tsconfig，DOM lib）
 scripts/               # 打包/发布脚本
 ```
 
@@ -288,7 +288,7 @@ function handleTurn(state: State, _turnIndex: number): void {
 
 ### 零副作用导入
 
-`import "./side-effects"` 不存在于本项目中。pi 用 jiti 加载、测试用 node 原生 type stripping 运行，模块初始化顺序不可靠。相对导入必须带 `.ts` 后缀（node 原生运行的硬性要求）。
+`import "./side-effects"` 不存在于本项目中。运行与测试都用 node 原生 type stripping，不要依赖模块初始化顺序。相对导入必须带 `.ts` 后缀（node 原生运行的硬性要求）。
 
 ### type import 必须显式
 
@@ -472,7 +472,7 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 | ---------------------------- | ----------------------------------------------------------------------------------- | ------------- | -------------- | --- | ----------------------------- |
 | `Record<string, any>` | any 瘟疫的载体。定义具体类型 |
 | `as unknown as T` | 双重断言等于放弃类型系统。写 type guard |
-| `setTimeout` 做异步控制 | pi 的事件循环不受你控制。用 hook/工具返回值驱动 |
+| `setTimeout` 做异步控制 | 用 durable 任务、hook 或工具返回值驱动 |
 | mutation of function params | 纯函数不收副作用。clone 后改 |
 | `!!` 做布尔转换 | 写 `Boolean(x)`——意图明确 |
 | `x                           |                                                                                     | defaultValue` | 用 `??` 而非 `|     |`，除非你真的想捕获 `""`和`0` |
@@ -488,14 +488,15 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 ## 修改提示词 / 数据 / 引擎时的规则
 
 - **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进纪律在 `story-driver.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`。不要把所有规则塞进 system 层。
-- **改 `/skill:start-game`** → 它只处理新游戏/重新开始/创建角色。必须保持流程机、public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
+- **改 `/skill:start-game`** → 它只处理新游戏/重新开始/创建角色，一轮内完成初始化和开场。选项由 Web 表单收集，字段定义在 `engine/prompt-assembly/opening-request.ts`，与 skill 阶段 2 的表格同步。必须保持public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
 - **新增工具** → 在 `tools/registry.ts` 注册；description 写成紧凑的「一行用途 + 使用边界 bullet + 禁区 bullet」，避免「必须调用场景/严禁行为」长清单诱导模型过度推理。工具应是领域事件，不是状态栏 setter。不要在当前工具契约里提旧字段、旧 kind 或旧入口。
 - **模型常犯错** → 先写回归测试或 JSONL 统计复现，再加工具拒绝/领域 invariant/schema 约束/迁移。不要只补 prompt。
-- **改 state 结构** → bump `schemaVersion`，同步 initial state + schema + protected paths 白名单，新增逐版本 migration 和 migration 测试。只允许经 migration 后访问新字段，不做运行时 fallback。
+- **改 state 结构** → 同步 initial state + schema；有已发布存档时 bump `GameStateDoc.version` 并新增相邻版本迁移和测试。只允许经迁移后访问新字段，不做运行时 fallback。
 - **查 state 的代码** → 必须处理 `noUncheckedIndexedAccess` 带来的 `| undefined`——每个索引访问都有判空路径。
 - **改 lookup/data** → 保留 canonical fact skeleton，避免复制 wiki prose；不要引入非 TYPE-MOON 材料污染目标世界。
-- **改后台工作进程（director/showrunner）** → spawn flags 的隔离不变量、bare JSON + engine schema 验收、gitignored session 落点、失败不静默这四条必须保留；persona 改动只改 engine 内的 persona 模块。
-- **改 release 包** → 跑打包检查，确认不含 `sessions/`、`runtime/`、`.pi/agent/`、`prompts/user/`、`docs/`、`*.test.ts`。
+- **改后台工作进程（director/showrunner）** → 上下文隔离（导演零工具、审计只有 `lookup`）、bare JSON + engine schema 验收、输入输出只落 gitignored 存档、失败不静默这四条必须保留；persona 改动只改 engine 内的 persona 模块。
+- **改宿主（`host/`）** → 守住 ADR 0009 的不变量：未注入的结算请求在模型出口被拒；state 与工具结果同一次提交；回合只从 `fate.turn` 记录读（`host/branch.ts`），不从工具调用反推；浏览器只收 `GameView`；宿主测试不得使用 `node --test` 的默认状态槽。
+- **改 release 包** → 跑打包检查，确认不含 `games/`、`runtime/`、`prompts/user/`、`docs/`、`*.test.ts`。
 - **任何改动** → `pnpm typecheck && pnpm lint && pnpm format:check && pnpm test` 全过。
 
 ---

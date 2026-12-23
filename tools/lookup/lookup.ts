@@ -23,5 +23,5 @@ export const lookupToolDefinition: FateToolDefinition = {
       description: "搜索关键词——角色名、地点名、概念名等；多关键词用空格分隔，不要写整句",
     }),
   }),
-  execute: async (_toolCallId, params) => lookupTool(params),
+  execute: async (params) => lookupTool(params),
 };

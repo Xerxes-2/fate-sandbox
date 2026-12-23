@@ -20,12 +20,14 @@ void test("assembleParallelLineInput fills fields from state automatically", () 
 
   const result = assembleParallelLineInput(draft, {
     lineId: "caster-ryudou",
-    timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
+    elapsedMinutes: 60,
   });
 
   assert.equal(result.lineId, "caster-ryudou");
   assert.equal(result.timelineId, "fsn");
-  assert.equal(result.timeWindow.start, "2004-01-30T21:00:00.000Z");
+  const { startedAt } = draft.public.clock;
+  assert.equal(result.timeWindow.start, startedAt);
+  assert.equal(Date.parse(result.timeWindow.end) - Date.parse(startedAt), 60 * 60_000);
   assert.ok(result.actorGoals.length > 0);
   assert.match(result.actorGoals[0] ?? "", /survive the night/);
   assert.ok(result.activePressurePalette.length > 0);
@@ -42,7 +44,8 @@ void test("assembleParallelLineInput injects recent offscreen events and pressur
     timeRange: { start: "2004-01-30T20:00:00.000Z", end: "2004-01-30T21:00:00.000Z" },
     visibility: "secret",
     summary: "Lancer scouting the east gate",
-    consequences: ["east route watched"],
+    facts: [{ text: "east route watched", knownBy: ["offscreen-actor"], markers: ["east ro"] }],
+    hiddenNames: [],
     futureHooks: ["trap"],
     createdFrom: "gm",
     pressureType: "servant-autonomy",
@@ -51,7 +54,7 @@ void test("assembleParallelLineInput injects recent offscreen events and pressur
 
   const result = assembleParallelLineInput(draft, {
     lineId: "caster-ryudou",
-    timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
+    elapsedMinutes: 60,
   });
 
   assert.ok(result.recentOffscreenEvents !== undefined);
@@ -74,7 +77,7 @@ void test("assembleParallelLineInput merges storyWindow forbiddenEscalations", (
 
   const result = assembleParallelLineInput(draft, {
     lineId: "test-line",
-    timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
+    elapsedMinutes: 60,
     forbiddenEscalations: ["do not reveal true name"],
   });
 
@@ -95,7 +98,7 @@ void test("assembleParallelLineInput picks FSF timeline palette", () => {
 
   const result = assembleParallelLineInput(draft, {
     lineId: "orlando-police",
-    timeWindow: { start: "2008-06-03T02:00:00.000Z", end: "2008-06-03T03:00:00.000Z" },
+    elapsedMinutes: 60,
     preferredPressureType: "authority-surveillance",
   });
 
@@ -115,7 +118,7 @@ void test("assembleParallelLineInput extracts privateFacts from campaign secrets
 
   const result = assembleParallelLineInput(draft, {
     lineId: "test",
-    timeWindow: { start: "2004-01-30T21:00:00.000Z", end: "2004-01-30T23:00:00.000Z" },
+    elapsedMinutes: 60,
   });
 
   assert.ok(result.privateFacts.includes("the grail is corrupted"));

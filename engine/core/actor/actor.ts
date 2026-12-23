@@ -10,6 +10,7 @@ import type {
 
 import { deleteSecretActorState } from "../secrets/secret-actor-state.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
+import { scenePresenceWithProtagonist } from "./actor-presence.ts";
 
 export interface UpsertActorInput {
   actor: PublicActorState;
@@ -31,7 +32,7 @@ export function setScenePresence(draft: State, input: ScenePresenceInput): Scene
   assertNonEmptyString(input.reason, "reason");
   assertKnownActors(draft.public.actors, input.presentActorIds, "presentActorIds");
   assertKnownActors(draft.public.actors, input.allyActorIds, "allyActorIds");
-  draft.public.scene.presentActorIds = uniqueActorIds(input.presentActorIds);
+  draft.public.scene.presentActorIds = scenePresenceWithProtagonist(draft, input.presentActorIds);
   draft.public.allyActorIds = uniqueActorIds(input.allyActorIds);
   return { message: "场景在场 actor 已更新。" };
 }

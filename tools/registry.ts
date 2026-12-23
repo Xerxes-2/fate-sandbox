@@ -1,20 +1,16 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
-import type { FateToolDefinition, ToolResultRetention } from "./runtime/tool-definition.ts";
+import type { FateToolDefinition } from "./runtime/tool-definition.ts";
 
 import { getStateSchemaToolDefinition } from "./debug/get-state-schema.ts";
-import { migrateStateToolDefinition } from "./debug/migrate-state.ts";
 import { overrideLockedFactToolDefinition } from "./debug/override-locked-fact.ts";
 import { resetStateToolDefinition } from "./debug/reset-state.ts";
 import { lookupToolDefinition } from "./lookup/lookup.ts";
-import { renderDomainToolResult } from "./runtime/tool-render.ts";
+import { readSkillToolDefinition } from "./lookup/read-skill.ts";
 import { commitTurnToolDefinition } from "./settlement/commit-turn.ts";
 import { configureCampaignToolDefinition } from "./settlement/configure-campaign.ts";
+import { discloseOffscreenFactToolDefinition } from "./settlement/disclose-offscreen-fact.ts";
 import { getStatusToolDefinition } from "./settlement/get-status.ts";
-import { harvestBackstageCandidateToolDefinition } from "./settlement/harvest-backstage-candidate.ts";
 import { initializeNewGameToolDefinition } from "./settlement/initialize-new-game.ts";
 import { manageFactionClockToolDefinition } from "./settlement/manage-faction-clock.ts";
-import { patchStateToolDefinition } from "./settlement/patch-state.ts";
 import { privateResolveToolDefinition } from "./settlement/private-resolve.ts";
 import { recallMemoryToolDefinition } from "./settlement/recall-memory.ts";
 import { recordActorKnowledgeToolDefinition } from "./settlement/record-actor-knowledge.ts";
@@ -37,14 +33,15 @@ import { updateHookToolDefinition } from "./settlement/update-hook.ts";
 import { updateServantFormToolDefinition } from "./settlement/update-servant-form.ts";
 import { upsertActorToolDefinition } from "./settlement/upsert-actor.ts";
 
-/** 全部 Domain Event Tool 契约清单；契约本体与实现同文件维护。 */
-const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
+/** 正常游玩可用的 Domain Event Tool 契约清单；契约本体与实现同文件维护。 */
+export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   initializeNewGameToolDefinition,
   configureCampaignToolDefinition,
   commitTurnToolDefinition,
   getStatusToolDefinition,
   recordMemoryToolDefinition,
   recordOffscreenEventToolDefinition,
+  discloseOffscreenFactToolDefinition,
   manageFactionClockToolDefinition,
   retireActorToolDefinition,
   updateActorAgendaToolDefinition,
@@ -61,34 +58,27 @@ const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   resolveCombatExchangeToolDefinition,
   runParallelLineToolDefinition,
   runShowrunnerAuditToolDefinition,
-  harvestBackstageCandidateToolDefinition,
   resolveBackstageLineToolDefinition,
   privateResolveToolDefinition,
   submitDirectionPacketToolDefinition,
   updateHookToolDefinition,
   lookupToolDefinition,
-  patchStateToolDefinition,
+  readSkillToolDefinition,
+];
+
+/**
+ * 能绕过领域规则改账的修档工具。模型默认看不到它们；只有玩家用
+ * `FATE_DEBUG_TOOLS=1` 启动时，宿主才会注册。
+ */
+export const DEBUG_TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   overrideLockedFactToolDefinition,
-  migrateStateToolDefinition,
   resetStateToolDefinition,
   getStateSchemaToolDefinition,
 ];
 
-export function toolResultRetention(toolName: string): ToolResultRetention {
-  return (
-    TOOL_DEFINITIONS.find((definition) => definition.name === toolName)?.resultRetention ?? {
-      kind: "current-player-turn",
-    }
-  );
-}
-
-export function registerAllTools(pi: ExtensionAPI): void {
-  for (const definition of TOOL_DEFINITIONS) {
-    const { resultRetention: _resultRetention, ...toolDefinition } = definition;
-    pi.registerTool({
-      label: "FSN 叙事",
-      renderResult: renderDomainToolResult,
-      ...toolDefinition,
-    });
-  }
-}
+/** 最近一次成功结果需要跨回合保留的工具名。 */
+export const RETAINED_RESULT_TOOLS: ReadonlySet<string> = new Set(
+  TOOL_DEFINITIONS.filter((definition) => definition.retainLatestResult === true).map(
+    (definition) => definition.name,
+  ),
+);

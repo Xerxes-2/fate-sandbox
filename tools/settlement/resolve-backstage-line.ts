@@ -5,7 +5,11 @@ import type { ToolResult } from "../runtime/tool-result.ts";
 import { Type } from "typebox";
 
 import { settleOldestBackstageObligation } from "../../engine/core/backstage/backstage-obligation.ts";
-import { assertNoUnharvestedPending } from "../../engine/core/backstage/backstage-pending.ts";
+import {
+  clearBackstageLine,
+  selectBackstageLineToDecline,
+} from "../../engine/core/backstage/backstage-runs.ts";
+import { getBackstageResults } from "../../engine/core/state/state-store.ts";
 import { assertOneOfString } from "../../engine/core/utils/string-enum.ts";
 import { assertNonEmptyString, isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
@@ -19,26 +23,36 @@ const RESOLUTION_REASON_CODES = [
   "blocked-by-canon",
 ] as const;
 
-export function resolveBackstageLineTool(params: unknown, sessionManager: unknown): ToolResult {
+export function resolveBackstageLineTool(params: unknown): ToolResult {
   const input = parseInput(params);
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => {
-      // 防止误用：有已启动但未 harvest 的 run 时，不允许用 no-change 关闭义务并丢弃候选。
-      assertNoUnharvestedPending(draft);
-      const settled = settleOldestBackstageObligation(draft, input);
-      if (settled === undefined) {
-        throw new Error("当前没有未完成的后台世界推进义务，无需 resolve_backstage_line。");
+      const lineId = selectBackstageLineToDecline(draft, getBackstageResults(), input.lineId);
+      if (lineId !== undefined) {
+        clearBackstageLine(draft, lineId);
       }
-      return { settled, input };
+      const settled = settleOldestBackstageObligation(draft, input);
+      if (settled === undefined && lineId === undefined) {
+        throw new Error("当前没有后台义务或待审查候选，无需 resolve_backstage_line。");
+      }
+      return { settled, lineId };
     },
-    details: ({ settled }) => ({ obligationId: settled.id }),
-    message: ({ settled, input: resolved }) =>
-      `后台世界推进义务已完成（${resolved.outcome}）：${settled.summary}\n- ${resolved.reasonCode}：${resolved.note}`,
+    details: ({ settled, lineId }) => ({
+      ...(settled === undefined ? {} : { obligationId: settled.id }),
+      ...(lineId === undefined ? {} : { lineId }),
+    }),
+    message: ({ settled, lineId }) =>
+      [
+        ...(lineId === undefined ? [] : [`后台线 ${lineId} 的候选未采用。`]),
+        ...(settled === undefined
+          ? []
+          : [`后台世界推进义务已完成（${input.outcome}）：${settled.summary}`]),
+        `- ${input.reasonCode}：${input.note}`,
+      ].join("\n"),
   });
 }
 
-function parseInput(params: unknown): BackstageResolutionInput {
+function parseInput(params: unknown): BackstageResolutionInput & { lineId?: string } {
   if (!isRecord(params)) {
     throw new Error("resolve_backstage_line 参数必须是对象。");
   }
@@ -54,18 +68,25 @@ function parseInput(params: unknown): BackstageResolutionInput {
     },
   );
   const note = assertNonEmptyString(params["note"], "note");
-  return { outcome, reasonCode, note };
+  const lineId = params["lineId"];
+  return {
+    outcome,
+    reasonCode,
+    note,
+    ...(lineId === undefined ? {} : { lineId: assertNonEmptyString(lineId, "lineId") }),
+  };
 }
 
 export const resolveBackstageLineToolDefinition: FateToolDefinition = {
   name: "resolve_backstage_line",
   description:
-    "关闭一条未完成的后台世界推进义务。仅用于经审查确认本轮后台无可落地推进的情形。\n\n" +
+    "关闭一条后台义务，或不采用已送达的后台候选。仅用于经审查确认后台无可落地推进的情形。\n\n" +
     "【使用边界】\n" +
-    "- run_parallel_line / parallel-line 子代理审查后判定 no-change（确无新进展）或 blocked（被设定/beat 阻断）\n" +
+    "- 审查后台账本里的候选后判定 no-change（确无新进展）或 blocked（被设定/beat 阻断）；多条候选时用 lineId 指明\n" +
+    "- 导演仍在运行且没有候选时会被拒绝；此时本轮可以照常结算\n" +
     "- 有真实后台进展时不要用本工具，用 record_offscreen_event 落地\n\n" +
     "禁区：\n" +
-    "- 子代理失败或未调用时伪造处理结果\n" +
+    "- 导演失败或未启动时伪造处理结果\n" +
     "- 用它替代 record_offscreen_event 落地真实事件",
   parameters: Type.Object({
     outcome: Type.String({ description: "no-change / blocked" }),
@@ -74,7 +95,7 @@ export const resolveBackstageLineToolDefinition: FateToolDefinition = {
         "advanced-recently / no-line-in-window / actors-on-scene / beat-forbids-backstage / blocked-by-canon",
     }),
     note: Type.String({ description: "窄结构化理由说明，一句话" }),
+    lineId: Type.Optional(Type.String({ description: "有多条候选待审查时，不采用的那条" })),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    resolveBackstageLineTool(params, ctx.sessionManager),
+  execute: async (params) => resolveBackstageLineTool(params),
 };

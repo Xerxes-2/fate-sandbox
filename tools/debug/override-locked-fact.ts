@@ -12,7 +12,6 @@ import {
   SERVANT_CLASS_SCHEMA,
   stringEnumSchema,
 } from "../../engine/core/state/state-enum-schemas.ts";
-import { persistStateAfterCommit } from "../../engine/core/state/state-persistence.ts";
 import { cloneState, commitState } from "../../engine/core/state/state-store.ts";
 import {
   parseTaggedTypeBoxUnion,
@@ -66,7 +65,7 @@ const OVERRIDE_LOCKED_FACT_VARIANT_VALIDATORS = {
   "servant-base-params": SERVANT_BASE_PARAMS_OVERRIDE_VALIDATOR,
 } satisfies Record<OverrideLockedFactParams["kind"], TypeBoxValidator<OverrideLockedFactParams>>;
 
-export function overrideLockedFactTool(params: unknown, sessionManager: unknown): ToolResult {
+export function overrideLockedFactTool(params: unknown): ToolResult {
   const override = parseTaggedTypeBoxUnion<
     OverrideLockedFactParams["kind"],
     OverrideLockedFactParams
@@ -106,7 +105,6 @@ export function overrideLockedFactTool(params: unknown, sessionManager: unknown)
     actorId: override.actorId,
     reason: override.reason,
   };
-  persistStateAfterCommit(sessionManager, details);
   return textResult(`锁定事实已覆盖：${override.kind}。原因：${override.reason}`, details);
 }
 
@@ -129,6 +127,5 @@ export const overrideLockedFactToolDefinition: FateToolDefinition = {
     base: Type.Optional(Type.Unknown()),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    overrideLockedFactTool(params, ctx.sessionManager),
+  execute: async (params) => overrideLockedFactTool(params),
 };

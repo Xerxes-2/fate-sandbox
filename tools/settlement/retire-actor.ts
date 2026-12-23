@@ -7,9 +7,8 @@ import { parseRetireActorInput } from "../../engine/core/actor/actor-schema.ts";
 import { retireActor } from "../../engine/core/actor/actor.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function retireActorTool(params: unknown, sessionManager: unknown): ToolResult {
+export function retireActorTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => retireActor(draft, parseRetireActorInput(params, "retire_actor 参数")),
     details: resultDetails,
     message: (result) => result.message,
@@ -31,6 +30,5 @@ export const retireActorToolDefinition: FateToolDefinition = {
     actorId: Type.String({ description: "要退场的 actor id；必须已存在于 public actors" }),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    retireActorTool(params, ctx.sessionManager),
+  execute: async (params) => retireActorTool(params),
 };

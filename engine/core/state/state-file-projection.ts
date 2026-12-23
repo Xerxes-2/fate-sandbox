@@ -64,7 +64,7 @@ export interface TimelineOffscreenEventContext {
   visibility: string;
   pressureType: string;
   summary: string;
-  consequences: string[];
+  facts: Array<{ text: string; knownBy: string[] }>;
   futureHooks: string[];
 }
 
@@ -235,8 +235,8 @@ function relationshipSignalOrder(id: string): number {
   return match === null ? 0 : Number(match[1]);
 }
 
-function offscreenEventContext(value: unknown, index: number): TimelineOffscreenEventContext {
-  const event = requireRecord(value, `offscreenEventLog[${index}]`);
+function offscreenEventContext(raw: unknown, index: number): TimelineOffscreenEventContext {
+  const event = requireRecord(raw, `offscreenEventLog[${index}]`);
   const timeRange = requireRecord(event["timeRange"], `offscreenEventLog[${index}].timeRange`);
   const actorIds = stringArray(event["actorIds"], `offscreenEventLog[${index}].actorIds`);
   const summary = requireString(event["summary"], `offscreenEventLog[${index}].summary`);
@@ -250,7 +250,14 @@ function offscreenEventContext(value: unknown, index: number): TimelineOffscreen
     visibility: requireString(event["visibility"], `offscreenEventLog[${index}].visibility`),
     pressureType: classifyPressureType(actorIds, summary),
     summary,
-    consequences: stringArray(event["consequences"], `offscreenEventLog[${index}].consequences`),
+    facts: optionalArray(event["facts"]).map((value, factIndex) => {
+      const path = `offscreenEventLog[${index}].facts[${factIndex}]`;
+      const fact = requireRecord(value, path);
+      return {
+        text: requireString(fact["text"], `${path}.text`),
+        knownBy: stringArray(fact["knownBy"], `${path}.knownBy`),
+      };
+    }),
     futureHooks: stringArray(event["futureHooks"], `offscreenEventLog[${index}].futureHooks`),
   };
 }

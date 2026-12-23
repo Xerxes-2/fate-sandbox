@@ -15,9 +15,8 @@ import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
  * setup-protagonist 的 stripUndefined / magecraft / master role 缺省，
  * servant 的 nullable 缺省与玩家从者真名保护。
  */
-export function upsertActorTool(params: unknown, sessionManager: unknown): ToolResult {
+export function upsertActorTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) =>
       upsertActor(
         draft,
@@ -233,8 +232,7 @@ export const upsertActorToolDefinition: FateToolDefinition = {
     servant: Type.Optional(looseServantSchema()),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    upsertActorTool(params, ctx.sessionManager),
+  execute: async (params) => upsertActorTool(params),
 };
 
 function loosePublicNpcSchema(): ReturnType<typeof Type.Object> {

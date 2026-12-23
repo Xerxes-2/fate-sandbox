@@ -16,9 +16,8 @@ const CURRENCY_ALIASES: Readonly<Record<string, CurrencyCode>> = {
   サクラメント: "custom",
 };
 
-export function configureCampaignTool(params: unknown, sessionManager: unknown): ToolResult {
+export function configureCampaignTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) =>
       configureCampaign(draft, parseConfigureCampaignInput(normalizeCurrencyAlias(params))),
     details: resultDetails,
@@ -47,7 +46,7 @@ export const configureCampaignToolDefinition: FateToolDefinition = {
     "- 存档 timeline/timezone 与实际地点不一致，热修\n\n" +
     "禁区：\n" +
     "- 剧情中随意改时间线/时区逃避后果\n" +
-    "- 用它替代 Scene Beat/地点移动（复杂 beat 用 commit_turn 的 begin-beat scene 事件，普通移动用 time.kind=travel）\n" +
+    "- 用它替代 Scene Beat/地点移动（复杂 beat 用 commit_turn 的 begin-beat 事件，普通移动用 time.kind=travel）\n" +
     "- 未写 reason 就改 campaign 语义",
   parameters: Type.Object({
     presetId: Type.String({
@@ -80,6 +79,5 @@ export const configureCampaignToolDefinition: FateToolDefinition = {
     purseLabel: Type.Optional(Type.String()),
     reason: Type.String(),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    configureCampaignTool(params, ctx.sessionManager),
+  execute: async (params) => configureCampaignTool(params),
 };

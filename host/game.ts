@@ -1,0 +1,425 @@
+import type { Context } from "@earendil-works/chord/context";
+import type { ModelThinkingLevel, Models } from "@earendil-works/pi-ai";
+import type {
+  Conversation,
+  ConversationId,
+  EntryId,
+  EntryRecord,
+  Harness,
+  ModelRef,
+  Storage,
+  Tx,
+  UserInput,
+} from "@earendil-works/pi-durable";
+
+import type { BranchOrigin } from "./documents.ts";
+import type { RenderProgress } from "./prose-renderer.ts";
+import type { RenderTask } from "./render-task.ts";
+import type { StateSlots } from "./state-slots.ts";
+
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import {
+  createRegistry,
+  Harness as DurableHarness,
+  LiveDoc,
+  UserEntry,
+} from "@earendil-works/pi-durable";
+
+import {
+  openingInvocation,
+  parseOpeningRequest,
+} from "../engine/prompt-assembly/opening-request.ts";
+import { expandSkillInvocation } from "../engine/prompt-assembly/skill-library.ts";
+import { readBranch, readTurns } from "./branch.ts";
+import { GameDoc, GameStateDoc, ProseEntry } from "./documents.ts";
+import { createFateExtension } from "./fate-extension.ts";
+import { buildGameView, type GameView } from "./game-view.ts";
+import { requireModel } from "./model-text.ts";
+import { RENDER_TASK_NAME } from "./render-task.ts";
+import { guardSettlementModels } from "./settlement-request.ts";
+
+export interface GameOptions {
+  id: string;
+  storage: Storage;
+  models: Models;
+  /** 新存档使用的结算模型；已有存档沿用自己记录的模型。 */
+  model: ModelRef;
+  thinking: ThinkingPlan;
+  title: string;
+  debugTools: boolean;
+  warn: (message: string) => void;
+}
+
+/** 开局要一次定下人物与关系，想得更久；之后的回合以响应速度为先。 */
+export interface ThinkingPlan {
+  opening: ModelThinkingLevel;
+  play: ModelThinkingLevel;
+}
+
+export const DEFAULT_THINKING: ThinkingPlan = { opening: "high", play: "low" };
+
+/** 玩家操作不合时宜或参数不对；消息可以直接展示。 */
+export class GameActionError extends Error {}
+
+/**
+ * 一份存档：一个 durable Harness，分支即 conversation。回退、重写都只分叉，
+ * 从不改写历史，所以旧分支连同它的 Game State 始终完整。
+ */
+export class Game {
+  readonly id: string;
+  readonly #harness: Harness;
+  readonly #options: GameOptions;
+  readonly #slots: StateSlots;
+  readonly #renderTask: RenderTask;
+  readonly #progress: Map<ConversationId, RenderProgress>;
+  readonly #listeners: Set<() => void>;
+  #active: Conversation;
+  #queue: Promise<unknown> = Promise.resolve();
+
+  private constructor(parts: {
+    options: GameOptions;
+    harness: Harness;
+    slots: StateSlots;
+    renderTask: RenderTask;
+    progress: Map<ConversationId, RenderProgress>;
+    listeners: Set<() => void>;
+    active: Conversation;
+  }) {
+    this.id = parts.options.id;
+    this.#options = parts.options;
+    this.#harness = parts.harness;
+    this.#slots = parts.slots;
+    this.#renderTask = parts.renderTask;
+    this.#progress = parts.progress;
+    this.#listeners = parts.listeners;
+    this.#active = parts.active;
+  }
+
+  static async open(options: GameOptions, context: Context = BACKGROUND_CONTEXT): Promise<Game> {
+    const progress = new Map<ConversationId, RenderProgress>();
+    const listeners = new Set<() => void>();
+    const notify = (): void => {
+      for (const listener of listeners) {
+        listener();
+      }
+    };
+    const fate = createFateExtension({
+      models: options.models,
+      debugTools: options.debugTools,
+      warn: options.warn,
+      onProgress: (conversationId, value) => {
+        if (value === undefined) {
+          progress.delete(conversationId);
+        } else {
+          progress.set(conversationId, value);
+        }
+        notify();
+      },
+    });
+    const registry = createRegistry();
+    registry.install(fate.extension);
+    const harness = await DurableHarness.open(
+      options.storage,
+      {
+        models: guardSettlementModels(options.models),
+        registry,
+        settings: { toolExecution: "sequential", compaction: { enabled: false } },
+        onReport: (report) => {
+          const error = report.error;
+          options.warn(`${report.kind}: ${error instanceof Error ? error.message : String(error)}`);
+        },
+      },
+      context,
+    );
+    const root = await harness.root(context, {
+      agent: { model: options.model, thinkingLevel: options.thinking.opening },
+    });
+    const activeId = await harness.commit(async (tx) => {
+      const game = await tx.doc(GameDoc);
+      if (game.activeBranch === null) {
+        game.activeBranch = root.id;
+        game.branches.push({ id: root.id, origin: "opening", createdAt: Date.now() });
+      }
+      return game.activeBranch;
+    }, context);
+    const active = await harness.conversation(activeId, context);
+    if (active === undefined) {
+      throw new Error(`存档 ${options.id} 的当前分支不存在：${activeId}`);
+    }
+    harness.observeCommits({
+      advance: (publication) => {
+        if (publication.changes.length > 0) {
+          notify();
+        }
+      },
+      end: () => undefined,
+    });
+    return new Game({ options, harness, ...fate, progress, listeners, active });
+  }
+
+  /** 任何可见内容可能变化时回调；调用方自行合并频繁通知。 */
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  async view(context: Context = BACKGROUND_CONTEXT): Promise<GameView> {
+    const active = this.#active;
+    const [game, entries, live, state, agent, renderActive] = await Promise.all([
+      this.#harness.snapshot(GameDoc, context),
+      readBranch(active, context),
+      this.#harness.snapshot(LiveDoc, active.id, context),
+      this.#harness.snapshot(GameStateDoc, active.id, context),
+      active.agent(context),
+      this.#harness.commit((tx) => hasLiveRender(tx, active.id), context),
+    ]);
+    const slot =
+      (state?.state ?? null) === null
+        ? undefined
+        : await this.#slots.open(this.#harness, active.id, context);
+    return buildGameView({
+      id: this.id,
+      title: this.#options.title,
+      model: agent.model === undefined ? "" : `${agent.model.provider}/${agent.model.modelId}`,
+      activeBranch: active.id,
+      branches: game?.branches ?? [],
+      entries,
+      live,
+      renderActive,
+      progress: this.#progress.get(active.id),
+      publicState: slot?.state.public,
+    });
+  }
+
+  /** 用开局表单的选择开始这一局；只在当前分支还没有任何回合时可用。 */
+  start(choices: unknown): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      if (readTurns(await readBranch(this.#active, context)).length > 0) {
+        throw new GameActionError("这一局已经开始了。");
+      }
+      const content = playerFacing(() =>
+        expandSkillInvocation(openingInvocation(parseOpeningRequest(choices))),
+      );
+      await this.#send(content, context);
+    });
+  }
+
+  submit(text: string): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      await this.#send(expandPlayerInput(text), context);
+    });
+  }
+
+  /** 中止当前分支上正在进行的结算或渲染。不排队：它就是用来打断的。 */
+  async abort(context: Context = BACKGROUND_CONTEXT): Promise<void> {
+    await this.#active.abort(context);
+  }
+
+  /** 回到某次玩家输入之前；原分支保留。 */
+  rewind(inputId: EntryId): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      await this.#branchBefore(inputId, context);
+    });
+  }
+
+  /** 从最后一次玩家输入重新结算；用于失败或被中止的回合。 */
+  retry(): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      const last = readTurns(await readBranch(this.#active, context)).at(-1);
+      if (last === undefined) {
+        throw new GameActionError("当前分支还没有玩家输入。");
+      }
+      await this.#branchBefore(last.inputId, context);
+      await this.#send(last.content, context);
+    });
+  }
+
+  /** 事实不变，重写最近一轮正文；旧正文留在原分支。 */
+  reroll(): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      const last = readTurns(await readBranch(this.#active, context)).at(-1);
+      if (last?.delivery === undefined) {
+        throw new GameActionError("最近一轮没有可以重写的正文。");
+      }
+      if (last.settlement?.turn.kind !== "narrative") {
+        throw new GameActionError("场外回答不经过渲染，没有可以重写的正文。");
+      }
+      const at = last.entries[last.entries.findIndex((entry) => ProseEntry.is(entry)) - 1];
+      if (at === undefined) {
+        throw new Error(`找不到正文的前一条目：${last.inputId}`);
+      }
+      await this.#fork(at.id, "reroll", context, (tx, id) =>
+        this.#startRender(tx, id, `reroll-${id}`),
+      );
+    });
+  }
+
+  /** 交付已结算但尚未渲染的回合（上次渲染被中止）。 */
+  render(): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      await this.#harness.commit((tx) => this.#startRender(tx, this.#active.id, null), context);
+    });
+  }
+
+  switchBranch(id: ConversationId): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertIdle(context);
+      const target = await this.#harness.conversation(id, context);
+      const game = await this.#harness.snapshot(GameDoc, context);
+      if (target === undefined || game?.branches.some((branch) => branch.id === id) !== true) {
+        throw new GameActionError("分支不存在。");
+      }
+      await this.#harness.commit(async (tx) => {
+        (await tx.doc(GameDoc)).activeBranch = id;
+      }, context);
+      this.#active = target;
+    });
+  }
+
+  setModel(model: ModelRef): Promise<void> {
+    return this.#exclusive(async (context) => {
+      requireModel(this.#options.models, model);
+      await this.#active.configure({ model }, context);
+    });
+  }
+
+  /** 等到当前分支没有结算或渲染在进行。 */
+  async waitForIdle(context: Context = BACKGROUND_CONTEXT): Promise<void> {
+    await this.#queue;
+    await this.#active.waitForIdle(context);
+  }
+
+  async close(context: Context = BACKGROUND_CONTEXT): Promise<void> {
+    this.#listeners.clear();
+    await this.#harness.close(context);
+  }
+
+  async #assertIdle(context: Context): Promise<void> {
+    const live = await this.#harness.snapshot(LiveDoc, this.#active.id, context);
+    const rendering = await this.#harness.commit(
+      (tx) => hasLiveRender(tx, this.#active.id),
+      context,
+    );
+    if (live?.run !== undefined || rendering) {
+      throw new GameActionError("本轮还在进行，请等待完成或先中止。");
+    }
+  }
+
+  async #send(content: UserInput, context: Context): Promise<void> {
+    const state = await this.#harness.snapshot(GameStateDoc, this.#active.id, context);
+    const { opening, play } = this.#options.thinking;
+    const thinkingLevel = (state?.state ?? null) === null ? opening : play;
+    if ((await this.#active.agent(context)).thinkingLevel !== thinkingLevel) {
+      await this.#active.configure({ thinkingLevel }, context);
+    }
+    await this.#active.submit({ type: "input", content, whenBusy: "reject" }, context);
+  }
+
+  async #branchBefore(inputId: EntryId, context: Context): Promise<void> {
+    const entries = await readBranch(this.#active, context);
+    const index = entries.findIndex((entry) => entry.id === inputId && UserEntry.is(entry));
+    if (index === -1) {
+      throw new GameActionError("当前分支上没有这次输入。");
+    }
+    const previous: EntryRecord | undefined = entries[index - 1];
+    if (previous !== undefined) {
+      await this.#fork(previous.id, "rewind", context);
+      return;
+    }
+    const agent = await this.#active.agent(context);
+    this.#active = await this.#harness.createConversation(
+      {
+        ownership: { kind: "ownerless" },
+        agent: { model: agent.model ?? this.#options.model, thinkingLevel: agent.thinkingLevel },
+        init: (tx, id) => activateBranch(tx, id, "rewind"),
+      },
+      context,
+    );
+  }
+
+  async #fork(
+    at: EntryId,
+    origin: BranchOrigin,
+    context: Context,
+    init?: (tx: Tx, id: ConversationId) => Promise<void>,
+  ): Promise<void> {
+    this.#active = await this.#active.fork(
+      at,
+      {
+        ownership: { kind: "ownerless" },
+        init: async (tx, id) => {
+          await activateBranch(tx, id, origin);
+          await init?.(tx, id);
+        },
+      },
+      context,
+    );
+  }
+
+  async #startRender(
+    tx: Tx,
+    conversationId: ConversationId,
+    variantKey: string | null,
+  ): Promise<void> {
+    await tx.createTask(
+      this.#renderTask,
+      { variantKey },
+      { ownership: { kind: "conversation" }, conversationId },
+    );
+  }
+
+  /** 玩家操作逐个执行，避免双击在两个分支上各开一轮。 */
+  #exclusive(run: (context: Context) => Promise<void>): Promise<void> {
+    const result = this.#queue.then(() => run(BACKGROUND_CONTEXT));
+    this.#queue = result.catch(() => undefined);
+    return result;
+  }
+}
+
+async function activateBranch(tx: Tx, id: ConversationId, origin: BranchOrigin): Promise<void> {
+  const game = await tx.doc(GameDoc);
+  game.branches.push({ id, origin, createdAt: Date.now() });
+  game.activeBranch = id;
+}
+
+async function hasLiveRender(tx: Tx, conversationId: ConversationId): Promise<boolean> {
+  const page = await tx.scanTasks(
+    { conversationId, kind: RENDER_TASK_NAME, order: "descending" },
+    1,
+  );
+  const latest = page.items[0];
+  return latest !== undefined && latest.state.status !== "terminal";
+}
+
+const SKILL_COMMAND = /^\/skill:([a-z0-9-]+)(?:\s+([\s\S]+))?$/u;
+
+function expandPlayerInput(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed === "") {
+    throw new GameActionError("输入不能为空。");
+  }
+  const command = SKILL_COMMAND.exec(trimmed);
+  const name = command?.[1];
+  if (name === undefined) {
+    return trimmed;
+  }
+  const argumentsText = command?.[2]?.trim();
+  return playerFacing(() =>
+    expandSkillInvocation(argumentsText === undefined ? { name } : { name, argumentsText }),
+  );
+}
+
+/** 解析玩家输入时的错误都是玩家能改正的，原样展示。 */
+function playerFacing<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    throw new GameActionError(error instanceof Error ? error.message : String(error));
+  }
+}

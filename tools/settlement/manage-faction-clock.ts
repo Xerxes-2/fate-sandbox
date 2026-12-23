@@ -33,9 +33,8 @@ const MANAGE_FACTION_CLOCK_KINDS = [
   "extend-due",
 ] as const;
 
-export function manageFactionClockTool(params: unknown, sessionManager: unknown): ToolResult {
+export function manageFactionClockTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => executeManageFactionClock(draft, params),
     details: (message) => ({ message }),
     message: (message) => message,
@@ -185,6 +184,5 @@ export const manageFactionClockToolDefinition: FateToolDefinition = {
     newDueAt: Type.Optional(Type.String({ description: "extend-due 必填：新到期时刻" })),
     summary: Type.Optional(Type.String({ description: "schedule-event 必填：到期会发生什么" })),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    manageFactionClockTool(params, ctx.sessionManager),
+  execute: async (params) => manageFactionClockTool(params),
 };

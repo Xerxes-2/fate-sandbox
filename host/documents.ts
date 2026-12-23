@@ -1,0 +1,90 @@
+import type { ConversationId, EntryId, JsonObject, Tx } from "@earendil-works/pi-durable";
+
+import type { State } from "../engine/core/state/state.ts";
+import type { ProseDelivery } from "./prose-delivery.ts";
+
+import { defineDoc, defineEntry } from "@earendil-works/pi-durable";
+
+import { PROSE_CUSTOM_TYPE } from "../engine/session-chronology/session-chronology.ts";
+import { assignJson, toJsonObject } from "./json.ts";
+
+/** 攒够这么多增量就存一份完整快照，避免打开存档时重放过长的链。 */
+const DELTAS_PER_CHECKPOINT = 50;
+
+/**
+ * 每条分支的 Game State。rewindable + asOf：从任一条目分叉，新分支拿到的就是
+ * 那一刻的状态，两条分支此后互不影响。`state: null` 表示尚未开局。
+ */
+export const GameStateDoc = defineDoc<{ state: JsonObject | null }>({
+  kind: "fate.game-state",
+  version: 1,
+  scope: "conversation",
+  history: "rewindable",
+  fork: "asOf",
+  initial: () => ({ state: null }),
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
+});
+
+/** 整局共享：摘要按回合记录的 id 索引，分支之间天然可复用。 */
+export const ProseDigestDoc = defineDoc<{ digests: Record<string, string> }>({
+  kind: "fate.prose-digests",
+  version: 1,
+  scope: "session",
+  initial: () => ({ digests: {} }),
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
+});
+
+/**
+ * 整局共享：已结束的后台导演运行，按 run id 索引。分支只在 state 里记自己启动过
+ * 哪些运行，所以回退或分叉后各分支仍能拿到同一份结果。
+ */
+export const BackstageResultDoc = defineDoc<{ results: Record<string, JsonObject> }>({
+  kind: "fate.backstage-results",
+  version: 1,
+  scope: "session",
+  initial: () => ({ results: {} }),
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
+});
+
+export type BranchOrigin = "opening" | "rewind" | "reroll";
+
+export interface BranchRecord {
+  id: ConversationId;
+  origin: BranchOrigin;
+  createdAt: number;
+}
+
+/** 分支指针。 */
+export const GameDoc = defineDoc<{
+  activeBranch: ConversationId | null;
+  branches: Array<{ id: ConversationId; origin: BranchOrigin; createdAt: number }>;
+}>({
+  kind: "fate.game",
+  version: 1,
+  scope: "session",
+  initial: () => ({ activeBranch: null, branches: [] }),
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
+});
+
+/**
+ * 一个回合被接受的 direction packet，与接受它的工具结果同一次提交落盘。它是“这一轮
+ * 结算了什么”的唯一来源；渲染、历史折叠、界面、审计和导出都从这里读。
+ */
+export const TurnEntry = defineEntry<{ inputId: EntryId; packet: JsonObject }>("fate.turn");
+
+/** 玩家可见正文。没有 model 载荷，因此从不自动进入结算器上下文。 */
+export const ProseEntry = defineEntry<ProseDelivery>(PROSE_CUSTOM_TYPE);
+
+export async function writeGameState(
+  tx: Tx,
+  conversationId: ConversationId,
+  state: State,
+): Promise<void> {
+  const doc = await tx.doc(GameStateDoc, conversationId);
+  const next = toJsonObject(state);
+  if (doc.state === null) {
+    doc.state = next;
+  } else {
+    assignJson(doc.state, next);
+  }
+}

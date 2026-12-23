@@ -22,7 +22,7 @@ export interface FirewallFinding {
 
 export type FirewallVerdict = { kind: "pass" } | { kind: "blocked"; findings: FirewallFinding[] };
 
-function* packetStrings(packet: DirectionPacket): Generator<[path: string, text: string]> {
+export function* packetStrings(packet: DirectionPacket): Generator<[path: string, text: string]> {
   if (!packet.needsRender) {
     yield ["directReply", packet.directReply];
     return;

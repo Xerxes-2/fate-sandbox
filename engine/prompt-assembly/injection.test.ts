@@ -16,33 +16,13 @@ interface UserMessage {
 }
 
 void test("buildSettlementSystemPrompt keeps skills without the coding-agent identity", () => {
-  const systemPrompt = buildSettlementSystemPrompt({
-    cwd: "/game",
-    selectedTools: ["read", "lookup"],
-    skills: [
-      {
-        name: "start-game",
-        description: "Start a new game.",
-        filePath: "/game/skills/start-game/SKILL.md",
-        baseDir: "/game/skills/start-game",
-        sourceInfo: {
-          path: "/game/skills/start-game/SKILL.md",
-          source: "path",
-          scope: "temporary",
-          origin: "top-level",
-        },
-        disableModelInvocation: false,
-      },
-    ],
-  });
+  const systemPrompt = buildSettlementSystemPrompt();
 
   assert.match(systemPrompt, /Type-Moon \(Fate\) directed-narrative/);
   assert.match(systemPrompt, /settlement director/);
   assert.match(systemPrompt, /submit_direction_packet/);
-  assert.match(systemPrompt, /<available_skills>/);
-  assert.match(systemPrompt, /<name>start-game<\/name>/);
-  assert.match(systemPrompt, /Use the read tool to load a skill/);
-  assert.match(systemPrompt, /Current working directory: \/game/);
+  assert.match(systemPrompt, /- start-game：/);
+  assert.match(systemPrompt, /先用 read_skill 读取全文/);
   assert.doesNotMatch(systemPrompt, /expert coding assistant|Available tools:|Pi documentation/);
   assert.doesNotMatch(systemPrompt, /narrator \(GM\)/u);
   assert.doesNotMatch(systemPrompt, /Internal Check Module|Final Output Contract/);
@@ -118,7 +98,7 @@ void test("buildRendererSystemPrompt assembles clean-room continuation stack", (
     /<tool_policy>|<hard_rules>|<story_driver>|<mechanical_state>|<direction_contract>/,
   );
   // secret 防火墙：GM-only 后台账本绝不可进渲染器（Pass B）
-  assert.doesNotMatch(prompt, /<backstage_ledger>|后台平行线账本|待 harvest/);
+  assert.doesNotMatch(prompt, /<backstage_ledger>|后台平行线账本/);
 });
 
 void test("buildRendererSystemPrompt adds opening guidance only for the first prose", () => {

@@ -78,7 +78,7 @@ export const RENDER_DIRECTION_PACKET_SCHEMA = Type.Object({
   eventWeight: stringEnumSchema(EVENT_WEIGHTS),
   /** 渲染所需 canon 预填；渲染器不得超出它编造原作设定 */
   canonFacts: Type.Array(Type.String({ minLength: 1 })),
-  /** UI 层候选行动，不进入正文；extension 可把 submitText 作为真正 user message 发出 */
+  /** UI 层候选行动，不进入正文；宿主可把 submitText 作为真正 user message 发出 */
   suggestedActions: Type.Optional(
     Type.Array(SUGGESTED_ACTION_SCHEMA, { minItems: 1, maxItems: 4 }),
   ),

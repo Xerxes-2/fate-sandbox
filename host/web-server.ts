@@ -1,0 +1,297 @@
+import type { ConversationId, EntryId } from "@earendil-works/pi-durable";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+
+import type { GameLibrary, GameSummary } from "./game-library.ts";
+import type { Game } from "./game.ts";
+
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { stripTypeScriptTypes } from "node:module";
+import { join } from "node:path";
+
+import { isRecord } from "../engine/core/utils/typebox-validation.ts";
+import { openingOptions, type OpeningOptions } from "../engine/prompt-assembly/opening-request.ts";
+import { GameActionError } from "./game.ts";
+
+const WEB_DIRECTORY = join(import.meta.dirname, "..", "web");
+const MAX_BODY_BYTES = 256 * 1024;
+/** 流式预览的推送间隔；更密只会让浏览器重排。 */
+const PUSH_INTERVAL_MS = 100;
+const HEARTBEAT_MS = 25_000;
+
+/** 只服务这几个文件；`.ts` 在发送前去掉类型。 */
+const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
+  "/": { file: "index.html", type: "text/html; charset=utf-8" },
+  "/style.css": { file: "style.css", type: "text/css; charset=utf-8" },
+  "/app.ts": { file: "app.ts", type: "text/javascript; charset=utf-8" },
+  "/markdown.ts": { file: "markdown.ts", type: "text/javascript; charset=utf-8" },
+};
+
+export interface LobbyView {
+  games: GameSummary[];
+  models: string[];
+  opening: OpeningOptions;
+}
+
+export interface WebServerOptions {
+  library: GameLibrary;
+  listModels: () => Promise<string[]>;
+  warn: (message: string) => void;
+}
+
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/**
+ * 本机单人服务。没有登录，所以边界是：只监听 127.0.0.1，且拒绝 Host 不是本机的
+ * 请求（DNS rebinding）和来自其他站点页面的写请求（CSRF）。
+ */
+export function createWebServer(options: WebServerOptions): Server {
+  return createServer((request, response) => {
+    route(options, request, response).catch((error: unknown) => {
+      const status = errorStatus(error);
+      const message = error instanceof Error ? error.message : String(error);
+      if (status === 500) {
+        options.warn(`${request.method} ${request.url}: ${message}`);
+      }
+      if (response.headersSent) {
+        response.end();
+        return;
+      }
+      sendJson(response, status, { error: message });
+    });
+  });
+}
+
+function errorStatus(error: unknown): number {
+  if (error instanceof HttpError) return error.status;
+  return error instanceof GameActionError ? 409 : 500;
+}
+
+async function route(
+  options: WebServerOptions,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  const host = assertLocalHost(request);
+  const { pathname } = new URL(request.url ?? "/", `http://${host}`);
+  if (request.method === "GET") {
+    const asset = ASSETS[pathname];
+    if (asset !== undefined) {
+      await sendAsset(response, asset);
+      return;
+    }
+    if (pathname === "/api/lobby") {
+      const view: LobbyView = {
+        games: await options.library.list(),
+        models: await options.listModels(),
+        opening: openingOptions(),
+      };
+      sendJson(response, 200, view);
+      return;
+    }
+    const events = /^\/api\/games\/([a-z0-9-]+)\/events$/u.exec(pathname)?.[1];
+    if (events !== undefined) {
+      await streamGame(options, await options.library.get(events), response);
+      return;
+    }
+  }
+  if (request.method === "POST") {
+    assertSameOrigin(request, host);
+    const body = await readBody(request);
+    if (pathname === "/api/games") {
+      const game = await options.library.create(stringField(body, "title"));
+      sendJson(response, 201, { id: game.id });
+      return;
+    }
+    const [, id, action] = /^\/api\/games\/([a-z0-9-]+)\/([a-z]+)$/u.exec(pathname) ?? [];
+    if (id !== undefined && action !== undefined) {
+      await runAction(await options.library.get(id), action, body);
+      sendJson(response, 200, {});
+      return;
+    }
+  }
+  throw new HttpError(404, "没有这个地址。");
+}
+
+async function runAction(game: Game, action: string, body: Record<string, unknown>): Promise<void> {
+  switch (action) {
+    case "start":
+      return game.start(body);
+    case "submit":
+      return game.submit(stringField(body, "text"));
+    case "abort":
+      return game.abort();
+    case "retry":
+      return game.retry();
+    case "reroll":
+      return game.reroll();
+    case "render":
+      return game.render();
+    case "rewind":
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 品牌化 id 来自网络；Game 会核对它在当前分支上。
+      return game.rewind(idField(body, "inputId") as EntryId);
+    case "branch":
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同上；Game 会核对分支存在。
+      return game.switchBranch(idField(body, "branchId") as ConversationId);
+    case "model": {
+      const reference = stringField(body, "model");
+      const slash = reference.indexOf("/");
+      if (slash <= 0) {
+        throw new HttpError(400, "model 必须是 provider/model-id。");
+      }
+      return game.setModel({
+        provider: reference.slice(0, slash),
+        modelId: reference.slice(slash + 1),
+      });
+    }
+    default:
+      throw new HttpError(404, "没有这个操作。");
+  }
+}
+
+/** 推送 `game`（正文与面板）和 `status`（进度与预览）；各自只在变化时发送。 */
+async function streamGame(
+  options: WebServerOptions,
+  game: Game,
+  response: ServerResponse,
+): Promise<void> {
+  response.writeHead(200, {
+    "content-type": "text/event-stream; charset=utf-8",
+    "cache-control": "no-store",
+  });
+  const sent = { game: "", status: "" };
+  const push = async (): Promise<void> => {
+    const { status, ...rest } = await game.view();
+    for (const [event, value] of [
+      ["game", rest],
+      ["status", status],
+    ] as const) {
+      const data = JSON.stringify(value);
+      if (sent[event] !== data) {
+        sent[event] = data;
+        response.write(`event: ${event}\ndata: ${data}\n\n`);
+      }
+    }
+  };
+
+  let dirty = false;
+  let timer: NodeJS.Timeout | undefined;
+  let closed = false;
+  const schedule = (): void => {
+    dirty = true;
+    if (timer !== undefined || closed) {
+      return;
+    }
+    timer = setTimeout(() => {
+      dirty = false;
+      push()
+        .catch((error: unknown) => {
+          if (!closed) {
+            options.warn(`推送失败：${error instanceof Error ? error.message : String(error)}`);
+          }
+        })
+        .finally(() => {
+          timer = undefined;
+          if (dirty) {
+            schedule();
+          }
+        });
+    }, PUSH_INTERVAL_MS);
+  };
+  const unsubscribe = game.subscribe(schedule);
+  const heartbeat = setInterval(() => response.write(": ping\n\n"), HEARTBEAT_MS);
+  response.on("close", () => {
+    closed = true;
+    unsubscribe();
+    clearInterval(heartbeat);
+    clearTimeout(timer);
+  });
+  await push();
+}
+
+function assertLocalHost(request: IncomingMessage): string {
+  const host = request.headers.host ?? "";
+  if (!/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/u.test(host)) {
+    throw new HttpError(403, "只接受本机访问。");
+  }
+  return host;
+}
+
+function assertSameOrigin(request: IncomingMessage, host: string): void {
+  const origin = request.headers.origin;
+  if (origin !== undefined && origin !== `http://${host}`) {
+    throw new HttpError(403, "拒绝跨站请求。");
+  }
+  if (request.headers["content-type"]?.startsWith("application/json") !== true) {
+    throw new HttpError(415, "请求体必须是 JSON。");
+  }
+}
+
+async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const bytes = Buffer.from(chunk);
+    size += bytes.length;
+    if (size > MAX_BODY_BYTES) {
+      throw new HttpError(413, "输入太长。");
+    }
+    chunks.push(bytes);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+  } catch {
+    throw new HttpError(400, "请求体不是合法 JSON。");
+  }
+  if (!isRecord(parsed)) {
+    throw new HttpError(400, "请求体必须是对象。");
+  }
+  return parsed;
+}
+
+function stringField(body: Record<string, unknown>, name: string): string {
+  const value = body[name];
+  if (typeof value !== "string") {
+    throw new HttpError(400, `${name} 必须是字符串。`);
+  }
+  return value;
+}
+
+function idField(body: Record<string, unknown>, name: string): number {
+  const value = body[name];
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new HttpError(400, `${name} 必须是整数 id。`);
+  }
+  return value;
+}
+
+async function sendAsset(
+  response: ServerResponse,
+  asset: { file: string; type: string },
+): Promise<void> {
+  const source = await readFile(join(WEB_DIRECTORY, asset.file), "utf-8");
+  response.writeHead(200, {
+    "content-type": asset.type,
+    "cache-control": "no-cache",
+    "content-security-policy":
+      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "x-content-type-options": "nosniff",
+  });
+  response.end(asset.file.endsWith(".ts") ? stripTypeScriptTypes(source) : source);
+}
+
+function sendJson(response: ServerResponse, status: number, value: unknown): void {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+  });
+  response.end(JSON.stringify(value));
+}

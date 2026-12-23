@@ -17,10 +17,9 @@ import { seededRandomInt } from "../../engine/core/utils/seeded-rng.ts";
 import { noNumberNarrativeHint } from "../runtime/narrative-hints.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function resolveCombatExchangeTool(params: unknown, sessionManager: unknown): ToolResult {
+export function resolveCombatExchangeTool(params: unknown): ToolResult {
   const input = parseCombatExchangeInput(params, "resolve_combat_exchange 参数");
   return runDomainEventTool({
-    sessionManager,
     // 裁决本身不改战斗状态，但必须落地的 landing 记入义务账本（backlog #4）：
     // canonical commit 对账时账未清则拒绝提交。
     execute: (draft: State) => {
@@ -174,6 +173,5 @@ export const resolveCombatExchangeToolDefinition: FateToolDefinition = {
     ),
     riskTolerance: Type.String({ description: "low / medium / high / desperate" }),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    resolveCombatExchangeTool(params, ctx.sessionManager),
+  execute: async (params) => resolveCombatExchangeTool(params),
 };

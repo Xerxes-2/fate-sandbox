@@ -22,9 +22,8 @@ type RevealSecretToolResult =
   | { kind: "configure"; result: ConfigureActorSecretsResult | ConfigureServantSecretsResult }
   | { kind: "reveal"; result: RevealSecretResult };
 
-export function revealSecretTool(params: unknown, sessionManager: unknown): ToolResult {
+export function revealSecretTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) =>
       executeSecretTool(draft, parseRevealSecretToolInput(params, "reveal_secret 参数")),
     details: secretDetails,
@@ -125,6 +124,5 @@ export const revealSecretToolDefinition: FateToolDefinition = {
     ),
     reason: Type.Optional(Type.String()),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    revealSecretTool(params, ctx.sessionManager),
+  execute: async (params) => revealSecretTool(params),
 };

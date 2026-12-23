@@ -1,0 +1,481 @@
+import type { GameStatus, GameView, TurnView } from "../host/game-view.ts";
+import type { LobbyView } from "../host/web-server.ts";
+
+import { renderMarkdown } from "./markdown.ts";
+
+type GameContent = Omit<GameView, "status">;
+
+const START_COMMAND = /^\/skill:start-game\s+/u;
+const BRANCH_LABELS = { opening: "开局", rewind: "回退", reroll: "重写" } as const;
+const BRANCH_TAB = "branches";
+
+const lobby = element("lobby", HTMLElement);
+const saves = element("saves", HTMLUListElement);
+const createForm = element("create", HTMLFormElement);
+const createTitle = element("create-title", HTMLInputElement);
+const gamePage = element("game", HTMLElement);
+const title = element("title", HTMLElement);
+const modelSelect = element("model", HTMLSelectElement);
+const panels = element("panels", HTMLElement);
+const togglePanels = element("toggle-panels", HTMLButtonElement);
+const tabs = element("tabs", HTMLElement);
+const panel = element("panel", HTMLElement);
+const opening = element("opening", HTMLFormElement);
+const presetSelect = element("preset", HTMLSelectElement);
+const stances = element("stances", HTMLElement);
+const trueNameField = element("true-name-field", HTMLElement);
+const trueName = element("true-name", HTMLInputElement);
+const description = element("description", HTMLTextAreaElement);
+const newcomer = element("newcomer", HTMLInputElement);
+const turnList = element("turns", HTMLElement);
+const live = element("live", HTMLElement);
+const composer = element("composer", HTMLFormElement);
+const choices = element("choices", HTMLElement);
+const input = element("input", HTMLTextAreaElement);
+const send = element("send", HTMLButtonElement);
+const abort = element("abort", HTMLButtonElement);
+const notice = element("notice", HTMLElement);
+
+let gameId: string | undefined;
+let content: GameContent | undefined;
+let status: GameStatus = { kind: "idle" };
+let events: EventSource | undefined;
+let models: readonly string[] = [];
+let selectedTab = "status";
+let noticeTimer: number | undefined;
+/** 新回合要等进行中的留白撑开后才能滚到顶部，而状态事件晚于正文事件。 */
+let scrollPending = false;
+/** 已渲染的回合，按序号缓存；没变的回合不重建，保住选区与展开状态。 */
+let renderedTurns: string[] = [];
+
+window.addEventListener("hashchange", () => void open());
+createForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void create();
+});
+opening.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void start();
+});
+stances.addEventListener("change", () => {
+  trueNameField.hidden = selectedStance() !== "servant";
+});
+composer.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void submit(input.value);
+});
+input.addEventListener("keydown", (event) => {
+  // 输入法选字时的回车不是发送。
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    composer.requestSubmit();
+  }
+});
+abort.addEventListener("click", () => void act("abort"));
+modelSelect.addEventListener("change", () => void act("model", { model: modelSelect.value }));
+togglePanels.addEventListener("click", () => {
+  const isOpen = panels.classList.toggle("open");
+  togglePanels.setAttribute("aria-expanded", String(isOpen));
+});
+window.setInterval(tickElapsed, 1000);
+void open();
+
+async function open(): Promise<void> {
+  events?.close();
+  events = undefined;
+  content = undefined;
+  status = { kind: "idle" };
+  renderedTurns = [];
+  turnList.replaceChildren();
+  const id = location.hash.slice(1);
+  gameId = id === "" ? undefined : id;
+  lobby.hidden = gameId !== undefined;
+  gamePage.hidden = gameId === undefined;
+
+  const view = await request<LobbyView>("/api/lobby");
+  if (view === undefined) {
+    return;
+  }
+  models = view.models;
+  renderSaves(view);
+  renderOpeningOptions(view.opening);
+  if (gameId === undefined) {
+    document.title = "Fate Sandbox";
+    createTitle.focus();
+    return;
+  }
+  const source = new EventSource(`/api/games/${gameId}/events`);
+  events = source;
+  source.addEventListener("game", (event: MessageEvent<string>) => {
+    content = parse<GameContent>(event.data);
+    renderGame(content);
+  });
+  source.addEventListener("status", (event: MessageEvent<string>) => {
+    status = parse<GameStatus>(event.data);
+    renderStatus();
+  });
+  source.addEventListener("error", () => {
+    if (source.readyState === EventSource.CLOSED) {
+      show("打不开这份存档。");
+    }
+  });
+  input.focus();
+}
+
+async function create(): Promise<void> {
+  const created = await request<{ id: string }>("/api/games", { title: createTitle.value });
+  if (created === undefined) {
+    return;
+  }
+  createTitle.value = "";
+  gameId = created.id;
+  location.hash = created.id;
+}
+
+async function start(): Promise<void> {
+  const stance = selectedStance();
+  await act("start", {
+    presetId: presetSelect.value,
+    stance,
+    newcomer: newcomer.checked,
+    trueName: stance === "servant" ? trueName.value : "",
+    description: description.value,
+  });
+}
+
+function selectedStance(): string {
+  const checked = stances.querySelector("input:checked");
+  return checked instanceof HTMLInputElement ? checked.value : "";
+}
+
+async function submit(text: string): Promise<void> {
+  if (text.trim() === "" || isBusy()) {
+    return;
+  }
+  if (await act("submit", { text })) {
+    input.value = "";
+  }
+}
+
+async function rewind(turn: TurnView): Promise<void> {
+  const isOpening = content?.turns[0]?.inputId === turn.inputId;
+  if ((await act("rewind", { inputId: turn.inputId })) && !isOpening) {
+    input.value = turn.playerInput;
+    input.focus();
+  }
+}
+
+async function act(action: string, body: Record<string, unknown> = {}): Promise<boolean> {
+  return (await request(`/api/games/${gameId}/${action}`, body)) !== undefined;
+}
+
+async function request<T>(path: string, body?: Record<string, unknown>): Promise<T | undefined> {
+  try {
+    const response = await fetch(
+      path,
+      body === undefined
+        ? {}
+        : {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          },
+    );
+    const text = await response.text();
+    if (!response.ok) {
+      show(parse<{ error: string }>(text).error);
+      return undefined;
+    }
+    return parse<T>(text);
+  } catch {
+    show("连不上本机服务，请确认它还在运行。");
+    return undefined;
+  }
+}
+
+function renderSaves(view: LobbyView): void {
+  if (view.games.length === 0) {
+    const empty = node("li", "还没有存档。");
+    empty.className = "empty";
+    saves.replaceChildren(empty);
+    return;
+  }
+  saves.replaceChildren(
+    ...view.games.map((game) => {
+      const link = node("a", game.title);
+      link.href = `#${game.id}`;
+      link.append(timeElement(game.updatedAt));
+      const item = node("li");
+      item.append(link);
+      return item;
+    }),
+  );
+}
+
+/** 选项只建一次：回退到开局时，表单还留着上次的选择。 */
+function renderOpeningOptions(options: LobbyView["opening"]): void {
+  if (presetSelect.options.length > 0) {
+    return;
+  }
+  presetSelect.replaceChildren(...options.presets.map(({ id, label }) => new Option(label, id)));
+  stances.replaceChildren(
+    ...options.stances.map(({ id, label }, index) => {
+      const radio = node("input");
+      radio.type = "radio";
+      radio.name = "stance";
+      radio.value = id;
+      radio.defaultChecked = index === 0;
+      const choice = node("label");
+      choice.append(radio, label);
+      return choice;
+    }),
+  );
+}
+
+function renderGame(view: GameContent): void {
+  title.textContent = view.title;
+  document.title = view.title;
+  const options = models.includes(view.model) ? models : [view.model, ...models];
+  modelSelect.replaceChildren(...options.map((model) => new Option(model, model)));
+  modelSelect.value = view.model;
+  renderTurns(view.turns);
+  renderPanels(view);
+  renderStatus();
+}
+
+function renderTurns(turns: readonly TurnView[]): void {
+  const grew = turns.length > renderedTurns.length && renderedTurns.length > 0;
+  const next = turns.map((turn, index) =>
+    JSON.stringify({ turn, isLast: index === turns.length - 1 }),
+  );
+  turns.forEach((turn, index) => {
+    if (renderedTurns[index] === next[index]) {
+      return;
+    }
+    const article = turnElement(turn, index === turns.length - 1);
+    const existing = turnList.children[index];
+    if (existing === undefined) {
+      turnList.append(article);
+    } else {
+      existing.replaceWith(article);
+    }
+  });
+  while (turnList.children.length > turns.length) {
+    turnList.lastElementChild?.remove();
+  }
+  const isFirstLoad = renderedTurns.length === 0;
+  renderedTurns = next;
+  // 新的一轮滚到顶部，从头读；流式输出期间不跟随滚动。
+  if (grew || isFirstLoad) {
+    scrollPending = grew;
+    turnList.lastElementChild?.scrollIntoView({ block: "start" });
+  }
+}
+
+function turnElement(turn: TurnView, isLast: boolean): HTMLElement {
+  const article = node("article");
+  const player = node("p", turn.playerInput.replace(START_COMMAND, ""));
+  player.className = "player";
+  article.append(player);
+  if (turn.delivery === null) {
+    return article;
+  }
+  const prose = node("div");
+  prose.className = "prose";
+  prose.append(renderMarkdown(turn.delivery.text));
+  const footer = node("div");
+  footer.className = "turn-footer";
+  if (isLast && turn.delivery.kind !== "direct-reply") {
+    footer.append(actionButton("重写这段", () => void act("reroll")));
+  }
+  footer.append(actionButton("回到这次行动之前", () => void rewind(turn)));
+  if (turn.delivery.resolvedChanges.length > 0) {
+    const details = node("details");
+    const list = node("ul");
+    list.append(...turn.delivery.resolvedChanges.map((change) => node("li", change)));
+    details.append(node("summary", "本轮结算"), list);
+    footer.append(details);
+  }
+  article.append(prose, footer);
+  return article;
+}
+
+function renderStatus(): void {
+  const busy = isBusy();
+  send.hidden = busy;
+  abort.hidden = !busy;
+  const last = content?.turns.at(-1);
+  opening.hidden = busy || content === undefined || last !== undefined;
+  composer.hidden = !opening.hidden;
+  choices.replaceChildren(
+    ...(status.kind === "idle" ? (last?.delivery?.suggestedActions ?? []) : []).map((text) =>
+      actionButton(text, () => void submit(text)),
+    ),
+  );
+  live.classList.toggle("busy", busy);
+  live.replaceChildren(...liveContent());
+  if (busy && scrollPending) {
+    scrollPending = false;
+    turnList.lastElementChild?.scrollIntoView({ block: "start" });
+  }
+}
+
+function liveContent(): HTMLElement[] {
+  switch (status.kind) {
+    case "idle":
+      return [];
+    case "settling":
+      return [settlingLine(status.label, status.startedAt)];
+    case "rendering": {
+      if (status.preview === "") {
+        return [progress(status.label)];
+      }
+      const draft = node("div");
+      draft.className = "prose draft";
+      draft.append(renderMarkdown(status.preview));
+      return [progress(status.label), draft];
+    }
+    case "failed":
+      return [recovery(status.message, "重试这一轮", "retry")];
+    case "undelivered":
+      return [recovery("本轮已经结算，正文还没有写出来。", "写出正文", "render")];
+    default:
+      return status satisfies never;
+  }
+}
+
+function settlingLine(label: string, startedAt: number): HTMLElement {
+  const line = progress(label);
+  const elapsed = node("span", elapsedText(startedAt));
+  elapsed.className = "elapsed";
+  elapsed.dataset["startedAt"] = String(startedAt);
+  // 每秒都在变；读屏只需要听到步骤变化。
+  elapsed.ariaHidden = "true";
+  line.append(elapsed);
+  return line;
+}
+
+function elapsedText(startedAt: number): string {
+  const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function tickElapsed(): void {
+  const elapsed = live.querySelector<HTMLElement>(".elapsed");
+  if (elapsed !== null) {
+    elapsed.textContent = elapsedText(Number(elapsed.dataset["startedAt"]));
+  }
+}
+
+function progress(label: string): HTMLElement {
+  const line = node("p", `${label}…`);
+  line.className = "progress";
+  return line;
+}
+
+function recovery(message: string, label: string, action: string): HTMLElement {
+  const box = node("div");
+  box.className = "recover";
+  box.append(
+    node("span", message),
+    actionButton(label, () => void act(action)),
+  );
+  const last = content?.turns.at(-1);
+  if (last !== undefined) {
+    box.append(actionButton("改写这次行动", () => void rewind(last)));
+  }
+  return box;
+}
+
+function renderPanels(view: GameContent): void {
+  const entries = [
+    ...view.panels.map(({ id, title: label }) => ({ id, label })),
+    { id: BRANCH_TAB, label: "分支" },
+  ];
+  const current = entries.some((entry) => entry.id === selectedTab)
+    ? selectedTab
+    : (entries[0]?.id ?? BRANCH_TAB);
+  tabs.replaceChildren(
+    ...entries.map(({ id, label }) => {
+      const tab = actionButton(label, () => {
+        selectedTab = id;
+        renderPanels(view);
+      });
+      tab.role = "tab";
+      tab.ariaSelected = String(id === current);
+      return tab;
+    }),
+  );
+  const selected = view.panels.find((entry) => entry.id === current);
+  panel.replaceChildren(
+    selected === undefined ? branchList(view.branches) : renderMarkdown(selected.markdown),
+  );
+}
+
+function branchList(branches: GameContent["branches"]): HTMLElement {
+  const list = node("div");
+  list.className = "branches";
+  list.append(
+    ...branches.map((branch, index) => {
+      const button = actionButton(
+        `${index + 1}. ${BRANCH_LABELS[branch.origin]}`,
+        () => void act("branch", { branchId: branch.id }),
+      );
+      button.ariaCurrent = String(branch.active);
+      button.append(timeElement(branch.createdAt));
+      return button;
+    }),
+  );
+  return list;
+}
+
+function isBusy(): boolean {
+  return status.kind === "settling" || status.kind === "rendering";
+}
+
+function show(message: string): void {
+  notice.textContent = message;
+  notice.hidden = false;
+  window.clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => {
+    notice.hidden = true;
+  }, 6000);
+}
+
+function timeElement(timestamp: number): HTMLTimeElement {
+  const date = new Date(timestamp);
+  const time = node(
+    "time",
+    date.toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" }),
+  );
+  time.dateTime = date.toISOString();
+  return time;
+}
+
+function actionButton(label: string, onClick: () => void): HTMLButtonElement {
+  const button = node("button", label);
+  button.type = "button";
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = ""): HTMLElementTagNameMap[K] {
+  const created = document.createElement(tag);
+  created.textContent = text;
+  return created;
+}
+
+function element<T extends HTMLElement>(id: string, type: new () => T): T {
+  const found = document.getElementById(id);
+  if (!(found instanceof type)) {
+    throw new Error(`页面缺少 #${id}`);
+  }
+  return found;
+}
+
+/** 数据只来自同源的本机服务，形状由共享的类型约束。 */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- 见上。
+function parse<T>(text: string): T {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 见上。
+  return JSON.parse(text) as T;
+}

@@ -25,9 +25,8 @@ type UpdateActorAgendaResult =
   | { kind: "mark-independent-action"; agenda: ActorAgendaState }
   | { kind: "clear"; agenda: ActorAgendaState; reason: string };
 
-export function updateActorAgendaTool(params: unknown, sessionManager: unknown): ToolResult {
+export function updateActorAgendaTool(params: unknown): ToolResult {
   return runDomainEventTool({
-    sessionManager,
     execute: (draft) => executeUpdateActorAgenda(draft, params),
     details: (result) => ({ result }),
     message: formatResult,
@@ -156,6 +155,5 @@ export const updateActorAgendaToolDefinition: FateToolDefinition = {
     ),
     reason: Type.Optional(Type.String({ description: "clear 必填：为什么不再跟踪该 agenda" })),
   }),
-  execute: async (_toolCallId, params, _signal, _onUpdate, ctx) =>
-    updateActorAgendaTool(params, ctx.sessionManager),
+  execute: async (params) => updateActorAgendaTool(params),
 };
