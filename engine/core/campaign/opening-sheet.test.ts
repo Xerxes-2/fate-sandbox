@@ -43,7 +43,7 @@ void test("contradictory or impossible choices are refused with a readable reaso
     [
       {
         roleId: "servant",
-        sets: { servant: { noblePhantasms: [{ name: "剑", summary: "很强" }] } },
+        sets: { spirit: { noblePhantasms: [{ name: "剑", summary: "很强" }] } },
       },
       /宝具「剑」没写等级/u,
     ],
@@ -232,6 +232,8 @@ void test("a servant's true name and noble phantasms land in secrets even if the
       servant: {
         className: "Assassin",
         trueName: "两仪式",
+      },
+      spirit: {
         noblePhantasms: [{ name: "直死之魔眼", rank: "EX", summary: "看见死线" }],
       },
       parameters: { agility: "A+" },

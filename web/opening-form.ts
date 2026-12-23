@@ -84,13 +84,19 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
       return { id, group, root };
     });
     const root = node("details");
+    const summary = node("summary", title);
     // 剧本和身份决定后面有哪些分组，所以排在第一组最前面。
     root.append(
-      node("summary", title),
+      summary,
       ...(index === 0 ? [setup.root] : []),
       ...groups.map((group) => group.root),
     );
-    return { root, open, groups };
+    // 写明主角是什么身份，选从者时才不会以为在写另一个人。
+    const isProtagonist = sets.some(({ id }) => id === "protagonist");
+    const showTitle = (role: string): void => {
+      summary.textContent = isProtagonist ? `${title}：${role}` : title;
+    };
+    return { root, open, groups, showTitle };
   });
   const common = new Set(options.sections.flatMap(({ sets }) => sets.map(({ id }) => id)));
   for (const ids of Object.values(options.roleSets)) {
@@ -100,12 +106,13 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
   }
 
   function showSections(): void {
-    const kind = setup.kind();
+    const { kind, label } = setup.role();
     const active = new Set([...common, ...options.roleSets[kind]]);
     for (const section of sections) {
       for (const { id, root } of section.groups) {
         root.hidden = !active.has(id);
       }
+      section.showTitle(label);
       section.root.hidden = section.groups.every(({ root }) => root.hidden);
     }
   }
@@ -138,13 +145,13 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
 
 interface Setup {
   root: HTMLElement;
-  kind(): PresetOption["roles"][number]["kind"];
+  role(): PresetOption["roles"][number];
   read(): Omit<OpeningDraft, "sets">;
   load(draft: OpeningDraft): void;
 }
 
 /** 剧本、身份、对应的原作人物，以及剧本自己的选项。 */
-function createSetup(options: OpeningOptions, kindChanged: () => void): Setup {
+function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   const [firstPreset] = options.presets;
   if (firstPreset === undefined) {
     throw new Error("没有可选的世界线。");
@@ -212,7 +219,7 @@ function createSetup(options: OpeningOptions, kindChanged: () => void): Setup {
     );
     canonSelect.value = available.some(({ id }) => id === canonRoleId) ? canonRoleId : "";
     showRelation();
-    kindChanged();
+    roleChanged();
   };
   const showPreset = (next: PresetOption, roleId: string, canonRoleId: string): void => {
     // 换剧本时尽量保留身份：先找同一个，再找要填的内容相同的。
@@ -254,7 +261,7 @@ function createSetup(options: OpeningOptions, kindChanged: () => void): Setup {
 
   return {
     root,
-    kind: () => role.kind,
+    role: () => role,
     read: () => {
       keepScenario();
       return {

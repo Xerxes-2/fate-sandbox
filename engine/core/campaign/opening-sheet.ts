@@ -109,6 +109,8 @@ export function parseOpeningDraft(value: unknown): OpeningDraft {
       gift: parse("gift"),
       kaleido: parse("kaleido"),
       servant: parse("servant"),
+      contract: parse("contract"),
+      spirit: parse("spirit"),
       parameters: parse("parameters"),
       people: parse("people"),
       scene: parse("scene"),
@@ -319,7 +321,15 @@ function sealRole(
     case "servant":
       break;
   }
-  return { kind, id, label, servant: seal("servant"), parameters: seal("parameters") };
+  return {
+    kind,
+    id,
+    label,
+    servant: seal("servant"),
+    contract: seal("contract"),
+    spirit: seal("spirit"),
+    parameters: seal("parameters"),
+  };
 }
 
 function withCanonRole(sheet: OpeningSheet, draft: OpeningDraft): OpeningSheet {
@@ -497,16 +507,17 @@ function applyMagecraft(
 function applyServant(
   input: ServantNewGameInput,
   sheet: OpeningSheet,
-  { servant, parameters }: ServantRole,
+  { servant, spirit, parameters }: ServantRole,
 ): ServantNewGameInput {
-  const { trueName, className, skills } = servant;
+  const { trueName, className } = servant;
+  const { skills } = spirit;
   if (trueName !== "" && JSON.stringify(input.protagonist).includes(trueName)) {
     throw new Error(
       "protagonist 的公开字段里写了真名。真名只属于 hiddenTrueName；请改用职阶名或公开称呼。",
     );
   }
   const protagonist = applyProtagonist(input.protagonist, sheet.common.protagonist);
-  const noblePhantasms = servant.noblePhantasms.flatMap(hiddenNoblePhantasm);
+  const noblePhantasms = spirit.noblePhantasms.flatMap(hiddenNoblePhantasm);
   return {
     ...input,
     protagonist: {
@@ -540,7 +551,7 @@ function hiddenNoblePhantasm({
   rank: written,
   kind,
   summary,
-}: FieldSetValues["servant"]["noblePhantasms"][number]): ServantSecretNoblePhantasmInput[] {
+}: FieldSetValues["spirit"]["noblePhantasms"][number]): ServantSecretNoblePhantasmInput[] {
   const rank = noblePhantasmRankOf(written);
   return rank === undefined
     ? []

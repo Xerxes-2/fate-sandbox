@@ -88,6 +88,8 @@ void test("what nobody in the story knows goes to the GM and not into the visibl
       servant: {
         trueName: "两仪式",
         legend: "观布子的住人",
+      },
+      spirit: {
         noblePhantasms: [{ name: "直死之魔眼", rank: "EX", summary: "看见死线" }],
       },
       people: {

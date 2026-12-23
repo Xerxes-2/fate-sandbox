@@ -183,7 +183,7 @@ export const FIELD_SETS = {
     },
     summoned: {
       type: "choice",
-      label: "从者",
+      label: "召唤",
       audience: "gm",
       keep: true,
       size: "half",
@@ -262,7 +262,7 @@ export const FIELD_SETS = {
       type: "text",
       label: "真名",
       audience: "gm",
-      hint: "剧情里没有人知道，正文也不会写出来。",
+      hint: "剧情里没有人知道，正文也不会写出来；正文用的是下面的称呼。",
     },
     legend: {
       type: "text",
@@ -271,6 +271,8 @@ export const FIELD_SETS = {
       audience: "gm",
       keep: true,
     },
+  },
+  contract: {
     contract: {
       type: "choice",
       label: "契约",
@@ -285,6 +287,8 @@ export const FIELD_SETS = {
       audience: "gm",
       keep: true,
     },
+  },
+  spirit: {
     skills: {
       type: "rows",
       label: "技能",
@@ -382,23 +386,27 @@ export const ROLE_SETS = {
   master: ["human", "master", "magecraft"],
   gifted: ["human", "gift"],
   kaleido: ["human", "kaleido"],
-  servant: ["servant", "parameters"],
+  servant: ["servant", "contract", "spirit", "parameters"],
 } as const satisfies Readonly<Record<string, readonly FieldSetId[]>>;
 export type RoleKind = keyof typeof ROLE_SETS;
 
-/** 表单的分组与顺序；`open` 的默认展开。 */
+/**
+ * 表单的分组与顺序；`open` 的默认展开。主角本人的内容都在「主角」里，
+ * 契约的另一方单独成组，免得分不清写的是谁。
+ */
 export const OPENING_SECTIONS: ReadonlyArray<{
   title: string;
   open: boolean;
   sets: readonly FieldSetId[];
 }> = [
   { title: "世界", open: true, sets: ["world"] },
-  { title: "主角", open: true, sets: ["protagonist", "human"] },
-  { title: "从者", open: false, sets: ["servant", "parameters"] },
-  { title: "参战", open: false, sets: ["master"] },
-  { title: "魔术", open: false, sets: ["magecraft"] },
-  { title: "异能", open: false, sets: ["gift"] },
-  { title: "魔法少女", open: false, sets: ["kaleido"] },
+  { title: "主角", open: true, sets: ["servant", "protagonist", "human"] },
+  { title: "主角的技能、宝具与参数", open: true, sets: ["spirit", "parameters"] },
+  { title: "你的御主", open: true, sets: ["contract"] },
+  { title: "令咒与你的从者", open: true, sets: ["master"] },
+  { title: "主角的魔术", open: true, sets: ["magecraft"] },
+  { title: "主角的异能", open: true, sets: ["gift"] },
+  { title: "礼装与职阶卡", open: true, sets: ["kaleido"] },
   { title: "人物", open: false, sets: ["people"] },
   { title: "开场与要求", open: false, sets: ["scene"] },
 ];
