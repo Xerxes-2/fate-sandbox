@@ -1,14 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 
 /**
- * 叙事输出契约 / style blacklist 的机械可检测子集（纯函数规则集）。
+ * 输出契约的机械检查：交付包装、伪菜单、格式残留、系统报告腔，以及未揭示秘密。
  *
- * 单一事实来源：`prompts/render/output-contract.md` 与 `prompts/render/style-blacklist.md`。
- * 这里只收录可正则化的禁令；语义类禁令（作者总结、抽象名词定义等）不在此层。
- *
- * 消费方：
- * - `engine/audit/session-audit.ts`（JSONL 回归审计，backlog #8）
- * - 未来 output-lint extension（backlog #1）
+ * 只收“出现即错误”的模式。措辞品味不在这里：它属于 `prompts/render/style-rules.md`
+ * 和玩家自己的 `prompts/user/prose-lint.json`。
  */
 
 export type LintSeverity = "warn" | "block";
@@ -23,14 +19,6 @@ export interface LintFinding {
 }
 
 type RuleScope = "opening" | "ending" | "anywhere" | "per-line";
-export type ProseLengthTier = "light" | "normal" | "heavy";
-
-export interface ProseLengthContext {
-  eventWeight: ProseLengthTier;
-  resolvedChangeCount: number;
-  npcStanceCount: number;
-}
-
 interface LocalProseRule {
   id: string;
   scope: RuleScope;
@@ -49,19 +37,6 @@ const ENDING_WINDOW_CHARS = 160;
 const EXCERPT_RADIUS = 24;
 
 const LOCAL_PROSE_LINT_PATH = "prompts/user/prose-lint.json";
-
-interface ProseLengthPolicy {
-  base: number;
-  perResolvedChange: number;
-  perNpcStance: number;
-  maximum: number;
-}
-
-const PROSE_LENGTH_POLICIES: Record<ProseLengthTier, ProseLengthPolicy> = {
-  light: { base: 120, perResolvedChange: 20, perNpcStance: 20, maximum: 220 },
-  normal: { base: 260, perResolvedChange: 35, perNpcStance: 30, maximum: 520 },
-  heavy: { base: 520, perResolvedChange: 45, perNpcStance: 35, maximum: 900 },
-};
 
 const PROSE_RULES: readonly ProseRule[] = [
   {
@@ -89,65 +64,6 @@ const PROSE_RULES: readonly ProseRule[] = [
     id: "machine-artifact",
     scope: "per-line",
     pattern: /^\s*[{}]\s*,?\s*$|^```|"[A-Za-z_][A-Za-z0-9_]*"\s*:/g,
-  },
-  {
-    id: "negation-reversal",
-    scope: "anywhere",
-    pattern: /并非[^。！？\n]{0,40}而是|与其说/g,
-  },
-  {
-    // 口语变体：旁白中的「不是A，(而)是B」与句号断开的「不是A。是B」抬升句式
-    //（后者是逗号版被堵后模型的绕逃路径，如「不是商量。是判断。」）。
-    // 仅匹配不含对话引号的行，避免误伤角色台词里正常的纠正句；
-    // 句号变体要求 B 侧也是短句，压低对普通叙述接句的误伤。
-    id: "negation-reversal-colloquial",
-    scope: "per-line",
-    pattern:
-      /^(?!.*[「『"])[^\n]*?不是[^。！？，,\n]{1,20}(?:[，,]\s*而?是|。\s*是[^。！？\n]{1,12}。)/g,
-  },
-  {
-    // 否定排比抬升（stop-slop: negative listing）：「不是X。不是Y。是Z。」
-    // 逗号分隔变体已由 negation-reversal-colloquial 覆盖；这里攐句号/分号版。
-    id: "negative-listing",
-    scope: "per-line",
-    pattern:
-      /^(?!.*[「『"])[^\n]*?不是[^。！？\n]{1,16}[。；;][^\n]{0,30}?不是[^。！？\n]{1,16}[。；;]\s*[而只]?是/g,
-  },
-  {
-    // 伪转变弧（stop-slop: false transformation arc）：「不再是A，而是B」。
-    id: "false-transformation",
-    scope: "per-line",
-    pattern: /^(?!.*[「『"])[^\n]*?不再是[^。！？，,\n]{1,20}[，,。]\s*而?是/g,
-  },
-  {
-    id: "empty-atmosphere",
-    scope: "anywhere",
-    pattern: /空气中弥漫|显得格外|某种说不出的|难以言喻/g,
-  },
-  {
-    id: "perception-report",
-    scope: "anywhere",
-    pattern: /[你他她](?:看到|听到|闻到|感觉到)/g,
-  },
-  {
-    id: "empty-motion-beat",
-    scope: "anywhere",
-    pattern: /[他她]动了|就是现在/g,
-  },
-  {
-    id: "water-metaphor",
-    scope: "anywhere",
-    pattern: /心湖|涟漪|波澜|巨浪|惊涛骇浪|溺水|浮木|坠入谷底/g,
-  },
-  {
-    id: "fake-climax",
-    scope: "anywhere",
-    pattern: /第一次真正|终于明白|你意识到|你承认/g,
-  },
-  {
-    id: "double-simile",
-    scope: "anywhere",
-    pattern: /像[^，。！？\n]{1,24}[，,]\s*又?(?:像|仿佛)/g,
   },
   {
     id: "report-sentence",
@@ -221,63 +137,6 @@ function isRuleScope(value: string): value is RuleScope {
 
 function allProseRules(): ProseRule[] {
   return [...PROSE_RULES, ...loadLocalProseRules()];
-}
-
-export function minimumProseUnits(context: ProseLengthContext): number {
-  const policy = PROSE_LENGTH_POLICIES[context.eventWeight];
-  const resolvedChangeCount = Math.max(0, context.resolvedChangeCount);
-  const npcStanceCount = Math.max(0, context.npcStanceCount);
-  return Math.min(
-    policy.maximum,
-    policy.base +
-      resolvedChangeCount * policy.perResolvedChange +
-      npcStanceCount * policy.perNpcStance,
-  );
-}
-
-function countReadableUnits(prose: string): number {
-  const cjk =
-    prose.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)
-      ?.length ?? 0;
-  const latinWords = prose.match(/[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*/gu)?.length ?? 0;
-  return cjk + latinWords;
-}
-
-export function lintProseLength(prose: string, context: ProseLengthContext): LintFinding[] {
-  const actual = countReadableUnits(prose);
-  const minimum = minimumProseUnits(context);
-  if (actual >= minimum) {
-    return [];
-  }
-  return [
-    {
-      ruleId: "underlength-prose",
-      severity: "warn",
-      match: `${actual}/${minimum} 字`,
-      excerpt: `eventWeight=${context.eventWeight}; resolvedChanges=${context.resolvedChangeCount}; npcStances=${context.npcStanceCount}`,
-    },
-  ];
-}
-
-export function proseLengthContextFromPacket(packet: unknown): ProseLengthContext | undefined {
-  if (!isRecord(packet) || packet["needsRender"] !== true) {
-    return undefined;
-  }
-  const eventWeight = packet["eventWeight"];
-  if (!isProseLengthTier(eventWeight)) {
-    return undefined;
-  }
-  return {
-    eventWeight,
-    resolvedChangeCount: Array.isArray(packet["resolvedChanges"])
-      ? packet["resolvedChanges"].length
-      : 0,
-    npcStanceCount: Array.isArray(packet["npcStances"]) ? packet["npcStances"].length : 0,
-  };
-}
-
-function isProseLengthTier(value: unknown): value is ProseLengthTier {
-  return value === "light" || value === "normal" || value === "heavy";
 }
 
 function matchRule(rule: ProseRule, text: string): LintFinding[] {

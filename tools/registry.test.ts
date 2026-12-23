@@ -3,8 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { RETAINED_RESULT_TOOLS } from "./registry.ts";
-
 /**
  * 工具文件只组装参数契约，不重复声明领域 union；模型接口与执行校验需要的
  * discriminated union 必须由 engine 的权威 schema 导出，避免两套字段漂移。
@@ -40,10 +38,6 @@ void test("tool descriptions avoid checklist headings that bait reasoning", () =
       );
     }
   }
-});
-
-void test("only the showrunner verdict outlives its player turn", () => {
-  assert.deepEqual([...RETAINED_RESULT_TOOLS], ["run_showrunner_audit"]);
 });
 
 void test("registry stays a thin list without inline contracts", () => {

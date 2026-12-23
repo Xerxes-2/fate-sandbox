@@ -3,13 +3,11 @@ import test from "node:test";
 
 import { createInitialState } from "../state/state-store.ts";
 import {
-  clearActorAgenda,
-  clearActorKnowledgeLens,
-  markActorIndependentAction,
+  forgetActorKnowledge,
   recordActorKnowledgeFact,
-  removeActorKnowledgeFact,
+  reviseActorAgenda,
+  stopTrackingActor,
   upsertActorAgenda,
-  upsertActorKnowledgeLens,
 } from "./actor-agenda.ts";
 
 void test("upsertActorAgenda creates and replaces an agenda for one actor", () => {
@@ -39,142 +37,44 @@ void test("upsertActorAgenda creates and replaces an agenda for one actor", () =
   );
 });
 
-void test("markActorIndependentAction stamps current time on an existing agenda", () => {
+void test("reviseActorAgenda keeps fields that were not given and stamps offscreen action", () => {
   const draft = createInitialState();
-  upsertActorAgenda(draft, {
-    actorId: draft.public.protagonistActorId,
-    goal: "watch the road",
-    fear: "ambush",
-    currentOrder: "wait",
-    lastIndependentActionAt: null,
-  });
+  const actorId = draft.public.protagonistActorId;
+  assert.throws(() => reviseActorAgenda(draft, actorId, { goal: "watch" }), /goal 和 fear/);
+  reviseActorAgenda(draft, actorId, { goal: "watch", fear: "ambush", currentOrder: "wait" });
 
-  const agenda = markActorIndependentAction(
-    draft,
-    draft.public.protagonistActorId,
-    "circle the gate",
-  );
+  const acted = reviseActorAgenda(draft, actorId, { actedOffscreen: true });
+  assert.equal(acted.currentOrder, "wait");
+  assert.equal(acted.lastIndependentActionAt, draft.public.clock.currentAt);
 
-  assert.equal(agenda.lastIndependentActionAt, draft.public.clock.currentAt);
-  assert.equal(
-    draft.secrets.actorStates[draft.public.protagonistActorId]?.agenda?.currentOrder,
-    "circle the gate",
-  );
+  const freed = reviseActorAgenda(draft, actorId, { currentOrder: null });
+  assert.equal(freed.goal, "watch");
+  assert.equal(freed.currentOrder, null);
+  assert.equal(freed.lastIndependentActionAt, draft.public.clock.currentAt);
+  assert.throws(() => reviseActorAgenda(draft, "ghost", { goal: "a", fear: "b" }), /ghost 不存在/);
 });
 
-void test("agenda helpers reject missing actors and missing agendas", () => {
+void test("knowledge is deduplicated on entry and forgotten by its exact text", () => {
   const draft = createInitialState();
-
-  assert.throws(
-    () =>
-      upsertActorAgenda(draft, {
-        actorId: "ghost",
-        goal: "watch",
-        fear: "light",
-        currentOrder: null,
-        lastIndependentActionAt: null,
-      }),
-    /actor ghost 不存在/,
-  );
-  assert.throws(
-    () => markActorIndependentAction(draft, draft.public.protagonistActorId, null),
-    /actor agenda/,
-  );
-  assert.throws(() => clearActorAgenda(draft, draft.public.protagonistActorId), /不存在/);
-});
-
-void test("upsertActorKnowledgeLens dedupes fact lists and replaces by actor", () => {
-  const draft = createInitialState();
-
-  const lens = upsertActorKnowledgeLens(draft, {
-    actorId: draft.public.protagonistActorId,
-    knows: ["school gate", " school gate "],
-    suspects: ["tail"],
-    falseBeliefs: [],
-    forbiddenKnowledge: ["hidden true name"],
-  });
-
-  assert.deepEqual(lens.knows, ["school gate"]);
-  assert.deepEqual(
-    draft.secrets.actorStates[draft.public.protagonistActorId]?.knowledgeLens?.forbiddenKnowledge,
-    ["hidden true name"],
-  );
-
-  upsertActorKnowledgeLens(draft, {
-    actorId: draft.public.protagonistActorId,
-    knows: ["new fact"],
-    suspects: [],
-    falseBeliefs: [],
-    forbiddenKnowledge: [],
-  });
-
-  assert.equal(Object.keys(draft.secrets.actorStates).length, 1);
-  assert.deepEqual(
-    draft.secrets.actorStates[draft.public.protagonistActorId]?.knowledgeLens?.knows,
-    ["new fact"],
-  );
-});
-
-void test("recordActorKnowledgeFact auto-creates a lens and removes exact facts", () => {
-  const draft = createInitialState();
-
-  recordActorKnowledgeFact(
-    draft,
-    draft.public.protagonistActorId,
-    "suspects",
+  const actorId = draft.public.protagonistActorId;
+  recordActorKnowledgeFact(draft, actorId, "suspects", "someone is watching");
+  recordActorKnowledgeFact(draft, actorId, "suspects", " someone is watching ");
+  recordActorKnowledgeFact(draft, actorId, "falseBeliefs", "the road is empty");
+  assert.deepEqual(draft.secrets.actorStates[actorId]?.knowledgeLens?.suspects, [
     "someone is watching",
-  );
-  recordActorKnowledgeFact(
-    draft,
-    draft.public.protagonistActorId,
-    "suspects",
-    "someone is watching",
-  );
-  recordActorKnowledgeFact(
-    draft,
-    draft.public.protagonistActorId,
-    "falseBeliefs",
-    "the road is empty",
-  );
+  ]);
 
-  assert.deepEqual(
-    draft.secrets.actorStates[draft.public.protagonistActorId]?.knowledgeLens?.suspects,
-    ["someone is watching"],
-  );
-  assert.deepEqual(
-    draft.secrets.actorStates[draft.public.protagonistActorId]?.knowledgeLens?.falseBeliefs,
-    ["the road is empty"],
-  );
-
-  removeActorKnowledgeFact(
-    draft,
-    draft.public.protagonistActorId,
-    "suspects",
-    "someone is watching",
-  );
-
-  assert.deepEqual(
-    draft.secrets.actorStates[draft.public.protagonistActorId]?.knowledgeLens?.suspects,
-    [],
-  );
-  assert.throws(
-    () =>
-      removeActorKnowledgeFact(
-        draft,
-        draft.public.protagonistActorId,
-        "suspects",
-        "someone is watching",
-      ),
-    /不含该 fact/,
-  );
+  const lens = forgetActorKnowledge(draft, actorId, "the road is empty");
+  assert.deepEqual(lens.falseBeliefs, []);
+  assert.deepEqual(lens.suspects, ["someone is watching"]);
+  assert.throws(() => forgetActorKnowledge(draft, actorId, "the road is empty"), /没有这一条/);
 });
 
-void test("clearActorKnowledgeLens removes the actor lens", () => {
+void test("stopTrackingActor clears agenda and knowledge", () => {
   const draft = createInitialState();
-  recordActorKnowledgeFact(draft, draft.public.protagonistActorId, "knows", "the gate is open");
-
-  const removed = clearActorKnowledgeLens(draft, draft.public.protagonistActorId);
-
-  assert.equal(removed.actorId, draft.public.protagonistActorId);
+  const actorId = draft.public.protagonistActorId;
+  recordActorKnowledgeFact(draft, actorId, "knows", "the gate is open");
+  stopTrackingActor(draft, actorId);
   assert.deepEqual(draft.secrets.actorStates, {});
+  assert.throws(() => stopTrackingActor(draft, actorId), /没有需要清除/);
 });

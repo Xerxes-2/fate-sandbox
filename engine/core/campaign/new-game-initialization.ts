@@ -24,7 +24,7 @@ import { setScenePresence, upsertActor } from "../actor/actor.ts";
 import { recordMemory } from "../memory/memory.ts";
 import { getActorSecretSlots } from "../secrets/secret-actor-state.ts";
 import { configureServantSecrets } from "../secrets/secrets.ts";
-import { createInitialState } from "../state/state-store.ts";
+import { createInitialState, IDENTITY_UNFIXED_FACT_ID } from "../state/state-store.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
 
@@ -157,6 +157,8 @@ export function initializeNewGame(
   } else {
     initializeServantProtagonist(draft, input, steps);
   }
+  const { memory } = draft.public;
+  memory.pinnedFacts = memory.pinnedFacts.filter((fact) => fact.id !== IDENTITY_UNFIXED_FACT_ID);
 
   if (input.presence !== undefined) {
     setScenePresence(draft, {

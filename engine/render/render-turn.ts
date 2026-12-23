@@ -2,13 +2,7 @@ import type { LintFinding } from "../audit/lint-rules.ts";
 import type { RenderHistory } from "../session-chronology/session-chronology.ts";
 import type { DirectionPacket, RenderDirectionPacket } from "./packet-schema.ts";
 
-import {
-  findSecretLeaks,
-  lintFinalProse,
-  lintProseLength,
-  minimumProseUnits,
-  proseLengthContextFromPacket,
-} from "../audit/lint-rules.ts";
+import { findSecretLeaks, lintFinalProse } from "../audit/lint-rules.ts";
 
 /**
  * 散文史分层窗口（缓存友好：高低水位滞回，边界只在跨过高水位时
@@ -118,8 +112,7 @@ export function buildRendererMessages(
     JSON.stringify(packet, null, 2),
     "```",
     "",
-    ...buildLengthFloorSection(packet),
-    "npcOmissions, when present, are binding: those present actors are deliberately静置 this turn. Do not give them an active beat; at most reflect the playerSafeNote surface. Never invent actions for them.",
+    "npcOmissions, when present, are binding: those present actors stay inactive this turn. Do not give them an active beat; at most reflect the playerSafeNote surface. Never invent actions for them.",
     "suggestedActions, when present, are UI-only. Do not mention, number, summarize, or paraphrase them in prose; end on endWindow pressure instead.",
     isOpeningScene
       ? "Render the complete story opening under the Opening Scene contract. Treat # Current Player Input as premise and setup, not as dialogue to answer. Output only Chinese body prose."
@@ -154,23 +147,6 @@ function buildRendererNameSection(nameEntries: readonly RendererNameEntry[]): st
   }
   lines.push("");
   return lines;
-}
-
-function buildLengthFloorSection(packet: DirectionPacket): string[] {
-  const context = proseLengthContextFromPacket(packet);
-  if (context === undefined) {
-    return [];
-  }
-  const minimum = minimumProseUnits(context);
-  return [
-    "# Render Length Floor (linted)",
-    "",
-    `Minimum readable units for this turn: ${minimum} 字.`,
-    `Lint context: eventWeight=${context.eventWeight}; resolvedChanges=${context.resolvedChangeCount}; npcStances=${context.npcStanceCount}.`,
-    "This floor is checked before and after the lint retry. Count CJK characters and Latin/number words; punctuation, headings, labels, XML, and Markdown do not help.",
-    "Meet the floor by unfolding real process: player action, every resolvedChange, NPC reaction or silence, body cost, space or object change, and endWindow pressure. Do not pad, summarize, or repeat.",
-    "",
-  ];
 }
 
 function buildTurnDigest(turn: number, packet: RenderDirectionPacket): string {
@@ -215,12 +191,9 @@ export interface ProseLintReport {
 export function lintRenderedProse(
   prose: string,
   unrevealedSecrets: readonly string[],
-  packet?: DirectionPacket,
 ): ProseLintReport {
   const leaks = findSecretLeaks(prose, unrevealedSecrets);
-  const lengthContext = proseLengthContextFromPacket(packet);
-  const lengthFindings = lengthContext === undefined ? [] : lintProseLength(prose, lengthContext);
-  return { findings: [...lintFinalProse(prose), ...lengthFindings, ...leaks], leaks };
+  return { findings: [...lintFinalProse(prose), ...leaks], leaks };
 }
 
 /** 终防线：重试后仍泄漏时遮蔽秘密字符串，保证正文可发而秘密不可读。 */
@@ -241,9 +214,6 @@ export function buildLintRetryMessages(
   firstProse: string,
   findings: readonly LintFinding[],
 ): RendererMessage[] {
-  const rewriteInstruction = findings.some((finding) => finding.ruleId === "underlength-prose")
-    ? "保持事件与对白语义不变，但补足必要过程与篇幅：把玩家行动、每条已结算变化、NPC 反应、空间或物件变化、结尾风险锚写到页面上。不要用空镜、复述、报告句或废话填字数。"
-    : "保持事件、对白语义与篇幅不变。";
   return [
     ...baseMessages,
     { role: "assistant", text: firstProse },
@@ -253,7 +223,7 @@ export function buildLintRetryMessages(
         "你刚才的产出违反了以下输出契约条目，请重写全文修正：",
         ...findings.map((finding) => `- [${finding.ruleId}] ${finding.match}`),
         "",
-        rewriteInstruction,
+        "保持事件、对白语义与篇幅不变。",
         "只输出修正后的正文。",
       ].join("\n"),
     },

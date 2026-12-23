@@ -69,7 +69,6 @@ export type {
 export type {
   BackstageObligation,
   BackstageRun,
-  BackstagePressureState,
   BackstageResolutionOutcome,
   BackstageReviewEntry,
   BackstageTrigger,

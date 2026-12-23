@@ -1,5 +1,3 @@
-import type { Static } from "typebox";
-
 import { Type } from "typebox";
 
 import {
@@ -61,7 +59,7 @@ export const SCHEDULED_EVENT_SCHEMA = Type.Object({
 });
 
 /** 生成后台义务的触发源（v1 可检测核心集） */
-export const BACKSTAGE_TRIGGERS = ["time-advance", "beat-complete", "no-cost-streak"] as const;
+export const BACKSTAGE_TRIGGERS = ["time-advance", "beat-complete"] as const;
 
 export type BackstageTrigger = (typeof BACKSTAGE_TRIGGERS)[number];
 
@@ -92,10 +90,3 @@ export const BACKSTAGE_REVIEW_ENTRY_SCHEMA = Type.Object({
   note: NON_EMPTY_STRING_SCHEMA,
   reviewedAt: ISO_INSTANT_SCHEMA,
 });
-
-/** 后台压力计数：跨回合的连续无代价计数器 */
-export const BACKSTAGE_PRESSURE_STATE_SCHEMA = Type.Object({
-  consecutiveNoCostTurns: Type.Integer({ minimum: 0 }),
-});
-
-export type BackstagePressureState = Static<typeof BACKSTAGE_PRESSURE_STATE_SCHEMA>;

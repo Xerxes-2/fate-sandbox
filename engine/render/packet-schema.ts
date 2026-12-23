@@ -62,8 +62,8 @@ export const RENDER_DIRECTION_PACKET_SCHEMA = Type.Object({
   resolvedChanges: Type.Array(Type.String({ minLength: 1 }), { minItems: 1 }),
   npcStances: Type.Array(NPC_STANCE_SCHEMA),
   /**
-   * binding：重要在场 NPC 本轮不主动行动时的静置声明。每个重要在场 NPC 要么在
-   * npcStances（有主动 beat），要么在 npcOmissions（被明确静置）；渲染器据此保持物理连续性。
+   * binding：重要在场 NPC 本轮不主动行动时的静置声明。可选，只在需要点明
+   * “此人本轮不行动”时使用（例如昏迷、被制住）。
    */
   npcOmissions: Type.Optional(Type.Array(NPC_OMISSION_SCHEMA)),
   /** 建议落点意象（free） */
@@ -102,6 +102,7 @@ export function parseDirectionPacket(value: unknown, fieldName: string): Directi
     throw new Error(`非法 ${fieldName}.needsRender: 必须是布尔值（true=渲染轮，false=直答轮）。`);
   }
   return needsRender
-    ? parseTypeBoxValue(trimmed, fieldName, RENDER_PACKET_VALIDATOR)
+    ? // 没有 NPC 主动行动的回合可以整个省略 npcStances。
+      parseTypeBoxValue({ npcStances: [], ...trimmed }, fieldName, RENDER_PACKET_VALIDATOR)
     : parseTypeBoxValue(trimmed, fieldName, DIRECT_REPLY_VALIDATOR);
 }

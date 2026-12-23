@@ -10,7 +10,6 @@ import {
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 
 import { BACKSTAGE_DIRECTOR_PERSONA } from "../engine/core/backstage/backstage-director-persona.ts";
-import { TIMELINE_SHOWRUNNER_PERSONA } from "../engine/core/showrunner/showrunner-persona.ts";
 import { endsWithSettlementContract } from "../engine/prompt-assembly/injection.ts";
 import { SUBMIT_DIRECTION_PACKET_TOOL } from "../engine/session-chronology/session-chronology.ts";
 import { Game, type ThinkingPlan } from "./game.ts";
@@ -21,7 +20,7 @@ delete process.env["NODE_TEST_CONTEXT"];
 // 上一行也会打开 API 追踪；测试不得改写玩家的 runtime/debug。
 process.env["FATE_DEBUG_API"] = "0";
 
-export type FauxPass = "settlement" | "render" | "digest" | "director" | "showrunner";
+export type FauxPass = "settlement" | "render" | "digest" | "director";
 
 type FauxStep =
   | AssistantMessage
@@ -59,7 +58,6 @@ export function createFauxModels(options: { tokensPerSecond?: number } = {}): Fa
     render: [],
     digest: [],
     director: [],
-    showrunner: [],
   };
   const requests: FauxModels["requests"] = [];
   faux.setResponses(
@@ -179,6 +177,5 @@ function classify(messages: readonly Message[]): FauxPass {
   const text = JSON.stringify(messages);
   const contains = (needle: string): boolean => text.includes(JSON.stringify(needle).slice(1, -1));
   if (contains(BACKSTAGE_DIRECTOR_PERSONA)) return "director";
-  if (contains(TIMELINE_SHOWRUNNER_PERSONA)) return "showrunner";
   return contains("你是叙事存档员") ? "digest" : "render";
 }

@@ -2,21 +2,16 @@
  * 存档叙事纪律审计（backlog #8）。
  *
  * 把「感觉最近 GM 变软了」变成数字：时间推进覆盖率、工具调用分布、
- * get_status 冗余率、连续无代价轮数、输出契约违规、parallel-line 触发命中率、
+ * get_status 冗余率、输出契约违规、parallel-line 触发命中率、
  * backstage 义务账本结算情况（引擎实账）。
  *
  * 全部纯函数：输入是一条分支的回合，输出是结构化报告。
  * CLI 薄壳在 `scripts/audit-session.ts`。
  */
 
-import type { LintFinding, ProseLengthContext } from "./lint-rules.ts";
+import type { LintFinding } from "./lint-rules.ts";
 
-import {
-  findSecretLeaks,
-  lintFinalProse,
-  lintProseLength,
-  proseLengthContextFromPacket,
-} from "./lint-rules.ts";
+import { findSecretLeaks, lintFinalProse } from "./lint-rules.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -160,57 +155,6 @@ export function measureGetStatusUsage(turns: readonly AuditTurn[]): GetStatusUsa
   return { calls, redundant, redundancyRatio: calls === 0 ? 0 : redundant / calls };
 }
 
-/**
- * 代价信号启发式：本轮是否对玩家产生了机械可见的压力/损耗。
- * 覆盖：战斗裁决、伤势/状态恶化、actor 退场、花钱/负债、新增威胁。
- * 纯叙事压力（台词威胁、气氛）不计——这正是要量化的「软」。
- */
-function turnHasCost(turn: AuditTurn): boolean {
-  for (const call of turn.toolCalls) {
-    if (!call.accepted) continue;
-    if (
-      call.name === "resolve_combat_exchange" ||
-      call.name === "update_actor_condition" ||
-      call.name === "retire_actor"
-    ) {
-      return true;
-    }
-    const serialized = JSON.stringify(call.args ?? null);
-    if (call.name === "update_economy" && /"(?:spend-money|add-debt)"/.test(serialized))
-      return true;
-    if (CANONICAL_COMMIT_TOOLS.has(call.name) && serialized.includes('"add-threat"')) return true;
-  }
-  return false;
-}
-
-export interface PressureReport {
-  noCostTurns: number;
-  longestStreak: number;
-  /** 全部无代价连续段长度（>=1） */
-  streaks: number[];
-}
-
-export function measurePressure(turns: readonly AuditTurn[]): PressureReport {
-  const streaks: number[] = [];
-  let run = 0;
-  let noCostTurns = 0;
-  for (const turn of turns) {
-    if (turnHasCost(turn)) {
-      if (run > 0) streaks.push(run);
-      run = 0;
-    } else {
-      noCostTurns += 1;
-      run += 1;
-    }
-  }
-  if (run > 0) streaks.push(run);
-  return {
-    noCostTurns,
-    longestStreak: streaks.reduce((max, s) => Math.max(max, s), 0),
-    streaks,
-  };
-}
-
 export interface LintReport {
   findingsByRule: Record<string, number>;
   turnsWithFindings: number;
@@ -226,10 +170,6 @@ export function measureLint(turns: readonly AuditTurn[]): LintReport {
     const findings: LintFinding[] = [];
     if (turn.finalProse.trim().length > 0) {
       findings.push(...lintFinalProse(turn.finalProse));
-      const lengthContext = proseLengthContextForTurn(turn);
-      if (lengthContext !== undefined) {
-        findings.push(...lintProseLength(turn.finalProse, lengthContext));
-      }
     }
     // 秘密泄漏扫全轮文本：中间叙述泄漏同样致命
     findings.push(
@@ -245,21 +185,7 @@ export function measureLint(turns: readonly AuditTurn[]): LintReport {
   return { findingsByRule, turnsWithFindings, blockFindings };
 }
 
-function proseLengthContextForTurn(turn: AuditTurn): ProseLengthContext | undefined {
-  for (let index = turn.toolCalls.length - 1; index >= 0; index--) {
-    const call = turn.toolCalls[index];
-    if (call?.accepted !== true || call.name !== "submit_direction_packet") {
-      continue;
-    }
-    const context = proseLengthContextFromPacket(call.args);
-    if (context !== undefined) {
-      return context;
-    }
-  }
-  return undefined;
-}
-
-/** parallel-line 触发条件（settlement/tool-policy.md）：>=30min 推进 / beat complete / 连续 2 轮无代价 */
+/** parallel-line 触发条件（settlement/tool-policy.md）：>=30min 推进 / beat complete */
 const PARALLEL_LINE_TRIGGER_MINUTES = 30;
 
 export interface ParallelLineReport {
@@ -283,7 +209,6 @@ export function measureParallelLine(turns: readonly AuditTurn[]): ParallelLineRe
 
   let triggeredTurns = 0;
   let triggeredTurnsWithCall = 0;
-  let noCostRun = 0;
 
   turns.forEach((turn, i) => {
     let elapsed = 0;
@@ -301,9 +226,7 @@ export function measureParallelLine(turns: readonly AuditTurn[]): ParallelLineRe
         beatComplete = true;
       }
     }
-    noCostRun = turnHasCost(turn) ? 0 : noCostRun + 1;
-
-    const triggered = elapsed >= PARALLEL_LINE_TRIGGER_MINUTES || beatComplete || noCostRun >= 2;
+    const triggered = elapsed >= PARALLEL_LINE_TRIGGER_MINUTES || beatComplete;
     if (!triggered) return;
     triggeredTurns += 1;
     if (hasCall[i] === true || hasCall[i + 1] === true) triggeredTurnsWithCall += 1;
@@ -385,7 +308,6 @@ export interface SessionAuditReport {
   timeCoverage: TimeCoverage;
   toolUsage: ToolUsageRow[];
   getStatus: GetStatusUsage;
-  pressure: PressureReport;
   lint: LintReport;
   parallelLine: ParallelLineReport;
   backstageLedger: BackstageLedgerReport;
@@ -397,7 +319,6 @@ export function auditSession({ turns, secrets }: AuditInput): SessionAuditReport
     timeCoverage: measureTimeCoverage(turns),
     toolUsage: measureToolUsage(turns),
     getStatus: measureGetStatusUsage(turns),
-    pressure: measurePressure(turns),
     lint: measureLint(turns),
     parallelLine: measureParallelLine(turns),
     backstageLedger: measureBackstageLedger(secrets),
@@ -433,12 +354,6 @@ export function renderAuditReport(report: SessionAuditReport): string {
   lines.push("");
   lines.push("[get_status]");
   lines.push(`  调用 ${gs.calls} 次，冗余 ${gs.redundant} 次 (${percent(gs.redundancyRatio)})`);
-
-  const pr = report.pressure;
-  lines.push("");
-  lines.push("[压力纪律]");
-  lines.push(`  无代价轮: ${pr.noCostTurns}/${report.turnCount}，最长连续 ${pr.longestStreak}`);
-  if (pr.streaks.length > 0) lines.push(`  连续段分布: ${pr.streaks.join(", ")}`);
 
   const lint = report.lint;
   lines.push("");

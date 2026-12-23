@@ -17,6 +17,5 @@ export function createFakeToolHost(): FakeToolHost {
         return runId;
       },
     },
-    auditor: async () => ({ kind: "failed", reason: "单测没有审计员" }),
   };
 }

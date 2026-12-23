@@ -16,11 +16,7 @@ import type {
  * 随其枚举 tuple 住在 backstage-state-schema.ts。）
  */
 
-export type {
-  BackstagePressureState,
-  BackstageResolutionOutcome,
-  BackstageTrigger,
-} from "./backstage-state-schema.ts";
+export type { BackstageResolutionOutcome, BackstageTrigger } from "./backstage-state-schema.ts";
 
 export type BackstageObligation = Static<typeof BACKSTAGE_OBLIGATION_SCHEMA>;
 export type BackstageReviewEntry = Static<typeof BACKSTAGE_REVIEW_ENTRY_SCHEMA>;

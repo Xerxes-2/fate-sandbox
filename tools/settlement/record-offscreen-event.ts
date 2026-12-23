@@ -3,10 +3,7 @@ import type { ToolResult } from "../runtime/tool-result.ts";
 
 import { Type } from "typebox";
 
-import {
-  resetBackstagePressure,
-  settleOldestBackstageObligation,
-} from "../../engine/core/backstage/backstage-obligation.ts";
+import { settleOldestBackstageObligation } from "../../engine/core/backstage/backstage-obligation.ts";
 import { clearBackstageLine } from "../../engine/core/backstage/backstage-runs.ts";
 import { parseRecordOffscreenEventInput } from "../../engine/core/backstage/offscreen-event-schema.ts";
 import {
@@ -25,7 +22,7 @@ export function recordOffscreenEventTool(params: unknown): ToolResult {
         ...event,
         timeRange: offscreenTimeRange(draft, event.lineId),
       });
-      // 后台进展落地：完成最旧一条未处理义务（若有），并打断 no-cost 连击。
+      // 后台进展落地：完成最旧一条未处理义务（若有）。
       settleOldestBackstageObligation(draft, {
         outcome: "landed",
         reasonCode: "candidate-landed",
@@ -33,7 +30,6 @@ export function recordOffscreenEventTool(params: unknown): ToolResult {
       });
       // 该 line 已有定论：对应的运行（含仍在跑的）不再需要审查。
       clearBackstageLine(draft, event.lineId);
-      resetBackstagePressure(draft);
       return { result };
     },
     details: ({ result }) => ({ result }),

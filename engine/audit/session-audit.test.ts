@@ -9,7 +9,6 @@ import {
   measureGetStatusUsage,
   measureLint,
   measureParallelLine,
-  measurePressure,
   measureTimeCoverage,
   renderAuditReport,
 } from "./session-audit.ts";
@@ -67,22 +66,6 @@ void test("measureGetStatusUsage flags repeat reads without state change", () =>
   assert.equal(usage.redundant, 1);
 });
 
-void test("measurePressure tracks no-cost streaks", () => {
-  const plain = { toolCalls: [commit(ELAPSED_5)] };
-  const pressure = measurePressure(
-    turnsOf(plain, plain, { toolCalls: [call("resolve_combat_exchange")] }, plain),
-  );
-  assert.equal(pressure.noCostTurns, 3);
-  assert.equal(pressure.longestStreak, 2);
-  assert.deepEqual(pressure.streaks, [2, 1]);
-});
-
-void test("add-threat scene event counts as cost", () => {
-  const threat = { kind: "update-scene", event: { kind: "add-threat", threatId: "t" } };
-  const pressure = measurePressure(turnsOf({ toolCalls: [commit(ELAPSED_5, [threat])] }));
-  assert.equal(pressure.noCostTurns, 0);
-});
-
 void test("measureLint reports prose violations and secret leaks", () => {
   const lint = measureLint(
     turnsOf({
@@ -101,23 +84,6 @@ void test("measureLint also scans settlement text the player never saw", () => {
     turnsOf({ settlementText: "幕后，美狄亚冷笑。", unrevealedSecrets: ["美狄亚"] }),
   );
   assert.equal(lint.blockFindings.length, 1);
-});
-
-void test("measureLint reports underlength prose from packet context", () => {
-  const packet = {
-    needsRender: true,
-    playerAction: "玩家行动",
-    eventWeight: "normal",
-    resolvedChanges: ["她抵达门前"],
-    npcStances: [],
-    sensoryAnchors: ["门环冰凉"],
-    endWindow: "门后有动静",
-    canonFacts: [],
-  };
-  const lint = measureLint(
-    turnsOf({ toolCalls: [call("submit_direction_packet", packet)], finalProse: "她抵达门前。" }),
-  );
-  assert.equal(lint.findingsByRule["underlength-prose"], 1);
 });
 
 void test("measureParallelLine computes trigger hit ratio", () => {

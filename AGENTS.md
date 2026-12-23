@@ -10,12 +10,12 @@
 
 核心组成：
 
-- `prompts/`：GM prompt 模块，按 pass 分目录：`settlement/`（system、principles、world-context、input-guide、tool-policy、hard-rules、story-driver、direction-contract）、`render/`（system、protocol、style-rules、style-blacklist、output-contract）、`user/`（本地覆盖层，镜像同构）。
+- `prompts/`：GM prompt 模块，按 pass 分目录：`settlement/`（system、principles、world-context、input-guide、tool-policy、hard-rules、direction-contract）、`render/`（system、protocol、style-rules、output-contract）、`user/`（本地覆盖层，镜像同构）。
 - `skills/start-game/`：新游戏初始化流程机。只负责新游戏/重新开始/创建角色，不负责续局或修档。
 - `engine/core/`：确定性领域引擎。state、scene、actor、servant、economy、memory、secret、offscreen 等逻辑在这里落地。
 - `tools/`：GM 领域事件工具。工具不是状态栏更新器，而是 GM 改变世界的接口。
 - `world-data/`：型月世界数据、lookup 数据、campaign preset、timeline contract。
-- `host/`：pi-durable 宿主。存档与分支、结算请求装配、渲染任务、后台导演/审计、模型接入、HTTP 服务（ADR 0009）。引擎和工具不得反向依赖它。
+- `host/`：pi-durable 宿主。存档与分支、结算请求装配、渲染任务、后台导演、模型接入、HTTP 服务（ADR 0009）。引擎和工具不得反向依赖它。
 - `web/`：浏览器 UI。只能拿到 `host/game-view.ts` 的玩家安全投影。
 - `games/`、`runtime/`：运行产物/本地私有配置，不属于发布内容，不进 git。
 
@@ -201,19 +201,18 @@ type SceneResult =
 
 ## 后台工作进程纪律
 
-后台工作进程是导演组/审计器，不是陪聊 NPC。引擎只定义宿主缝（`BackstageDirector`、`ShowrunnerAuditor`），由 `host/` 实现，不依赖任何子代理框架（理由见 `docs/adr/0005`、`0007`、`0009`）。
+后台工作进程是导演组，不是陪聊 NPC。引擎只定义宿主缝（`BackstageDirector`），由 `host/` 实现，不依赖任何子代理框架（理由见 `docs/adr/0005`、`0009`）。
 
-当前两条后台工作：
+当前只有一条后台工作：
 
 - **后台平行线（异步 hermetic 导演）**：persona/契约住在 engine（`engine/core/backstage/backstage-director-persona.ts`）；`run_parallel_line` 用 `buildBackstageDirectorPrompt` 拼出 hermetic director prompt，并启动一个 durable 后台任务（`host/director-task.ts`，不经主 agent loop、不阻塞，重启后继续），只输出结构化 offscreen 候选，不改 state、不面向玩家写正文。导演结束时由宿主过结构验收，候选写进 session 级的 `BackstageResultDoc`，并自动出现在下一次结算请求的后台账本里；GM 用 `record_offscreen_event` 落地或用 `resolve_backstage_line` 不采用。state 只记启动过哪些 run（`secrets.backstageRuns`，`engine/core/backstage/backstage-runs.ts`）。义务的硬阻断只在导演正在运行时放行，候选一到就恢复；失败、超时、中止都会送达一份失败结果，不算完成义务。
-- **showrunner 审计（同步 hermetic 审计员，ADR 0007）**：世界线/题材审计，检查 drift、hook 滥用、NPC autonomy、world motion、beat closure。persona 住在 engine（`engine/core/showrunner/showrunner-persona.ts`）；`run_showrunner_audit` 拼 persona + typed 输入 + Showrunner Projection（`showrunner-context-block.ts`，引擎内嵌，无任何侧通道/入参改写），在进程内跑一个有限轮审计循环（`host/showrunner.ts`），verdict 过 `TimelineShowrunnerOutput` schema gate 才返回 GM。失败（请求/超时/无输出/结构非法）返回结构化失败，零引擎重试，绝不静默当通过。
 
 硬规则：
 
-- 隔离靠构造上下文，不靠 prompt：导演是一次没有工具、没有对话的模型调用；审计员唯一工具是 `lookup`。不得给它们任何能读写 state 或对话的工具。
-- 它们的输入输出含 hidden-canonical 内容，只能落在 gitignored 的存档里，不得发给浏览器。
-- 输出必须是 bare JSON；回程必须过 engine schema 验收（`parseParallelLineOutput` / `parseShowrunnerOutput`）才能回到 GM 或落地，验收失败只报字段路径、不回流裸文本。
-- 运行失败/超时/无输出不得静默当成成功；导演失败不清 backstage 义务，审计失败不算审计通过。
+- 隔离靠构造上下文，不靠 prompt：导演是一次没有工具、没有对话的模型调用。不得给它任何能读写 state 或对话的工具。
+- 它的输入输出含 hidden-canonical 内容，只能落在 gitignored 的存档里，不得发给浏览器。
+- 输出必须是 bare JSON；回程必须过 engine schema 验收（`parseParallelLineOutput`）才能回到 GM 或落地，验收失败只报字段路径、不回流裸文本。
+- 运行失败/超时/无输出不得静默当成成功；导演失败不清 backstage 义务。
 - 后台事件必须归属到 actor / faction / location / consequence，并给前台一个可行动痕迹；新闻、巡逻、门响、信件不能替代事件本体。
 
 ---
@@ -489,14 +488,14 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 
 ## 修改提示词 / 数据 / 引擎时的规则
 
-- **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进纪律在 `story-driver.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`。不要把所有规则塞进 system 层。
+- **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进原则在 `principles.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`。不要把所有规则塞进 system 层。
 - **改 `/skill:start-game`** → 它只处理新游戏/重新开始/创建角色，一轮内完成初始化和开场。选项由 Web 表单收集，字段定义在 `engine/prompt-assembly/opening-request.ts`，与 skill 阶段 2 的表格同步。必须保持public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
 - **新增工具** → 在 `tools/registry.ts` 注册；description 写成紧凑的「一行用途 + 使用边界 bullet + 禁区 bullet」，避免「必须调用场景/严禁行为」长清单诱导模型过度推理。工具应是领域事件，不是状态栏 setter。不要在当前工具契约里提旧字段、旧 kind 或旧入口。
 - **模型常犯错** → 先写回归测试或 JSONL 统计复现，再加工具拒绝/领域 invariant/schema 约束/迁移。不要只补 prompt。
 - **改 state 结构** → 同步 initial state + schema；有已发布存档时 bump `GameStateDoc.version` 并新增相邻版本迁移和测试。只允许经迁移后访问新字段，不做运行时 fallback。
 - **查 state 的代码** → 必须处理 `noUncheckedIndexedAccess` 带来的 `| undefined`——每个索引访问都有判空路径。
 - **改 lookup/data** → 保留 canonical fact skeleton，避免复制 wiki prose；不要引入非 TYPE-MOON 材料污染目标世界。
-- **改后台工作进程（director/showrunner）** → 上下文隔离（导演零工具、审计只有 `lookup`）、bare JSON + engine schema 验收、输入输出只落 gitignored 存档、失败不静默这四条必须保留；persona 改动只改 engine 内的 persona 模块。
+- **改后台导演** → 上下文隔离（零工具）、bare JSON + engine schema 验收、输入输出只落 gitignored 存档、失败不静默这四条必须保留；persona 只在 engine 内的 persona 模块里改。
 - **改宿主（`host/`）** → 守住 ADR 0009 的不变量：未注入的结算请求在模型出口被拒；state 与工具结果同一次提交；回合只从 `fate.turn` 记录读（`host/branch.ts`），不从工具调用反推；浏览器只收 `GameView`；宿主测试不得使用 `node --test` 的默认状态槽。
 - **改 release 包** → 跑打包检查，确认不含 `games/`、`runtime/`、`prompts/user/`、`docs/`、`*.test.ts`。
 - **任何改动** → `pnpm typecheck && pnpm lint && pnpm format:check && pnpm test` 全过。

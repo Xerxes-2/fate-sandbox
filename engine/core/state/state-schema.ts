@@ -14,7 +14,6 @@ import {
 import {
   BACKSTAGE_OBLIGATION_SCHEMA,
   BACKSTAGE_RUN_SCHEMA,
-  BACKSTAGE_PRESSURE_STATE_SCHEMA,
   BACKSTAGE_REVIEW_ENTRY_SCHEMA,
   FACTION_CLOCK_SCHEMA,
   OFFSCREEN_EVENT_SCHEMA,
@@ -171,7 +170,6 @@ export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   /** 后台义务的审查记录：candidate 落地 / no-change / blocked 都在此留痕，不污染 public */
   backstageReviewLog: Type.Array(BACKSTAGE_REVIEW_ENTRY_SCHEMA),
   /** 后台压力计数：跨回合的连续无代价计数器 */
-  backstagePressure: BACKSTAGE_PRESSURE_STATE_SCHEMA,
   /**
    * 已启动、尚无定论的后台导演运行。结果由宿主按 runId 送达；候选到达后，落地或不采用
    * 才会清除这一条，已产出的候选不会静默丢失。

@@ -25,14 +25,10 @@ import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
 
 /** 单轮时间推进达到此分钟数即触发后台推进义务。沿用 audit 阈值。 */
 export const BACKSTAGE_BIG_TIME_ADVANCE_MINUTES = 30;
-/** 连续无代价 canonical turn 达到此数即触发。 */
-export const BACKSTAGE_NO_COST_STREAK_LIMIT = 2;
 
 export interface CanonicalTurnBackstageInput {
   /** 本轮推进的游戏内分钟数 */
   elapsedMinutes: number;
-  /** 本轮是否产生机械代价（伤势/资源/威胁/记忆等），用于打断 no-cost 连击 */
-  hasCost: boolean;
   /** 本轮是否是 beat 收口（commit_turn 里的 complete-beat scene 子事件） */
   beatBoundary: boolean;
 }
@@ -63,29 +59,19 @@ function formatUndecidedCandidates(lineIds: readonly string[]): string {
 }
 
 /**
- * canonical turn 收尾记账：更新 no-cost 连击计数，命中触发器则生成一条义务。
+ * canonical turn 收尾记账：命中触发器则生成一条义务。
  * 已有未完成义务时不再叠加（同一时刻至多一条待办）。
  */
 export function recordCanonicalTurnForBackstage(
   draft: State,
   input: CanonicalTurnBackstageInput,
 ): BackstageObligation | null {
-  const pressure = draft.secrets.backstagePressure;
-  if (input.hasCost || input.beatBoundary) {
-    pressure.consecutiveNoCostTurns = 0;
-  } else {
-    pressure.consecutiveNoCostTurns += 1;
-  }
-
   const bigTimeAdvance = input.elapsedMinutes >= BACKSTAGE_BIG_TIME_ADVANCE_MINUTES;
-  const noCostStreak = pressure.consecutiveNoCostTurns >= BACKSTAGE_NO_COST_STREAK_LIMIT;
   const trigger: BackstageTrigger | null = input.beatBoundary
     ? "beat-complete"
     : bigTimeAdvance
       ? "time-advance"
-      : noCostStreak
-        ? "no-cost-streak"
-        : null;
+      : null;
   if (trigger === null) {
     return null;
   }
@@ -100,8 +86,6 @@ export function recordCanonicalTurnForBackstage(
     createdAt: draft.public.clock.currentAt,
   };
   draft.secrets.backstageObligations.push(obligation);
-  // 生成后立即清零连击，避免义务尚未处理时再次命中 no-cost-streak。
-  pressure.consecutiveNoCostTurns = 0;
   return obligation;
 }
 
@@ -112,7 +96,7 @@ export interface BackstageResolutionInput {
 }
 
 /**
- * 完成最旧的一条未处理义务（FIFO），写入审查记录，并重置 no-cost 连击。
+ * 完成最旧的一条未处理义务（FIFO），写入审查记录。
  * 没有未处理义务时返回 undefined（调用方决定是否报错）。
  */
 export function settleOldestBackstageObligation(
@@ -131,13 +115,7 @@ export function settleOldestBackstageObligation(
     note: assertNonEmptyString(input.note, "note"),
     reviewedAt: draft.public.clock.currentAt,
   });
-  draft.secrets.backstagePressure.consecutiveNoCostTurns = 0;
   return settled;
-}
-
-/** 后台进展打断 no-cost 连击（落地任何 offscreen 事件时调用）。 */
-export function resetBackstagePressure(draft: State): void {
-  draft.secrets.backstagePressure.consecutiveNoCostTurns = 0;
 }
 
 function formatTriggerSummary(
@@ -149,8 +127,6 @@ function formatTriggerSummary(
       return "Scene Beat 收口：后台世界线应同步推进一次。";
     case "time-advance":
       return `本轮推进 ${input.elapsedMinutes} 分钟（≥${BACKSTAGE_BIG_TIME_ADVANCE_MINUTES}）：后台世界线应同步推进一次。`;
-    case "no-cost-streak":
-      return `连续 ${BACKSTAGE_NO_COST_STREAK_LIMIT} 轮无机械代价：后台敌对进展应介入一次。`;
     default:
       return "后台世界线应推进一次。";
   }

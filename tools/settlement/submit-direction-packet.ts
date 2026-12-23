@@ -102,13 +102,13 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
           wants: Type.String({ description: "本轮驱动其主动行为的欲望" }),
           move: Type.String({
             description:
-              "binding：本轮该 NPC 为追求 wants 而主动说出/做出的一个具体行为（一句台词/一个要求/一个肢体动作）；哪怕过场轮也要有。必须是该 NPC 自己的主动 beat，不是对玩家/环境的被动反应；缺位会让该 NPC 被渲染成被动布景",
+              "binding：本轮该 NPC 为追求 wants 而主动说出/做出的一个具体行为（一句台词/一个要求/一个肢体动作），不是对玩家或环境的被动反应",
           }),
           refusesToSay: Type.String({
             description: "绝不说出口的话题；只描述拒说什么，严禁写入秘密本体",
           }),
         }),
-        { description: "player-safe：在场重要 NPC 每人一条主动 beat（叙事轮必填，可为空数组）" },
+        { description: "player-safe：本轮真正有所行动的在场 NPC（叙事轮必填，可为空数组）" },
       ),
     ),
     npcOmissions: Type.Optional(
@@ -125,7 +125,7 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
         }),
         {
           description:
-            "binding：重要在场 NPC 若本轮不主动行动，必须在此明确静置（reasonCode + playerSafeNote），否则会被渲染成被动布景",
+            "可选，binding：需要向渲染器点明某个在场 NPC 本轮不行动时才写（例如昏迷、被制住）",
         },
       ),
     ),

@@ -169,6 +169,23 @@ void test("inventory markdown only lists player-known tracked items", () => {
   assert.equal(brief.includes("禁断的圣遗物"), false);
 });
 
+void test("funds carry the campaign currency in both the brief and the player panel", () => {
+  const publicState = createInitialState().public;
+  const cases = [
+    ["JPY", "随身现金", "50,000 日元"],
+    ["USD", "随身现金", "50,000 美元"],
+    ["custom", "随身现金（英镑）", "50,000"],
+  ] as const;
+  for (const [currency, label, money] of cases) {
+    const [purse] = publicState.economy.accessibleFunds;
+    assert.ok(purse);
+    purse.label = label;
+    publicState.economy.currency = currency;
+    assert.ok(buildGmBrief(publicState).includes(`资源：${label} ${money}；`));
+    assert.ok(buildInventoryMarkdown(publicState).split("\n").includes(`- ${label}：${money}`));
+  }
+});
+
 void test("inventory markdown reports placeholders for empty funds and items", () => {
   const draft = createInitialState();
   const publicState = draft.public;

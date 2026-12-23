@@ -25,7 +25,6 @@ function turns(total: number): PastTurn[] {
     return {
       inputText,
       settled: settledTurn({ turnId: `t${index}`, playerInput: inputText }, packet, undefined),
-      retainedResults: [],
     };
   });
 }
@@ -46,18 +45,12 @@ void test("each past turn is its input plus one capsule", () => {
   assert.match(history.messages[1]?.text ?? "", /行动01→ 变化01/);
 });
 
-void test("an unsettled turn says so and retained results follow their capsule", () => {
+void test("an unsettled turn says so without breaking the next turn", () => {
   const [settled] = turns(1);
   assert.ok(settled);
-  const history = buildSettlementHistory(
-    [
-      { inputText: "失败的一轮", retainedResults: [] },
-      { ...settled, retainedResults: ["审计结论"] },
-    ],
-    Infinity,
-  );
+  const history = buildSettlementHistory([{ inputText: "失败的一轮" }, settled], Infinity);
   assert.match(history.messages[1]?.text ?? "", /没有完成/);
-  assert.match(history.messages[3]?.text ?? "", /变化01[\s\S]*审计结论$/);
+  assert.match(history.messages[3]?.text ?? "", /变化01/);
 });
 
 void test("folding indexes exactly the dropped turns", () => {

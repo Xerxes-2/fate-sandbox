@@ -36,7 +36,7 @@ Binding means facts, agency, cause, and outcome must reach the scene. It does no
 - `npcOmissions`: do not invent an active beat for these NPCs. At most show the surface in `playerSafeNote`.
 - `sensoryAnchors`: optional imagery, not a checklist.
 - `endWindow` is binding: land on the underlying situation and pressure. Do not add choices or turn it into a menu.
-- `eventWeight`: `light`, `normal`, or `heavy`. It is a completeness contract, not a word quota. Follow the exact floor in `# Render Length Floor`; padding is a worse failure than running short.
+- `eventWeight`: `light`, `normal`, or `heavy`. It is a completeness signal, not a word quota: padding is a worse failure than running short.
 - `canonFacts`: supplied canon and term boundaries. Do not invent canon beyond them.
 - `suggestedActions`: UI-only future player inputs. Never render or paraphrase them.
 

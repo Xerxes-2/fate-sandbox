@@ -13,7 +13,6 @@
 
 import type { ParallelLineOutput, State } from "../state/state.ts";
 
-import { BACKSTAGE_NO_COST_STREAK_LIMIT } from "./backstage-obligation.ts";
 import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
 import { collectBackstageDueNotices } from "./faction-clock.ts";
 import { undisclosedNames, undisclosedOffscreenFacts } from "./offscreen-knowledge.ts";
@@ -24,7 +23,6 @@ const UNDISCLOSED_FACT_LIMIT = 12;
 export function buildBackstageGmBrief(state: State, results: BackstageResults): string {
   const obligations = state.secrets.backstageObligations;
   const { running, ready, failed } = groupBackstageRuns(state, results);
-  const streak = state.secrets.backstagePressure.consecutiveNoCostTurns;
   const clocks = state.secrets.factionClocks;
   const scheduledEvents = state.secrets.scheduledEvents;
 
@@ -85,15 +83,8 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
     }
   }
 
-  // 无义务但 no-cost 连击临近阈值：提前预警，GM 可主动起一条后台线避免被自动义务硬推。
-  if (obligations.length === 0 && streak >= BACKSTAGE_NO_COST_STREAK_LIMIT - 1) {
-    lines.push(
-      `后台压力：已连续 ${streak} 个 no-cost 回合（阈值 ${BACKSTAGE_NO_COST_STREAK_LIMIT}，命中即自动生成后台推进义务）。`,
-    );
-  }
-
   if (lines.length === 0) {
-    return "后台平行线账本：当前无未清义务、无进行中的导演、压力正常。需要时用 run_parallel_line 起一条后台线。";
+    return "后台平行线账本：当前无未清义务、无进行中的导演。需要时用 run_parallel_line 起一条后台线。";
   }
 
   return lines.join("\n");

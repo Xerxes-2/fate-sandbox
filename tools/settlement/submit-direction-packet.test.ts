@@ -152,51 +152,10 @@ void test("submitDirectionPacketTool rejects a stance for an off-scene actor", (
   assert.throws(() => submitDirectionPacketTool(RENDER_PACKET), /指向不在场的 actor：saber_shiki/u);
 });
 
-void test("submitDirectionPacketTool requires important present NPCs to be covered", () => {
+void test("submitDirectionPacketTool lets present NPCs go unmentioned", () => {
   seedHiddenTrueName("两仪式");
-  const draft = cloneState();
-  // 给 saber 加 agenda → 成为重要在场 NPC，必须被 stance 或 omission 覆盖。
-  const saberForCoverage = draft.secrets.actorStates["saber_shiki"];
-  assert.ok(saberForCoverage);
-  saberForCoverage.agenda = {
-    actorId: "saber_shiki",
-    goal: "护住御主",
-    fear: "御主死亡",
-    currentOrder: null,
-    lastIndependentActionAt: null,
-  };
-  commitState(draft);
-  assert.throws(
-    () => submitDirectionPacketTool({ ...RENDER_PACKET, npcStances: [] }),
-    /重要在场 NPC 未被覆盖：saber_shiki/u,
-  );
-});
-
-void test("submitDirectionPacketTool accepts an important NPC covered by an omission", () => {
-  seedHiddenTrueName("两仪式");
-  const draft = cloneState();
-  const saberForOmission = draft.secrets.actorStates["saber_shiki"];
-  assert.ok(saberForOmission);
-  saberForOmission.agenda = {
-    actorId: "saber_shiki",
-    goal: "护住御主",
-    fear: "御主死亡",
-    currentOrder: null,
-    lastIndependentActionAt: null,
-  };
-  commitState(draft);
-  const result = submitDirectionPacketTool({
-    ...RENDER_PACKET,
-    npcStances: [],
-    npcOmissions: [
-      {
-        actorId: "saber_shiki",
-        reasonCode: "watching-silently",
-        playerSafeNote: "站在半步之外冷眼旁观，未出手",
-      },
-    ],
-  });
-  assert.equal(result.terminate, true);
+  const { npcStances: _omitted, ...withoutStances } = RENDER_PACKET;
+  assert.equal(submitDirectionPacketTool(withoutStances).terminate, true);
 });
 
 void test("submitDirectionPacketTool rejects an actor in both stance and omission", () => {

@@ -16,28 +16,6 @@ import { commitTurnEventsToolSchema } from "./commit-turn-tool-schema.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 import { timePolicySchema } from "./time-policy-tool-schema.ts";
 
-// 本轮是否产生机械代价：用于打断后台 no-cost 连击。可检测核心集。
-const COST_EVENT_KINDS = new Set(["actor-condition", "economy", "servant-form"]);
-function turnHasCost(events: readonly TurnCommitEvent[]): boolean {
-  return events.some((event) => {
-    if (COST_EVENT_KINDS.has(event.kind)) {
-      return true;
-    }
-    if (
-      event.kind === "scene" &&
-      (event.event.kind === "add-threat" ||
-        // beat 转换是有代价的 canonical 动作
-        event.event.kind === "begin-beat" ||
-        event.event.kind === "complete-beat")
-    ) {
-      return true;
-    }
-    // memory 中只有 record-major-event 才计入 cost（重大事件=有代价）；
-    // record-daily-event 等轻量笔记不算机械动作。
-    return event.kind === "memory" && event.event.kind === "record-major-event";
-  });
-}
-
 // complete-beat 事件就是 beat 边界信号。
 function turnHasBeatBoundary(events: readonly TurnCommitEvent[]): boolean {
   return events.some((event) => event.kind === "scene" && event.event.kind === "complete-beat");
@@ -54,7 +32,6 @@ export function commitTurnTool(params: unknown): ToolResult {
       const result = commitTurn(draft, input);
       recordCanonicalTurnForBackstage(draft, {
         elapsedMinutes: input.time.elapsedMinutes,
-        hasCost: turnHasCost(input.events),
         beatBoundary: turnHasBeatBoundary(input.events),
       });
       return result;

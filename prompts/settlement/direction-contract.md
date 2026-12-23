@@ -22,18 +22,18 @@ Fields marked `binding` must reach the rendered scene in facts, agency, cause, a
   - The player reads this list verbatim. Never mention beats, objective or threat ids, or other engine terms; opening or closing a beat is not a change the player sees. Include only what the protagonist perceived, did, or was told this turn. Offscreen events, NPC plans, and what someone will do later stay out, even when they are already settled in state.
     - Bad: "the detained technician will tell the takeover team about the back door". The protagonist was not there.
     - Good: "a van with a running generator is parked in the back alley". She can see it.
-- `npcStances` (`player-safe`): one entry per present important NPC who takes an active beat this turn.
+- `npcStances` (`player-safe`): one entry per present NPC who acts on their own initiative this turn. Leave out NPCs who only listen or react; omit the field when nobody does.
   - `stance` is the baseline tone, `wants` the standing desire, and `refusesToSay` the dodged topic, never the secret itself.
-  - `move` (`binding`) is one concrete line, demand, or physical initiative that the NPC uses this turn to pursue `wants`. It must be the NPC's own initiative rather than a reaction to the player or environment. A `move` is required even during quiet transit.
+  - `move` (`binding`) is one concrete line, demand, or physical initiative that the NPC uses this turn to pursue `wants`. It must be the NPC's own initiative rather than a reaction to the player or environment.
   - `move` examples:
     - Bad: "reacts to the danger", "walks carefully to save mana", "watches the corridor". These are reactions or scenery.
     - Bad: "pretends to praise the blade while actually reassessing attack range". Keep the private reason in `wants` or `refusesToSay` instead of pre-explaining it for the renderer.
     - Good: "cuts in over the player to demand a two-minute halt before walking in blind", "tosses out that the steam ahead is thickening, without turning around". These are concrete initiatives the renderer can stage.
-- `npcOmissions` (`binding`, optional): use this field when a present important NPC genuinely does not act this turn.
+- `npcOmissions` (`binding`, optional): use this field only when the renderer must know that a present NPC cannot or will not act, such as someone unconscious or restrained.
   - Each entry is `{ actorId, reasonCode, playerSafeNote }`.
   - `reasonCode` must be `unconscious`, `watching-silently`, `blocked-by-threat`, or `not-relevant`.
   - `playerSafeNote` contains only the player-perceivable surface, such as "stands silent by the door", never the secret itself.
-  - Every present important NPC must appear in either `npcStances` or `npcOmissions`, but not both. Each `actorId` must exist and be present in the current scene. Establish remote, phone, or dream presence with `set_scene_presence` first.
+  - An NPC cannot appear in both `npcStances` and `npcOmissions`. Each `actorId` must exist and be present in the current scene. Establish remote, phone, or dream presence with `set_scene_presence` first.
 - `sensoryAnchors` (`free`): 3 to 5 image anchors such as sound, temperature, distance, object, or posture.
 - `endWindow` (`binding`): the new actionable situation where the scene stops for the player character. Write one pressure, opening, challenge, exposed clue, formation change, route change, or cost. Do not enumerate options or phrase it as A versus B. Candidate actions belong only in `suggestedActions`; the tool rejects menu-shaped `endWindow` text.
 - `eventWeight`: use `light` for pure transitions or simple confirmations, `normal` by default, and `heavy` for battles, major revelations, or relationship turns needing full process. This is a scene-completeness signal, not a word quota.
@@ -44,6 +44,4 @@ Fields marked `binding` must reach the rendered scene in facts, agency, cause, a
 
 ## Quality floor
 
-The packet is the renderer's only current-turn input. Missing settled changes disappear from the player's scene. A vague, reactive, or environment-driven `move` ("reacts to the danger", "walks carefully", "stays alert") makes the NPC inert; write a concrete agenda-driven act. A present important NPC who truly stays out of the action this turn goes in `npcOmissions`, not silently dropped. Missing `canonFacts` makes the renderer guess canon.
-
-The tool defines a "present important NPC" as an on-scene non-protagonist actor who has an impression card, appears in a relationship signal, is an ally, or has a secret agenda. Coverage is enforced for exactly that set.
+The packet is the renderer's only current-turn input. Missing settled changes disappear from the player's scene. A vague `move` ("reacts to the danger", "stays alert") makes the NPC inert; write a concrete act or leave the NPC out. Missing `canonFacts` makes the renderer guess canon.

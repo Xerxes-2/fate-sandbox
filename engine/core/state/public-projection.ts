@@ -2,6 +2,7 @@ import type { PublicGameState } from "./state.ts";
 
 import { actorDisplayName } from "../actor/actor-display.ts";
 import { recentPlayerKnownRelationshipSignals } from "../actor/relationship-signal.ts";
+import { formatMoney } from "../economy/format-money.ts";
 import { formatHookLedger } from "../memory/hooks.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 
@@ -208,13 +209,16 @@ function formatAllies(publicState: PublicGameState): string {
 }
 
 function formatGmBriefFunds(publicState: PublicGameState): string {
-  const total = publicState.economy.accessibleFunds.reduce((sum, purse) => sum + purse.amount, 0);
+  const { accessibleFunds, currency } = publicState.economy;
+  const funds = accessibleFunds.map(
+    (purse) => `${purse.label} ${formatMoney(purse.amount, currency)}`,
+  );
   const keyItems = Object.values(publicState.trackedItems)
     .filter((item) => item.visibility === "player-known")
     .map((item) => item.label)
     .slice(0, 5);
   const itemText = keyItems.length === 0 ? "无关键物品" : `关键物品：${keyItems.join("、")}`;
-  return `可访问资金 ${total.toLocaleString()} 円；${itemText}`;
+  return `${funds.length === 0 ? "无可访问资金" : funds.join("、")}；${itemText}`;
 }
 
 function formatCondition(
@@ -261,10 +265,7 @@ function formatFunds(publicState: PublicGameState): string {
     return "- 无可访问资金";
   }
   return publicState.economy.accessibleFunds
-    .map(
-      (purse) =>
-        `- ${purse.label}：${purse.amount.toLocaleString()} ${publicState.economy.currency}`,
-    )
+    .map((purse) => `- ${purse.label}：${formatMoney(purse.amount, publicState.economy.currency)}`)
     .join("\n");
 }
 

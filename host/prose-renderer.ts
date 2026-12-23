@@ -66,14 +66,14 @@ export async function renderProse(input: RenderPassInput): Promise<RenderedProse
     streamProse(input, settings, systemPrompt, draftMessages, label, secrets);
 
   let draft = await draftProse(messages, "渲染正文");
-  let report = lintRenderedProse(draft, secrets, input.packet);
+  let report = lintRenderedProse(draft, secrets);
   for (let retry = 1; report.findings.length > 0 && retry <= settings.lintRetries; retry++) {
     // oxlint-disable-next-line no-await-in-loop -- 每次返工都依赖上一稿的 lint 结果。
     draft = await draftProse(
       buildLintRetryMessages(messages, draft, report.findings),
       `文风返工 ${retry}/${settings.lintRetries}`,
     );
-    report = lintRenderedProse(draft, secrets, input.packet);
+    report = lintRenderedProse(draft, secrets);
   }
 
   const lintRuleIds = report.findings.map((finding) => finding.ruleId);

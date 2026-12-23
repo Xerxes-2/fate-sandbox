@@ -13,8 +13,6 @@ export interface PastTurn {
   inputText: string;
   /** 缺省表示那一轮没有提交 direction packet。 */
   settled?: SettledTurn;
-  /** 需要跨回合保留的工具结果原文。 */
-  retainedResults: readonly string[];
 }
 
 export interface HistoryMessage {
@@ -45,7 +43,7 @@ export function buildSettlementHistory(
       turn.settled === undefined ? UNSETTLED_NOTE : (capsules.get(turn.settled.turnId) ?? "");
     return [
       { role: "user", text: turn.inputText },
-      { role: "assistant", text: [capsule, ...turn.retainedResults].join("\n\n") },
+      { role: "assistant", text: capsule },
     ];
   });
   const firstKept = firstKeptTurn(

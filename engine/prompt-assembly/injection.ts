@@ -248,14 +248,14 @@ function buildPresenceImpressionsText(): string {
     const state = getState();
     const text = formatPresenceImpressionCards(state);
     if (text === null) {
-      return "当前场景没有在场 NPC 印象卡。重要 NPC 入场后用 update_actor_impression 建立印象卡。";
+      return "当前场景没有在场 NPC 印象卡。重要 NPC 入场后用 update_npc 建立印象卡。";
     }
     return [
       "当前在场 NPC 印象卡（由 presence 自动路由）：",
       "",
       text,
       "",
-      "NPC 台词、行动、情绪必须与印象卡一致。重大变化后用 update_actor_impression 更新。",
+      "NPC 台词、行动、情绪必须与印象卡一致。重大变化后用 update_npc 更新。",
       "台词必须复刻「语癖/对话范例」里的用词、断句与语气：一句换个角色说也成立的中性功能台词算失败。宁可说得片面、留白、跳跃，也要是这个角色会说的话。",
     ].join("\n");
   } catch {

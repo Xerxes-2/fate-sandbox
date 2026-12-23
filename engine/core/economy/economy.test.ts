@@ -127,6 +127,7 @@ void test("updateEconomy rejects zero amount changes", () => {
 
 void test("updateEconomy rejects overspending", () => {
   const draft = createInitialState();
+  draft.public.economy.currency = "USD";
 
   assert.throws(
     () =>
@@ -136,7 +137,7 @@ void test("updateEconomy rejects overspending", () => {
         amount: 999999,
         reason: "买下冬木市",
       }),
-    /资金不足/,
+    /资金不足: 随身现金 只有 50,000 美元/,
   );
 });
 

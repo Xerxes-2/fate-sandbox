@@ -23,6 +23,15 @@
 - 后台导演改用简体中文输出。
 - 修复：`runtime/debug` 的调试快照重新按回合清理，测试不再写入该目录。
 - 升级开发工具与间接依赖，去掉用不到的 MCP 组件。
+- 修复：结算简报和资金不足提示把货币写死成日元，非日本世界线的钱会被当成日元花掉；现在按本局币种显示。
+- 修复：开局完成后清掉“玩家角色身份尚未锁定”的占位事实，不再留在记忆和玩家面板里。
+- 移除 showrunner 审计和 `run_showrunner_audit`。
+- 移除“连续两回合无代价就必须推进后台”的触发条件；推进 30 分钟以上或 beat 收口仍会触发。
+- 移除正文最低字数，篇幅由渲染器决定。
+- 正文检查只保留交付包装、伪菜单、格式残留、报告句和泄密；措辞禁词表移除，仍可用 `prompts/user/prose-lint.json` 自定义。
+- 在场 NPC 不再逐个声明行动或静置，`npcOmissions` 改为按需填写。
+- `update_actor_agenda`、`record_actor_knowledge`、`update_actor_impression`、`record_relationship_signal` 合并为 `update_npc`，一次调用整体成功或整体不写入；印象卡和关系记录的存档格式不变。
+- 提示词从约 4.6 万字符压缩到约 2.8 万，删除 `story-driver`、`social-guide`、`style-blacklist` 三个模块。
 - 本轮结算、威胁和目标只写主角能感知的内容，不再透露幕后事件。
 - 移除：TUI 面板与 `/status`、`/reroll`、`/fuck` 等命令，`pi -p` 子进程，pi 包提供的 `web_search` / `fetch_content`，以及对旧 `sessions/*.jsonl` 存档的支持。
 

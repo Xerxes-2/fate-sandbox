@@ -52,17 +52,17 @@ void test("packet contract files agree on eventWeight semantics", () => {
       `render/system.md missing ${weight}`,
     );
   }
-  // 2026-06-12 横评后的语义：eventWeight 是完整度契约而非字数配额。
+  // 2026-06-12 横评后的语义：eventWeight 表示完整度而非字数配额。
   // 结算侧不得重新引入字数指令（模型会据此撑字数）。
   assert.doesNotMatch(
     direction,
     /eventWeight[^\n]*\d{3,}/u,
-    "direction-contract.md: eventWeight 不应携带字数阈值（completeness contract, not word quota）",
+    "direction-contract.md: eventWeight 不应携带字数阈值",
   );
   assert.match(
     renderSystem,
-    /completeness contract, not a word quota/u,
-    "render/system.md: eventWeight 必须声明完整度契约语义",
+    /completeness signal, not a word quota/u,
+    "render/system.md: eventWeight 必须声明完整度语义",
   );
   // 反 padding 条款必须在场
   assert.match(renderSystem, /padding[^\n]*worse failure than running short/u);

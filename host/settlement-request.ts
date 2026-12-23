@@ -1,10 +1,4 @@
-import type {
-  AssistantMessageEventStream,
-  Message,
-  Model,
-  Models,
-  ToolResultMessage,
-} from "@earendil-works/pi-ai";
+import type { AssistantMessageEventStream, Message, Model, Models } from "@earendil-works/pi-ai";
 
 import type { StateSlot } from "../engine/core/state/state-store.ts";
 
@@ -25,7 +19,6 @@ import {
 } from "../engine/prompt-assembly/skill-invocation.ts";
 import { stripLeakedSettlementProse } from "../engine/render/settlement-prose-firewall.ts";
 import { deliveredNarrativeTurns } from "../engine/session-chronology/session-chronology.ts";
-import { RETAINED_RESULT_TOOLS } from "../tools/registry.ts";
 import { type PlayerTurn, settledTurns } from "./branch.ts";
 import { modelMessage } from "./model-text.ts";
 
@@ -70,7 +63,6 @@ export function buildSettlementRequest(input: SettlementRequestInput): Message[]
 }
 
 function pastTurns(turns: readonly PlayerTurn[], hasInitializedState: boolean): PastTurn[] {
-  const retained = latestRetainedResults(turns);
   return turns.map((turn) => {
     const skill = parseSkillInvocation(turn.inputText);
     return {
@@ -80,36 +72,8 @@ function pastTurns(turns: readonly PlayerTurn[], hasInitializedState: boolean): 
           ? turn.inputText
           : formatCompletedSkillInvocation(skill),
       ...(turn.settlement === undefined ? {} : { settled: turn.settlement.turn }),
-      retainedResults: retained.get(turn) ?? [],
     };
   });
-}
-
-function latestRetainedResults(
-  turns: readonly PlayerTurn[],
-): ReadonlyMap<PlayerTurn, readonly string[]> {
-  const latest = new Map<string, { turn: PlayerTurn; result: ToolResultMessage }>();
-  for (const turn of turns) {
-    for (const entry of turn.entries) {
-      const message = entry.model?.[0];
-      if (
-        message?.role === "toolResult" &&
-        !message.isError &&
-        RETAINED_RESULT_TOOLS.has(message.toolName)
-      ) {
-        latest.set(message.toolName, { turn, result: message });
-      }
-    }
-  }
-  const byTurn = new Map<PlayerTurn, string[]>();
-  for (const [toolName, { turn, result }] of latest) {
-    const text = result.content.flatMap((part) => (part.type === "text" ? [part.text] : []));
-    byTurn.set(turn, [
-      ...(byTurn.get(turn) ?? []),
-      [`[最近一次 ${toolName} 结果]`, ...text].join("\n"),
-    ]);
-  }
-  return byTurn;
 }
 
 /**

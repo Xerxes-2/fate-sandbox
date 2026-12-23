@@ -34,10 +34,9 @@ import { type EntryReader, readBranch, readTurns } from "./branch.ts";
 import { createBackstageDirector, createDirectorTask } from "./director-task.ts";
 import { GameStateDoc, TurnEntry, writeGameState } from "./documents.ts";
 import { toJsonObject } from "./json.ts";
-import { agentReasoning, requireModel } from "./model-text.ts";
+import { requireModel } from "./model-text.ts";
 import { createDigestTask, createRenderTask, type RenderTask } from "./render-task.ts";
 import { buildSettlementRequest } from "./settlement-request.ts";
-import { createShowrunnerAuditor } from "./showrunner.ts";
 import { StateSlots } from "./state-slots.ts";
 
 /** 历史预算按字符算；中文正文约一字一 token，JSON 参数更省，取窗口的四成留足余量。 */
@@ -58,7 +57,7 @@ const ToolOutcomeDoc = defineDoc<{ outcome: JsonValue }>({
 });
 
 export interface FateExtensionHost {
-  /** 未加结算闸门的原始模型集合；渲染、导演、审计与摘要使用。 */
+  /** 未加结算闸门的原始模型集合；渲染、导演与摘要使用。 */
   models: Models;
   /** 注册能绕过领域规则的修档工具；默认关闭。 */
   debugTools: boolean;
@@ -87,15 +86,9 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     api: ToolExecutionApi,
     context: Context,
   ): Promise<ToolResult> => {
-    const agent = await api.agent(context);
     return definition.execute(args, {
       signal: context.abortSignal ?? new AbortController().signal,
       backstage: createBackstageDirector(directorTask, api, context),
-      auditor: createShowrunnerAuditor({
-        models: host.models,
-        model: requireModel(host.models, agent.model),
-        reasoning: agentReasoning(agent),
-      }),
     });
   };
 

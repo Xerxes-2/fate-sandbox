@@ -36,21 +36,13 @@ void test("open obligations are surfaced with the hard-block warning", () => {
   const state = createInitialState();
   state.secrets.backstageObligations.push({
     id: "ob-1",
-    trigger: "no-cost-streak",
-    summary: "连续 2 个 no-cost 回合：推进一条后台平行线。",
+    trigger: "time-advance",
+    summary: "本轮推进 45 分钟：推进一条后台平行线。",
     createdAt: state.public.clock.currentAt,
   });
   const brief = buildBackstageGmBrief(state, new Map());
   assert.match(brief, /未完成后台义务 1 条/);
   assert.match(brief, /硬阻断/);
-});
-
-void test("no-cost streak nearing the threshold raises an early pressure warning", () => {
-  const state = createInitialState();
-  state.secrets.backstagePressure.consecutiveNoCostTurns = 1;
-  const brief = buildBackstageGmBrief(state, new Map());
-  assert.match(brief, /后台压力/);
-  assert.match(brief, /阈值 2/);
 });
 
 void test("faction clocks and scheduled events remain discoverable without tool receipts", () => {

@@ -47,6 +47,7 @@ void describe("initializeNewGame", () => {
       state.public.memory.pinnedFacts.some((fact) => fact.text === "你不知道圣杯战争规则。"),
       true,
     );
+    assert.ok(!state.public.memory.pinnedFacts.some((fact) => fact.text.includes("身份尚未锁定")));
   });
 
   void it("initializes servant protagonist secrets without revealing true name publicly", () => {

@@ -9,6 +9,8 @@ import { generateSeed } from "../utils/seeded-rng.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 import { parseStateSchema } from "./state-schema.ts";
 
+/** 开局前的占位事实；身份锁定后由 initializeNewGame 清掉。 */
+export const IDENTITY_UNFIXED_FACT_ID = "fact-opening-identity-unfixed";
 const INITIAL_CURRENT_TIME = "2004-01-30T07:00:00.000Z";
 const INITIAL_PLAYER_ACTOR_ID = "actor-1";
 const ACTOR_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
@@ -157,7 +159,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       memory: {
         pinnedFacts: [
           {
-            id: "fact-opening-identity-unfixed",
+            id: IDENTITY_UNFIXED_FACT_ID,
             scope: "protagonist",
             subject: actorId,
             text: "玩家角色身份尚未锁定；不得默认是御主、普通人或从者。",
@@ -185,7 +187,6 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       relationshipSignals: [],
       backstageObligations: [],
       backstageReviewLog: [],
-      backstagePressure: { consecutiveNoCostTurns: 0 },
       backstageRuns: [],
     },
   };

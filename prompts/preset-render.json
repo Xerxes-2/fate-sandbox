@@ -10,14 +10,6 @@
       "source": "prompts/render/style-rules.md"
     },
     {
-      "id": "style-blacklist",
-      "enabled": true,
-      "slot": "pre-history",
-      "priority": 20,
-      "header": "style_blacklist",
-      "source": "prompts/render/style-blacklist.md"
-    },
-    {
       "id": "render-protocol",
       "enabled": true,
       "slot": "pre-history",

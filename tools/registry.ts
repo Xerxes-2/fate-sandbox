@@ -13,23 +13,19 @@ import { initializeNewGameToolDefinition } from "./settlement/initialize-new-gam
 import { manageFactionClockToolDefinition } from "./settlement/manage-faction-clock.ts";
 import { privateResolveToolDefinition } from "./settlement/private-resolve.ts";
 import { recallMemoryToolDefinition } from "./settlement/recall-memory.ts";
-import { recordActorKnowledgeToolDefinition } from "./settlement/record-actor-knowledge.ts";
 import { recordMemoryToolDefinition } from "./settlement/record-memory.ts";
 import { recordOffscreenEventToolDefinition } from "./settlement/record-offscreen-event.ts";
-import { recordRelationshipSignalToolDefinition } from "./settlement/record-relationship-signal.ts";
 import { resolveBackstageLineToolDefinition } from "./settlement/resolve-backstage-line.ts";
 import { resolveCombatExchangeToolDefinition } from "./settlement/resolve-combat-exchange.ts";
 import { retireActorToolDefinition } from "./settlement/retire-actor.ts";
 import { revealSecretToolDefinition } from "./settlement/reveal-secret.ts";
 import { runParallelLineToolDefinition } from "./settlement/run-parallel-line.ts";
-import { runShowrunnerAuditToolDefinition } from "./settlement/run-showrunner-audit.ts";
 import { setScenePresenceToolDefinition } from "./settlement/set-scene-presence.ts";
 import { submitDirectionPacketToolDefinition } from "./settlement/submit-direction-packet.ts";
-import { updateActorAgendaToolDefinition } from "./settlement/update-actor-agenda.ts";
 import { updateActorConditionToolDefinition } from "./settlement/update-actor-condition.ts";
-import { updateActorImpressionToolDefinition } from "./settlement/update-actor-impression.ts";
 import { updateEconomyToolDefinition } from "./settlement/update-economy.ts";
 import { updateHookToolDefinition } from "./settlement/update-hook.ts";
+import { updateNpcToolDefinition } from "./settlement/update-npc.ts";
 import { updateServantFormToolDefinition } from "./settlement/update-servant-form.ts";
 import { upsertActorToolDefinition } from "./settlement/upsert-actor.ts";
 
@@ -44,11 +40,8 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   discloseOffscreenFactToolDefinition,
   manageFactionClockToolDefinition,
   retireActorToolDefinition,
-  updateActorAgendaToolDefinition,
-  recordActorKnowledgeToolDefinition,
-  recordRelationshipSignalToolDefinition,
   recallMemoryToolDefinition,
-  updateActorImpressionToolDefinition,
+  updateNpcToolDefinition,
   updateActorConditionToolDefinition,
   setScenePresenceToolDefinition,
   upsertActorToolDefinition,
@@ -57,7 +50,6 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   revealSecretToolDefinition,
   resolveCombatExchangeToolDefinition,
   runParallelLineToolDefinition,
-  runShowrunnerAuditToolDefinition,
   resolveBackstageLineToolDefinition,
   privateResolveToolDefinition,
   submitDirectionPacketToolDefinition,
@@ -75,10 +67,3 @@ export const DEBUG_TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   resetStateToolDefinition,
   getStateSchemaToolDefinition,
 ];
-
-/** 最近一次成功结果需要跨回合保留的工具名。 */
-export const RETAINED_RESULT_TOOLS: ReadonlySet<string> = new Set(
-  TOOL_DEFINITIONS.filter((definition) => definition.retainLatestResult === true).map(
-    (definition) => definition.name,
-  ),
-);

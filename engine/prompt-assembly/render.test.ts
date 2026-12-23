@@ -6,7 +6,6 @@ void test("render prompt avoids priming the denied negation pattern", () => {
   const prompts = [
     readFileSync("prompts/render/protocol.md", "utf-8"),
     readFileSync("prompts/render/style-rules.md", "utf-8"),
-    readFileSync("prompts/render/style-blacklist.md", "utf-8"),
     readFileSync("prompts/render/output-contract.md", "utf-8"),
   ];
 
@@ -48,13 +47,4 @@ void test("output contract blocks assistant delivery wrappers", () => {
   assert.match(outputContract, /现在为你写/u);
   assert.match(outputContract, /Markdown dividers/u);
   assert.match(outputContract, /first line must be in-scene/u);
-});
-
-void test("render prompt emphasizes relationship and body rendering", () => {
-  const renderPrompt = readFileSync("prompts/render/protocol.md", "utf-8");
-
-  assert.match(renderPrompt, /Formation and distance/u);
-  assert.match(renderPrompt, /Body cost/u);
-  assert.match(renderPrompt, /Relationship burden/u);
-  assert.match(renderPrompt, /NPC participation/u);
 });

@@ -9,14 +9,12 @@ import { commitTurnTool } from "../tools/settlement/commit-turn.ts";
 import { initializeNewGameTool } from "../tools/settlement/initialize-new-game.ts";
 import { manageFactionClockTool } from "../tools/settlement/manage-faction-clock.ts";
 import { recallMemoryTool } from "../tools/settlement/recall-memory.ts";
-import { recordActorKnowledgeTool } from "../tools/settlement/record-actor-knowledge.ts";
 import { recordOffscreenEventTool } from "../tools/settlement/record-offscreen-event.ts";
-import { recordRelationshipSignalTool } from "../tools/settlement/record-relationship-signal.ts";
 import { resolveCombatExchangeTool } from "../tools/settlement/resolve-combat-exchange.ts";
 import { revealSecretTool } from "../tools/settlement/reveal-secret.ts";
 import { setScenePresenceTool } from "../tools/settlement/set-scene-presence.ts";
-import { updateActorAgendaTool } from "../tools/settlement/update-actor-agenda.ts";
 import { updateHookTool } from "../tools/settlement/update-hook.ts";
+import { updateNpcTool } from "../tools/settlement/update-npc.ts";
 import { upsertActorTool } from "../tools/settlement/upsert-actor.ts";
 
 /**
@@ -244,26 +242,23 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   assert.equal(getState().secrets.factionClocks[0]?.filled, 1);
 
   // ---- NPC 主动性 / 认知边界 / 关系信号 ----
-  updateActorAgendaTool({
-    kind: "upsert",
+  updateNpcTool({
     actorId: "tohsaka-rin",
-    goal: "抢先查明结界改造者",
-    fear: "被教会先手压制",
-    currentOrder: "今晚盯住商店街东口",
-  });
-  recordActorKnowledgeTool({
-    kind: "add-fact",
-    actorId: "tohsaka-rin",
-    category: "suspects",
-    fact: "教会方面有人插手结界",
-  });
-  recordRelationshipSignalTool({
-    actorId: "tohsaka-rin",
-    targetActorId: "fuyuki-student",
-    signal: "解释术式时不自觉放慢了语速",
-    interpretation: "把同行者当成了需要照顾的搭档",
-    boundary: "仍然拒绝透露家族目标",
-    visibility: "player-known",
+    agenda: {
+      goal: "抢先查明结界改造者",
+      fear: "被教会先手压制",
+      currentOrder: "今晚盯住商店街东口",
+    },
+    knowledge: { suspects: ["教会方面有人插手结界"] },
+    relationships: [
+      {
+        targetActorId: "fuyuki-student",
+        signal: "解释术式时不自觉放慢了语速",
+        interpretation: "把同行者当成了需要照顾的搭档",
+        boundary: "仍然拒绝透露家族目标",
+        visibility: "player-known",
+      },
+    ],
   });
   assert.equal(getState().secrets.actorStates["tohsaka-rin"]?.agenda?.goal, "抢先查明结界改造者");
   assert.ok(getState().secrets.actorStates["tohsaka-rin"]?.knowledgeLens);

@@ -52,29 +52,25 @@ void test("injectGmPromptMessages inserts slot-based prompt stack", () => {
   const injected = injectGmPromptMessages<UserMessage>(messages, { hasInitializedState: true });
   const texts = injected.map((message) => textOf(message));
 
-  assert.equal(injected.length, 11);
+  assert.equal(injected.length, 10);
   assert.match(texts[0] ?? "", /<settlement_principles>/);
   assert.match(texts[1] ?? "", /<world_context>/);
   assert.match(texts[2] ?? "", /<input_guide>/);
   assert.match(texts[3] ?? "", /<tool_policy>/);
   assert.match(texts[4] ?? "", /<hard_rules>/);
-  assert.match(texts[5] ?? "", /<story_driver>/);
-  assert.equal(texts[6], "继续。");
-  assert.match(texts[7] ?? "", /<mechanical_state>/);
-  assert.match(texts[7] ?? "", /目标推进规则/);
-  assert.match(texts[7] ?? "", /当前没有 active Scene Beat/);
-  assert.doesNotMatch(texts[7] ?? "", /active beat 收口/);
-  assert.match(texts[8] ?? "", /<backstage_ledger>/);
-  assert.match(texts[8] ?? "", /仅 GM 可见/);
-  assert.match(texts[8] ?? "", /后台平行线账本/);
-  assert.match(texts[9] ?? "", /<presence_impressions>/);
-  assert.match(texts[10] ?? "", /<direction_contract>/);
+  assert.equal(texts[5], "继续。");
+  assert.match(texts[6] ?? "", /<mechanical_state>/);
+  assert.match(texts[6] ?? "", /目标推进规则/);
+  assert.match(texts[6] ?? "", /当前没有 active Scene Beat/);
+  assert.doesNotMatch(texts[6] ?? "", /active beat 收口/);
+  assert.match(texts[7] ?? "", /<backstage_ledger>/);
+  assert.match(texts[7] ?? "", /仅 GM 可见/);
+  assert.match(texts[7] ?? "", /后台平行线账本/);
+  assert.match(texts[8] ?? "", /<presence_impressions>/);
+  assert.match(texts[9] ?? "", /<direction_contract>/);
   // 结算投影零 style/render 模块
   for (const text of texts) {
-    assert.doesNotMatch(
-      text,
-      /<style_rules>|<style_blacklist>|<render_protocol>|<output_contract>/,
-    );
+    assert.doesNotMatch(text, /<style_rules>|<render_protocol>|<output_contract>/);
   }
 });
 
@@ -84,7 +80,6 @@ void test("buildRendererSystemPrompt assembles clean-room continuation stack", (
   assert.match(prompt, /prose renderer \(Pass B\)/);
   assert.match(prompt, /# Direction Packet/);
   assert.match(prompt, /<style_rules>/);
-  assert.match(prompt, /<style_blacklist>/);
   assert.match(prompt, /<render_protocol>/);
   assert.doesNotMatch(prompt, /<protagonist_impression>|Current protagonist: TBD/);
   assert.match(prompt, /<output_contract>/);
@@ -93,10 +88,7 @@ void test("buildRendererSystemPrompt assembles clean-room continuation stack", (
   assert.doesNotMatch(prompt, /Opening Scene — Story Beginning/);
   assert.doesNotMatch(prompt, /ordinary baseline before supernatural pressure/);
   // 渲染器看不到工具/机械模块
-  assert.doesNotMatch(
-    prompt,
-    /<tool_policy>|<hard_rules>|<story_driver>|<mechanical_state>|<direction_contract>/,
-  );
+  assert.doesNotMatch(prompt, /<tool_policy>|<hard_rules>|<mechanical_state>|<direction_contract>/);
   // secret 防火墙：GM-only 后台账本绝不可进渲染器（Pass B）
   assert.doesNotMatch(prompt, /<backstage_ledger>|后台平行线账本/);
 });
@@ -141,9 +133,9 @@ void test("injectGmPromptMessages keeps conversation history contiguous before r
   const injected = injectGmPromptMessages<UserMessage>(messages, { hasInitializedState: true });
   const texts = injected.map((message) => textOf(message));
 
-  assert.equal(texts[6], "第一句。");
-  assert.equal(texts[7], "第二句。");
-  assert.match(texts[8] ?? "", /<mechanical_state>/);
+  assert.equal(texts[5], "第一句。");
+  assert.equal(texts[6], "第二句。");
+  assert.match(texts[7] ?? "", /<mechanical_state>/);
 });
 
 void test("injectGmPromptMessages injects prose continuity when last rendered prose is provided", () => {
@@ -158,14 +150,14 @@ void test("injectGmPromptMessages injects prose continuity when last rendered pr
   const texts = injected.map((message) => textOf(message));
 
   // prose_continuity 插在最后一条真实玩家输入之前：保留旧历史 prefix cache，又避免被误判为当前输入。
-  assert.equal(injected.length, 12);
-  assert.match(texts[6] ?? "", /<prose_continuity>/);
-  assert.match(texts[6] ?? "", /不是本轮玩家输入/);
-  assert.match(texts[6] ?? "", /不得回应、确认或据此设置 needsRender=false/);
-  assert.match(texts[6] ?? "", /物理连续性/);
-  assert.match(texts[6] ?? "", /你抱起少女走进通道/);
-  assert.equal(texts[7], "继续。");
-  assert.match(texts[8] ?? "", /<mechanical_state>/);
+  assert.equal(injected.length, 11);
+  assert.match(texts[5] ?? "", /<prose_continuity>/);
+  assert.match(texts[5] ?? "", /不是本轮玩家输入/);
+  assert.match(texts[5] ?? "", /不得回应、确认或据此设置 needsRender=false/);
+  assert.match(texts[5] ?? "", /物理连续性/);
+  assert.match(texts[5] ?? "", /你抱起少女走进通道/);
+  assert.equal(texts[6], "继续。");
+  assert.match(texts[7] ?? "", /<mechanical_state>/);
 });
 
 void test("injectGmPromptMessages places prose continuity before only the latest user message", () => {
@@ -178,10 +170,10 @@ void test("injectGmPromptMessages places prose continuity before only the latest
   });
   const texts = injected.map((message) => textOf(message));
 
-  assert.equal(texts[6], "旧输入。");
-  assert.match(texts[7] ?? "", /<prose_continuity>/);
-  assert.equal(texts[8], "最新输入。");
-  assert.match(texts[9] ?? "", /<mechanical_state>/);
+  assert.equal(texts[5], "旧输入。");
+  assert.match(texts[6] ?? "", /<prose_continuity>/);
+  assert.equal(texts[7], "最新输入。");
+  assert.match(texts[8] ?? "", /<mechanical_state>/);
 });
 
 void test("injectGmPromptMessages skips prose continuity when no prose provided", () => {
@@ -196,8 +188,8 @@ void test("injectGmPromptMessages skips prose continuity when no prose provided"
     lastRenderedProse: "",
   });
 
-  assert.equal(withUndefined.length, 11);
-  assert.equal(withEmpty.length, 11);
+  assert.equal(withUndefined.length, 10);
+  assert.equal(withEmpty.length, 10);
 });
 
 function createUserMessage(text: string): UserMessage {

@@ -79,7 +79,7 @@ GM 应该只解释影响下一步行动的最小术语，不会要求玩家先�
 
 推荐使用能稳定 tool calling、愿意根据工具错误重试的模型。模型可以犯参数错，工具会拒绝坏状态并给出可用选项；但如果模型经常跳过工具直接续写，体验会退化成普通聊天卡，状态和剧情会开始分家。
 
-已重点测试：GPT-5.5。也测试过 Opus 4.5、DeepSeek V4 Pro。后台导演与审计沿用结算模型。
+已重点测试：GPT-5.5。也测试过 Opus 4.5、DeepSeek V4 Pro。后台导演沿用结算模型。
 
 ### 双模型：结算与渲染分开
 
@@ -107,7 +107,7 @@ FATE_RENDER_MODEL=provider/model-id ./start.sh
 
 ### 自定义正文 lint 规则
 
-渲染轮结束后会跑一层正则 lint，拦截泄密、Markdown、AI 腔开场白、空泛氛围词、报告句等。默认规则在：
+渲染轮结束后会跑一层正则 lint，拦截泄密、Markdown、AI 腔开场白、伪菜单、报告句等。默认规则在：
 
 ```txt
 engine/audit/lint-rules.ts
@@ -116,7 +116,6 @@ engine/audit/lint-rules.ts
 默认规则对应的提示词说明在：
 
 ```txt
-prompts/render/style-blacklist.md
 prompts/render/output-contract.md
 ```
 

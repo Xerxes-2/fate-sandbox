@@ -31,7 +31,7 @@ The runtime enforces the boundaries that prompts cannot guarantee:
 - **Public and hidden state.** Public facts, protagonist knowledge, and hidden canonical facts remain separate. The renderer cannot reveal an unrevealed name or Noble Phantasm through prose alone.
 - **Atomic settlement.** A failed event rejects the turn batch instead of leaving a partially updated world.
 - **Versioned persistence.** Saved state is a versioned document, validated against one schema before gameplay code can read it.
-- **Isolated background workers.** The backstage director and showrunner audit run in isolated contexts with no access to game state. Their bare JSON output must pass engine schemas before the main runtime accepts it.
+- **Isolated background workers.** The backstage director runs in an isolated context with no access to game state. Its bare JSON output must pass engine schemas before the main runtime accepts it.
 - **Recoverable interaction.** Rerendering preserves settled facts, and rolling back restores the matching state. Both open a new branch and keep the old one. A save closed mid-turn resumes where it stopped.
 
 The repository currently uses strict TypeScript, oxlint with type-aware rules, oxfmt, and a deterministic Node test suite. Run all four quality gates with:
@@ -44,7 +44,7 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 
 | Path                      | Responsibility                                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |
-| `engine/core/`            | State, turns, scenes, actors, economy, memory, secrets, backstage work, and showrunner audit   |
+| `engine/core/`            | State, turns, scenes, actors, economy, memory, secrets, and backstage work                     |
 | `engine/prompt-assembly/` | Settlement/render prompt assembly and preset loading                                           |
 | `tools/`                  | GM-facing domain-event tools and world-data lookup                                             |
 | `prompts/settlement/`     | Settlement policy, world boundaries, tool routing, and direction contract                      |
@@ -155,13 +155,12 @@ The project has seen focused testing with GPT-5.5, Claude Opus 4.5, DeepSeek V4 
 
 ## Prose lint
 
-After rendering, the runtime scans for secret leakage, Markdown, stock AI openings, vague atmosphere phrases, report-like narration, and other configured patterns. It requests one rewrite on a match and shows a UI warning if the rewrite still fails.
+After rendering, the runtime scans for secret leakage, Markdown, stock AI openings, choice menus in the prose, report-like narration, and your own patterns. It requests one rewrite on a match and shows a UI warning if the rewrite still fails.
 
 Built-in rules and their prompt contracts live in:
 
 ```text
 engine/audit/lint-rules.ts
-prompts/render/style-blacklist.md
 prompts/render/output-contract.md
 ```
 

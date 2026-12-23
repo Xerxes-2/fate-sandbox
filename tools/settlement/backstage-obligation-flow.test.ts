@@ -71,10 +71,10 @@ void test("resolve_backstage_line throws when there is no open obligation", () =
   );
 });
 
-void test("two consecutive no-cost commits raise a no-cost-streak obligation", () => {
+void test("quiet short turns never force a backstage obligation", () => {
   resetState();
-  commitTurnTool({ summary: "无代价一。", time: MIN_TIME, events: [] });
-  commitTurnTool({ summary: "无代价二。", time: MIN_TIME, events: [] });
-  assert.equal(getState().secrets.backstageObligations.length, 1);
-  assert.equal(getState().secrets.backstageObligations[0]?.trigger, "no-cost-streak");
+  for (let turn = 0; turn < 4; turn++) {
+    commitTurnTool({ summary: "安静的一轮。", time: MIN_TIME, events: [] });
+  }
+  assert.equal(getState().secrets.backstageObligations.length, 0);
 });
