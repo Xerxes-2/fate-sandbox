@@ -61,6 +61,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 想重新开局，就回到第一次行动之前，或者新建一个存档。
 
+顶栏的「导出」把当前分支的正文存成 Markdown 或网页，可以选择是否包含自己的行动。
+
 存档列表里可以重命名或删除存档。删除会连同所有分支一起清掉，无法恢复。
 
 ## New to Fate?

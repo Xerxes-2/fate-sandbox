@@ -33,6 +33,7 @@ import {
 } from "../engine/prompt-assembly/opening-request.ts";
 import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
 import { expandSkillInvocation } from "../engine/prompt-assembly/skill-library.ts";
+import { type BookOptions, buildBook } from "./book.ts";
 import { readBranch, readTurns } from "./branch.ts";
 import { GameDoc, GameStateDoc, ProseEntry } from "./documents.ts";
 import { createFateExtension } from "./fate-extension.ts";
@@ -168,6 +169,10 @@ export class Game {
     return this.#closing.signal;
   }
 
+  get title(): string {
+    return this.#title;
+  }
+
   rename(title: string): void {
     this.#title = title;
     this.#notify();
@@ -205,6 +210,19 @@ export class Game {
       progress: this.#progress.get(active.id),
       publicState: slot?.state.public,
     });
+  }
+
+  /** 当前分支的成书文本；只含玩家已经读到的正文和自己的输入。 */
+  async book(
+    options: Omit<BookOptions, "title">,
+    context: Context = BACKGROUND_CONTEXT,
+  ): Promise<string> {
+    const turns = readTurns(await readBranch(this.#active, context));
+    const book = buildBook(turns, { ...options, title: this.#title });
+    if (book === undefined) {
+      throw new GameActionError("当前分支还没有正文可以导出。");
+    }
+    return book;
   }
 
   /** 用开局表单的选择开始这一局；只在当前分支还没有任何回合时可用。 */

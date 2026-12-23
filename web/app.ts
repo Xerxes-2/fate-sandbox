@@ -22,6 +22,10 @@ const createTitle = element("create-title", HTMLInputElement);
 const gamePage = element("game", HTMLElement);
 const title = element("title", HTMLElement);
 const modelSelect = element("model", HTMLSelectElement);
+const openExport = element("open-export", HTMLButtonElement);
+const exportPlayer = element("export-player", HTMLInputElement);
+const exportMarkdown = element("export-md", HTMLAnchorElement);
+const exportHtml = element("export-html", HTMLAnchorElement);
 const panels = element("panels", HTMLElement);
 const togglePanels = element("toggle-panels", HTMLButtonElement);
 const tabs = element("tabs", HTMLElement);
@@ -86,6 +90,7 @@ input.addEventListener("keydown", (event) => {
 });
 abort.addEventListener("click", () => void act("abort"));
 modelSelect.addEventListener("change", () => void act("model", { model: modelSelect.value }));
+exportPlayer.addEventListener("change", renderExportLinks);
 togglePanels.addEventListener("click", () => {
   const isOpen = panels.classList.toggle("open");
   togglePanels.setAttribute("aria-expanded", String(isOpen));
@@ -104,6 +109,7 @@ async function open(): Promise<void> {
   gameId = id === "" ? undefined : id;
   lobby.hidden = gameId !== undefined;
   gamePage.hidden = gameId === undefined;
+  renderExportLinks();
 
   const view = await request<LobbyView>("/api/lobby");
   // 等待期间可能又换了存档；只有最后一次打开的算数，否则两份存档会抢着刷新页面。
@@ -365,9 +371,16 @@ function renderGame(view: GameContent): void {
   const options = models.includes(view.model) ? models : [view.model, ...models];
   modelSelect.replaceChildren(...options.map((model) => new Option(model, model)));
   modelSelect.value = view.model;
+  openExport.disabled = !view.turns.some((turn) => turn.delivery !== null);
   renderTurns(view.turns);
   renderPanels(view);
   renderStatus();
+}
+
+function renderExportLinks(): void {
+  const player = exportPlayer.checked ? "1" : "0";
+  exportMarkdown.href = `/api/games/${gameId}/book?format=md&player=${player}`;
+  exportHtml.href = `/api/games/${gameId}/book?format=html&player=${player}`;
 }
 
 function renderTurns(turns: readonly TurnView[]): void {

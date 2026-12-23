@@ -155,6 +155,38 @@ void test("bad input and unknown saves fail with a readable message", async () =
   });
 });
 
+void test("a played branch downloads as a book", async () => {
+  await withServer(async ({ origin, faux }) => {
+    const id = await createGame(origin);
+    const book = `${origin}/api/games/${id}/book`;
+    assert.equal((await fetch(`${book}?format=md`)).status, 409);
+    assert.equal((await fetch(`${book}?format=pdf`)).status, 400);
+
+    await post(`${origin}/api/games/${id}/rename`, { title: "雨/夜" });
+    faux.script.settlement.push(initializeServant(), submitPacket());
+    await post(`${origin}/api/games/${id}/submit`, { text: "推开<门>" });
+    let markdown = await fetch(`${book}?format=md`);
+    while (markdown.status === 409) {
+      // oxlint-disable-next-line no-await-in-loop -- 等这一轮的正文交付。
+      await setTimeout(20);
+      // oxlint-disable-next-line no-await-in-loop -- 同上。
+      markdown = await fetch(`${book}?format=md`);
+    }
+    assert.equal(
+      markdown.headers.get("content-disposition"),
+      `attachment; filename*=UTF-8''${encodeURIComponent("雨_夜.md")}`,
+    );
+    const text = await markdown.text();
+    assert.ok(text.startsWith("# 雨/夜\n") && text.includes(LONG_PROSE));
+    assert.ok(text.includes("推开<门>"));
+
+    const html = await (await fetch(`${book}?format=html`)).text();
+    assert.ok(html.includes("推开&lt;门&gt;") && html.includes(LONG_PROSE));
+    const proseOnly = await (await fetch(`${book}?format=html&player=0`)).text();
+    assert.ok(!proseOnly.includes("推开"));
+  });
+});
+
 void test("renaming a save updates the lobby and pages that have it open", async () => {
   await withServer(async ({ origin }) => {
     const id = await createGame(origin);

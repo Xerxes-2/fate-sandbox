@@ -109,6 +109,8 @@ Rewriting and going back open a new branch. The 分支 tab switches between them
 
 To start over, go back to before the first action, or create a new save.
 
+导出 in the top bar downloads the current branch as Markdown or a web page, with or without your own actions.
+
 The save list lets you rename (重命名) or delete (删除) a save. Deleting removes every branch and cannot be undone.
 
 ## Worldlines

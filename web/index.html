@@ -29,10 +29,22 @@
         <a href="#" class="back">存档</a>
         <h1 id="title"></h1>
         <select id="model" aria-label="结算模型"></select>
+        <button type="button" id="open-export" popovertarget="export" disabled>导出</button>
         <button type="button" id="toggle-panels" aria-expanded="false" aria-controls="panels">
           档案
         </button>
       </header>
+      <section id="export" class="menu" popover aria-label="导出成书">
+        <p class="hint">导出当前分支已经写出的正文。</p>
+        <label class="check">
+          <input type="checkbox" id="export-player" checked />
+          包含我的行动
+        </label>
+        <div class="menu-actions">
+          <a id="export-md" download>Markdown</a>
+          <a id="export-html" download>网页</a>
+        </div>
+      </section>
       <main id="reader">
         <form id="opening" hidden>
           <h2>这一局从哪里开始</h2>

@@ -1,6 +1,7 @@
 import type { ConversationId, EntryId } from "@earendil-works/pi-durable";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 
+import type { BookFormat } from "./book.ts";
 import type { GameLibrary, GameSummary } from "./game-library.ts";
 import type { Game } from "./game.ts";
 
@@ -80,7 +81,7 @@ async function route(
   response: ServerResponse,
 ): Promise<void> {
   const host = assertLocalHost(request);
-  const { pathname } = new URL(request.url ?? "/", `http://${host}`);
+  const { pathname, searchParams } = new URL(request.url ?? "/", `http://${host}`);
   if (request.method === "GET") {
     const asset = ASSETS[pathname];
     if (asset !== undefined) {
@@ -99,6 +100,11 @@ async function route(
     const events = /^\/api\/games\/([a-z0-9-]+)\/events$/u.exec(pathname)?.[1];
     if (events !== undefined) {
       await streamGame(options, await options.library.get(events), response);
+      return;
+    }
+    const book = /^\/api\/games\/([a-z0-9-]+)\/book$/u.exec(pathname)?.[1];
+    if (book !== undefined) {
+      await sendBook(response, await options.library.get(book), searchParams);
       return;
     }
   }
@@ -171,6 +177,32 @@ async function runAction(game: Game, action: string, body: Record<string, unknow
     default:
       throw new HttpError(404, "没有这个操作。");
   }
+}
+
+const BOOK_TYPES: Readonly<Record<BookFormat, string>> = {
+  md: "text/markdown; charset=utf-8",
+  html: "text/html; charset=utf-8",
+};
+
+async function sendBook(
+  response: ServerResponse,
+  game: Game,
+  parameters: URLSearchParams,
+): Promise<void> {
+  const format = parameters.get("format");
+  if (format !== "md" && format !== "html") {
+    throw new HttpError(400, "format 必须是 md 或 html。");
+  }
+  const book = await game.book({ format, includePlayer: parameters.get("player") !== "0" });
+  // 去掉各系统文件名都不接受的字符；其余按 RFC 5987 编码。
+  const name = `${game.title.replaceAll(/[\\/:*?"<>|\p{Cc}]/gu, "_")}.${format}`;
+  response.writeHead(200, {
+    "content-type": BOOK_TYPES[format],
+    "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name).replaceAll("'", "%27")}`,
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  });
+  response.end(book);
 }
 
 /** 推送 `game`（正文与面板）和 `status`（进度与预览）；各自只在变化时发送。 */

@@ -229,6 +229,45 @@ header select {
   color: var(--muted);
 }
 
+header button {
+  flex: none;
+  padding-block: 0.25em;
+}
+
+/* 顶栏按钮打开的小面板 */
+
+.menu {
+  inset: 3.2rem 1.25rem auto auto;
+  width: min(20rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.menu:popover-open {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.menu-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.menu-actions a {
+  padding: 0.35em 1em;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.menu-actions a:hover {
+  border-color: var(--muted);
+}
+
 .back {
   color: var(--muted);
 }
@@ -290,6 +329,7 @@ header select {
 }
 
 #opening #stances label,
+.menu .check,
 #opening .check {
   display: flex;
   gap: 0.45rem;
@@ -542,7 +582,6 @@ header select {
 
   #toggle-panels {
     display: block;
-    padding-block: 0.25em;
   }
 
   #panels {
