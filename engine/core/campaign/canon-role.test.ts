@@ -66,5 +66,5 @@ void test("unknown roles, threads and stances are refused", () => {
       }),
     /对不上/u,
   );
-  assert.throws(() => settle({ roleId: "fifth-saber", relation: "play" }), /立场不符/u);
+  assert.throws(() => settle({ roleId: "fifth-saber", relation: "play" }), /身份不符/u);
 });

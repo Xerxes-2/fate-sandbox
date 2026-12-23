@@ -1,96 +1,20 @@
-import type { OpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
-import type { OpeningOptions } from "../engine/prompt-assembly/opening-request.ts";
+import type { FieldRow, FieldValue, OpeningField } from "../engine/core/campaign/opening-fields.ts";
+import type { OpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
+import type { OpeningOptions, PresetOption } from "../engine/prompt-assembly/opening-request.ts";
 
 import { actionButton, element, node } from "./dom.ts";
 
 const SAVE_DELAY_MS = 600;
 const RELATION_HINTS: Partial<Record<string, string>> = {
-  play: "身世和人际关系都照原作。",
+  play: "身世、人际关系和真名都照原作。",
   replace: "这个世界没有原来那个人。别人来找你的理由照旧，具体经历按你的角色重写。",
   seat: "原来那个人还在，只是没能参战；你不继承身世和恩怨。",
 };
 
-/** 与 `OpeningSheet` 同名的单值字段；页面上的控件用同样的 name。 */
-const TEXT_FIELDS = [
-  "presetId",
-  "startsAt",
-  "premise",
-  "tone",
-  "canonRoleId",
-  "canonRelation",
-  "name",
-  "gender",
-  "age",
-  "appearance",
-  "outfit",
-  "personality",
-  "background",
-  "secret",
-  "knowledge",
-  "items",
-  "abilities",
-  "commandSpells",
-  "circuits",
-  "circuitQuality",
-  "affiliation",
-  "className",
-  "trueName",
-  "place",
-  "situation",
-  "avoid",
-  "other",
-] as const satisfies ReadonlyArray<keyof OpeningSheet>;
-
-interface Column {
-  key: string;
-  label: string;
-  kind: "text" | "long" | "check";
-  placeholder?: string;
-}
-
-type ListKey = "disciplines" | "skills" | "noblePhantasms" | "people";
-const NAME: Column = { key: "name", label: "名称", kind: "text" };
-const RANK: Column = { key: "rank", label: "等级", kind: "text", placeholder: "E～A、EX" };
-const LISTS: Record<ListKey, { noun: string; columns: readonly Column[] }> = {
-  disciplines: {
-    noun: "魔术",
-    columns: [NAME, RANK, { key: "notes", label: "说明", kind: "long" }],
-  },
-  skills: { noun: "技能", columns: [NAME, RANK, { key: "summary", label: "效果", kind: "long" }] },
-  noblePhantasms: {
-    noun: "宝具",
-    columns: [
-      NAME,
-      RANK,
-      { key: "kind", label: "种类", kind: "text", placeholder: "对人、对军、对城……" },
-      { key: "summary", label: "效果", kind: "long" },
-    ],
-  },
-  people: {
-    noun: "人物",
-    columns: [
-      { key: "name", label: "姓名", kind: "text" },
-      { key: "relation", label: "与主角的关系", kind: "text" },
-      { key: "wants", label: "想要什么", kind: "long" },
-      { key: "present", label: "开场就在场", kind: "check" },
-    ],
-  },
-};
-const PARAMETERS = [
-  "strength",
-  "endurance",
-  "agility",
-  "mana",
-  "luck",
-  "noblePhantasm",
-] as const satisfies ReadonlyArray<keyof OpeningSheet["parameters"]>;
-
-type Row = Record<string, string | boolean>;
-
 export interface OpeningForm {
-  /** 选项只建一次。 */
+  /** 控件按选项生成，只建一次。 */
   setOptions(options: OpeningOptions): void;
-  load(sheet: OpeningSheet): void;
+  load(draft: OpeningDraft): void;
   read(): Record<string, unknown>;
   /** 立刻保存还没来得及保存的改动。 */
   flush(): void;
@@ -98,17 +22,29 @@ export interface OpeningForm {
   cancelSave(): void;
 }
 
-export function createOpeningForm(save: (sheet: Record<string, unknown>) => void): OpeningForm {
+/** 一个字段的控件；空值表示没写。 */
+interface Control {
+  root: HTMLElement;
+  read(): FieldValue;
+  load(value: FieldValue | undefined): void;
+}
+type Group = Map<string, Control>;
+
+interface Fields {
+  read(): Record<string, unknown>;
+  load(draft: OpeningDraft): void;
+}
+
+export function createOpeningForm(save: (draft: Record<string, unknown>) => void): OpeningForm {
   const form = element("opening", HTMLFormElement);
-  const canonRoleHint = element("canon-role-hint", HTMLElement);
-  const startsAtHint = element("starts-at-hint", HTMLElement);
-  let options: OpeningOptions | undefined;
+  let fields: Fields | undefined;
   let timer: number | undefined;
 
   const cancelSave = (): void => {
     window.clearTimeout(timer);
     timer = undefined;
   };
+  const read = (): Record<string, unknown> => fields?.read() ?? {};
   const flush = (): void => {
     if (timer !== undefined) {
       cancelSave();
@@ -119,232 +55,409 @@ export function createOpeningForm(save: (sheet: Record<string, unknown>) => void
     window.clearTimeout(timer);
     timer = window.setTimeout(flush, SAVE_DELAY_MS);
   };
-
-  const field = (name: string): Field => fieldOf(form, name);
-  const stance = (): string => {
-    const checked = form.querySelector('input[name="stance"]:checked');
-    return checked instanceof HTMLInputElement ? checked.value : "";
-  };
-
-  const renderRelation = (): void => {
-    const chosen = field("canonRoleId").value !== "";
-    const relation = field("canonRelation");
-    relation.hidden = !chosen;
-    canonRoleHint.textContent = chosen
-      ? (RELATION_HINTS[relation.value] ?? "")
-      : "由 GM 安排一个牵动最小的参战位置，原作里的那个人还在。";
-    show(form, "own-name", stance() === "servant" && !(chosen && relation.value === "play"));
-  };
-  const renderChoices = (): void => {
-    const current = stance();
-    const presetId = field("presetId").value;
-    const preset = options?.presets.find(({ id }) => id === presetId);
-    startsAtHint.textContent = `当地时间。不填就是 ${preset?.startsAt.replace("T", " ") ?? "默认时间"}。`;
-    show(form, "human", current !== "servant");
-    show(form, "servant", current === "servant");
-    show(form, "master", current === "master");
-    const roles = (options?.canonRoles ?? []).filter(
-      (role) => role.presetId === presetId && role.stance === current,
-    );
-    show(form, "canon-role", roles.length > 0);
-    const select = field("canonRoleId");
-    const previous = select.value;
-    select.replaceChildren(
-      new Option("不指定", ""),
-      ...roles.map(({ id, label }) => new Option(label, id)),
-    );
-    select.value = roles.some(({ id }) => id === previous) ? previous : "";
-    renderRelation();
-  };
-
-  const read = (): Record<string, unknown> => ({
-    ...Object.fromEntries(TEXT_FIELDS.map((name) => [name, field(name).value])),
-    stance: stance(),
-    newcomer: checkbox(form, "newcomer").checked,
-    parameters: Object.fromEntries(
-      PARAMETERS.map((name) => [name, field(`parameters.${name}`).value]),
-    ),
-    ...Object.fromEntries(listKeys().map((key) => [key, readRows(list(form, key))])),
-  });
-
-  for (const key of listKeys()) {
-    const container = list(form, key);
-    const add = actionButton(`添加${LISTS[key].noun}`, () => {
-      const row = rowElement(key, {}, changed);
-      container.append(row);
-      row.querySelector<HTMLElement>("input, textarea")?.focus();
-    });
-    add.className = "add-row";
-    container.after(add);
-  }
-  form.addEventListener("input", (event) => {
-    const name = event.target instanceof Element ? event.target.getAttribute("name") : null;
-    if (name === "presetId" || name === "stance") {
-      renderChoices();
-    } else if (name === "canonRoleId" || name === "canonRelation") {
-      renderRelation();
-    }
-    changed();
-  });
+  form.addEventListener("input", changed);
 
   return {
     read,
     flush,
     cancelSave,
-    setOptions: (next) => {
-      if (options !== undefined) {
-        return;
-      }
-      options = next;
-      field("presetId").replaceChildren(
-        ...next.presets.map(({ id, label }) => new Option(label, id)),
-      );
-      field("canonRelation").replaceChildren(
-        ...next.canonRelations.map(({ id, label }) => new Option(label, id)),
-      );
-      field("className").replaceChildren(
-        new Option("由 GM 决定", ""),
-        ...next.servantClasses.map((name) => new Option(name === "Custom" ? "其他" : name, name)),
-      );
-      element("stances", HTMLElement).replaceChildren(
-        ...next.stances.map(({ id, label }) => stanceChoice(id, label)),
-      );
+    setOptions: (options) => {
+      fields ??= buildFields(element("opening-fields", HTMLElement), options, changed);
     },
-    load: (sheet) => {
+    load: (draft) => {
       cancelSave();
-      for (const radio of form.querySelectorAll<HTMLInputElement>('input[name="stance"]')) {
-        radio.checked = radio.value === sheet.stance;
-      }
-      field("presetId").value = sheet.presetId;
-      // 原作人物的选项由世界线和立场决定，要先建出来才能选中。
-      renderChoices();
-      for (const name of TEXT_FIELDS) {
-        field(name).value = sheet[name];
-      }
-      checkbox(form, "newcomer").checked = sheet.newcomer;
-      for (const name of PARAMETERS) {
-        field(`parameters.${name}`).value = sheet.parameters[name];
-      }
-      for (const key of listKeys()) {
-        list(form, key).replaceChildren(...sheet[key].map((row) => rowElement(key, row, changed)));
-      }
-      renderRelation();
-      for (const group of form.querySelectorAll("details")) {
-        group.open = group.dataset["open"] !== undefined || hasContent(group);
-      }
+      fields?.load(draft);
     },
   };
 }
 
-type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
-
-function fieldOf(form: HTMLFormElement, name: string): Field {
-  const found = form.elements.namedItem(name);
-  if (
-    found instanceof HTMLInputElement ||
-    found instanceof HTMLSelectElement ||
-    found instanceof HTMLTextAreaElement
-  ) {
-    return found;
+function buildFields(container: HTMLElement, options: OpeningOptions, changed: () => void): Fields {
+  const setup = createSetup(options, () => showSections());
+  const sections = options.sections.map(({ title, open, sets }, index) => {
+    const groups = sets.map(({ id, fields }) => {
+      const group: Group = new Map(
+        Object.entries(fields).map(([key, field]) => [key, createControl(field, changed)]),
+      );
+      const root = node("div");
+      root.className = "group";
+      root.append(...[...group.values()].map((control) => control.root));
+      return { id, group, root };
+    });
+    const root = node("details");
+    // 剧本和身份决定后面有哪些分组，所以排在第一组最前面。
+    root.append(
+      node("summary", title),
+      ...(index === 0 ? [setup.root] : []),
+      ...groups.map((group) => group.root),
+    );
+    return { root, open, groups };
+  });
+  const common = new Set(options.sections.flatMap(({ sets }) => sets.map(({ id }) => id)));
+  for (const ids of Object.values(options.roleSets)) {
+    for (const id of ids) {
+      common.delete(id);
+    }
   }
-  throw new Error(`开局表单缺少 ${name}`);
+
+  function showSections(): void {
+    const kind = setup.kind();
+    const active = new Set([...common, ...options.roleSets[kind]]);
+    for (const section of sections) {
+      for (const { id, root } of section.groups) {
+        root.hidden = !active.has(id);
+      }
+      section.root.hidden = section.groups.every(({ root }) => root.hidden);
+    }
+  }
+
+  container.replaceChildren(...sections.map(({ root }) => root));
+  return {
+    read: () => ({
+      ...setup.read(),
+      sets: Object.fromEntries(
+        sections.flatMap(({ groups }) => groups.map(({ id, group }) => [id, readGroup(group)])),
+      ),
+    }),
+    load: (draft) => {
+      setup.load(draft);
+      for (const section of sections) {
+        for (const { id, group } of section.groups) {
+          const values: Readonly<Record<string, FieldValue>> = draft.sets[id];
+          for (const [key, control] of group) {
+            control.load(values[key]);
+          }
+        }
+        section.root.open =
+          section.open ||
+          section.groups.some(({ group }) => [...group.values()].some((c) => isFilled(c.read())));
+      }
+      showSections();
+    },
+  };
 }
 
-function checkbox(form: HTMLFormElement, name: string): HTMLInputElement {
-  const found = fieldOf(form, name);
-  if (!(found instanceof HTMLInputElement)) {
-    throw new Error(`开局表单的 ${name} 不是勾选框`);
-  }
-  return found;
+interface Setup {
+  root: HTMLElement;
+  kind(): PresetOption["roles"][number]["kind"];
+  read(): Omit<OpeningDraft, "sets">;
+  load(draft: OpeningDraft): void;
 }
 
-function show(form: HTMLFormElement, group: string, visible: boolean): void {
-  for (const part of form.querySelectorAll<HTMLElement>(`[data-for="${group}"]`)) {
-    part.hidden = !visible;
+/** 剧本、身份、对应的原作人物，以及剧本自己的选项。 */
+function createSetup(options: OpeningOptions, kindChanged: () => void): Setup {
+  const [firstPreset] = options.presets;
+  if (firstPreset === undefined) {
+    throw new Error("没有可选的世界线。");
   }
-}
+  let preset: PresetOption = firstPreset;
+  let role: PresetOption["roles"][number] = preset.roles[0];
+  let scenarios: OpeningDraft["scenarios"] = {};
+  let scenario = new Map<string, Control>();
 
-function hasContent(group: HTMLElement): boolean {
-  return (
-    group.querySelector("[data-list] > *") !== null ||
-    [...group.querySelectorAll<Field>("input, select, textarea")].some(
-      (control) => control.name !== "canonRelation" && control.value !== "",
-    )
+  const presetSelect = selectOf(options.presets);
+  const roles = node("div");
+  roles.className = "choices";
+  const roleField = node("fieldset");
+  roleField.className = "field";
+  roleField.append(node("legend", "身份"), roles);
+  const canonSelect = node("select");
+  const relationSelect = selectOf(options.canonRelations);
+  relationSelect.ariaLabel = "主角与原作人物的关系";
+  const canonHint = node("p");
+  canonHint.className = "hint";
+  const canonField = labelledField("对应的原作人物", canonSelect, relationSelect, canonHint);
+  const scenarioFields = node("div");
+  scenarioFields.className = "group";
+  const startsAtHint = node("p");
+  startsAtHint.className = "hint";
+  const root = node("div");
+  root.className = "setup";
+  root.append(
+    labelledField("世界线", presetSelect, startsAtHint),
+    roleField,
+    canonField,
+    scenarioFields,
   );
+
+  const keepScenario = (): void => {
+    scenarios = {
+      ...scenarios,
+      [preset.id]: Object.fromEntries(
+        [...scenario].map(([id, control]) => {
+          const value = control.read();
+          return [id, typeof value === "string" ? value : ""];
+        }),
+      ),
+    };
+  };
+  const showRelation = (): void => {
+    const chosen = canonSelect.value !== "";
+    relationSelect.hidden = !chosen;
+    canonHint.textContent = chosen
+      ? (RELATION_HINTS[relationSelect.value] ?? "")
+      : "由 GM 安排一个牵动最小的参战位置，原作里的那个人还在。";
+  };
+  const showRole = (canonRoleId: string): void => {
+    for (const { id, kinds } of preset.fields) {
+      const control = scenario.get(id);
+      if (control !== undefined) {
+        control.root.hidden = kinds !== undefined && !kinds.includes(role.kind);
+      }
+    }
+    const available = preset.canonRoles.filter(({ kind }) => kind === role.kind);
+    canonField.hidden = available.length === 0;
+    canonSelect.replaceChildren(
+      new Option("不指定", ""),
+      ...available.map(({ id, label }) => new Option(label, id)),
+    );
+    canonSelect.value = available.some(({ id }) => id === canonRoleId) ? canonRoleId : "";
+    showRelation();
+    kindChanged();
+  };
+  const showPreset = (next: PresetOption, roleId: string, canonRoleId: string): void => {
+    // 换剧本时尽量保留身份：先找同一个，再找要填的内容相同的。
+    const { kind } = role;
+    preset = next;
+    role =
+      next.roles.find(({ id }) => id === roleId) ??
+      next.roles.find((option) => option.kind === kind) ??
+      next.roles[0];
+    startsAtHint.textContent = `默认从当地时间 ${next.startsAt.replace("T", " ")} 开始。`;
+    roles.replaceChildren(
+      ...next.roles.map((option) =>
+        roleChoice(option.label, option === role, () => {
+          role = option;
+          showRole(canonSelect.value);
+        }),
+      ),
+    );
+    scenario = new Map(
+      next.fields.map((field) => [field.id, createControl(field, () => undefined)]),
+    );
+    for (const [id, control] of scenario) {
+      control.load(scenarios[next.id]?.[id]);
+    }
+    scenarioFields.replaceChildren(...[...scenario.values()].map((control) => control.root));
+    scenarioFields.hidden = scenario.size === 0;
+    showRole(canonRoleId);
+  };
+
+  presetSelect.addEventListener("input", () => {
+    keepScenario();
+    const next = options.presets.find(({ id }) => id === presetSelect.value);
+    if (next !== undefined) {
+      showPreset(next, role.id, canonSelect.value);
+    }
+  });
+  canonSelect.addEventListener("input", showRelation);
+  relationSelect.addEventListener("input", showRelation);
+
+  return {
+    root,
+    kind: () => role.kind,
+    read: () => {
+      keepScenario();
+      return {
+        presetId: preset.id,
+        roleId: role.id,
+        canonRoleId: canonSelect.value,
+        canonRelation: relationSelect.value,
+        scenarios,
+      };
+    },
+    load: (draft) => {
+      scenarios = draft.scenarios;
+      relationSelect.value = draft.canonRelation;
+      const next = options.presets.find(({ id }) => id === draft.presetId) ?? firstPreset;
+      presetSelect.value = next.id;
+      showPreset(next, draft.roleId, draft.canonRoleId);
+    },
+  };
 }
 
-function stanceChoice(id: string, label: string): HTMLLabelElement {
+function roleChoice(label: string, checked: boolean, choose: () => void): HTMLLabelElement {
   const radio = node("input");
   radio.type = "radio";
-  radio.name = "stance";
-  radio.value = id;
+  radio.name = "role";
+  radio.checked = checked;
+  radio.addEventListener("input", choose);
   const choice = node("label");
   choice.className = "check";
   choice.append(radio, label);
   return choice;
 }
 
-function listKeys(): ListKey[] {
-  return ["disciplines", "skills", "noblePhantasms", "people"];
+function selectOf(options: ReadonlyArray<{ id: string; label: string }>): HTMLSelectElement {
+  const select = node("select");
+  select.append(...options.map(({ id, label }) => new Option(label, id)));
+  return select;
 }
 
-function list(form: HTMLFormElement, key: ListKey): HTMLElement {
-  const found = form.querySelector<HTMLElement>(`[data-list="${key}"]`);
-  if (found === null) {
-    throw new Error(`开局表单缺少列表 ${key}`);
+function labelledField(text: string, ...content: HTMLElement[]): HTMLElement {
+  const label = node("label", text);
+  const [control] = content;
+  if (control !== undefined) {
+    control.id = `opening-${crypto.randomUUID()}`;
+    label.htmlFor = control.id;
   }
-  return found;
+  const field = node("div");
+  field.className = "field";
+  field.append(label, ...content);
+  return field;
 }
 
-function rowElement(key: ListKey, values: Row, changed: () => void): HTMLElement {
-  const { noun, columns } = LISTS[key];
-  const row = node("fieldset");
-  row.className = "list-row";
-  row.ariaLabel = noun;
-  row.append(...columns.map((column) => cell(column, values[column.key])));
-  const remove = actionButton(`删除这个${noun}`, () => {
-    row.remove();
-    changed();
-  });
-  remove.className = "quiet";
-  row.append(remove);
-  return row;
+function createControl(field: OpeningField, changed: () => void): Control {
+  switch (field.type) {
+    case "rows":
+      return rowsControl(field, changed);
+    case "check":
+      return checkControl(field);
+    default:
+      return textControl(field);
+  }
 }
 
-function cell(column: Column, value: string | boolean | undefined): HTMLLabelElement {
+function textControl(field: Exclude<OpeningField, { type: "rows" | "check" }>): Control {
+  const input = inputFor(field);
+  const root = labelledField(field.label, input);
+  root.dataset["size"] = field.size ?? "full";
+  markPrivate(root.querySelector("label"), field);
+  appendHint(root, field, input);
+  return {
+    root,
+    read: () => input.value,
+    load: (value) => {
+      input.value = typeof value === "string" ? value : "";
+    },
+  };
+}
+
+function inputFor(
+  field: Exclude<OpeningField, { type: "rows" | "check" }>,
+): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
+  if (field.type === "choice") {
+    const select = node("select");
+    select.append(
+      new Option("不指定", ""),
+      ...Object.entries(field.options).map(([id, label]) => new Option(label, id)),
+    );
+    return select;
+  }
+  const isLong = field.type === "lines" || (field.type === "text" && field.long === true);
+  const input = isLong ? node("textarea") : node("input");
+  input.placeholder = field.placeholder ?? "";
+  if (input instanceof HTMLTextAreaElement) {
+    input.rows = 2;
+  } else if (field.type === "datetime") {
+    input.type = "datetime-local";
+    input.max = "9999-12-31T23:59";
+  }
+  return input;
+}
+
+function checkControl(field: OpeningField): Control {
+  const box = node("input");
+  box.type = "checkbox";
   const label = node("label");
-  if (column.kind === "check") {
-    const box = node("input");
-    box.type = "checkbox";
-    box.checked = value === true;
-    box.dataset["key"] = column.key;
-    label.className = "check";
-    label.append(box, column.label);
-    return label;
-  }
-  const control = column.kind === "long" ? node("textarea") : node("input");
-  control.value = typeof value === "string" ? value : "";
-  control.placeholder = column.placeholder ?? "";
-  control.dataset["key"] = column.key;
-  if (control instanceof HTMLTextAreaElement) {
-    control.rows = 1;
-    label.className = "wide";
-  }
-  label.append(column.label, control);
-  return label;
+  label.className = "check";
+  label.append(box, field.label);
+  const root = node("div");
+  root.className = "field";
+  root.append(label);
+  appendHint(root, field, box);
+  return {
+    root,
+    read: () => box.checked,
+    load: (value) => {
+      box.checked = value === true;
+    },
+  };
 }
 
-function readRows(container: HTMLElement): Row[] {
-  return [...container.children].map((row) =>
-    Object.fromEntries(
-      [...row.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-key]")].map(
-        (control) => [
-          control.dataset["key"] ?? "",
-          control instanceof HTMLInputElement && control.type === "checkbox"
-            ? control.checked
-            : control.value,
-        ],
-      ),
-    ),
+function rowsControl(field: OpeningField & { type: "rows" }, changed: () => void): Control {
+  const groups = new Map<HTMLElement, Group>();
+  const list = node("div");
+  list.className = "rows";
+  const add = (values: FieldRow): HTMLElement => {
+    const group: Group = new Map(
+      Object.entries(field.columns).map(([key, cell]) => [key, createControl(cell, changed)]),
+    );
+    for (const [key, control] of group) {
+      control.load(values[key]);
+      // 整列已经标明时，每一格不再重复。
+      control.root.querySelector(".private")?.remove();
+    }
+    const row = node("fieldset");
+    row.className = "list-row";
+    row.ariaLabel = field.noun;
+    const remove = actionButton(`删除这个${field.noun}`, () => {
+      groups.delete(row);
+      row.remove();
+      changed();
+    });
+    remove.className = "quiet";
+    row.append(...[...group.values()].map((control) => control.root), remove);
+    groups.set(row, group);
+    list.append(row);
+    return row;
+  };
+  const title = node("span", field.label);
+  title.className = "label";
+  markPrivate(title, field);
+  const root = node("div");
+  root.className = "field";
+  root.append(title);
+  appendHint(root, field);
+  const button = actionButton(`添加${field.noun}`, () => {
+    add({}).querySelector<HTMLElement>("input, select, textarea")?.focus();
+  });
+  button.className = "add-row";
+  root.append(list, button);
+  return {
+    root,
+    read: () => [...groups.values()].map(readRow),
+    load: (value) => {
+      groups.clear();
+      list.replaceChildren();
+      for (const row of Array.isArray(value) ? value : []) {
+        add(row);
+      }
+    },
+  };
+}
+
+function readGroup(group: Group): Record<string, FieldValue> {
+  return Object.fromEntries([...group].map(([key, control]) => [key, control.read()]));
+}
+
+function readRow(group: Group): FieldRow {
+  return Object.fromEntries(
+    [...group].map(([key, control]) => {
+      const value = control.read();
+      return [key, Array.isArray(value) ? "" : value];
+    }),
   );
+}
+
+function markPrivate(label: HTMLElement | null, field: OpeningField): void {
+  if (field.audience === "gm") {
+    const mark = node("span", "仅 GM 可见");
+    mark.className = "private";
+    label?.append(mark);
+  }
+}
+
+function appendHint(root: HTMLElement, field: OpeningField, control?: HTMLElement): void {
+  if (field.hint === undefined) {
+    return;
+  }
+  const hint = node("p", field.hint);
+  hint.className = "hint";
+  hint.id = `opening-${crypto.randomUUID()}`;
+  control?.setAttribute("aria-describedby", hint.id);
+  root.append(hint);
+}
+
+function isFilled(value: FieldValue): boolean {
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
 }

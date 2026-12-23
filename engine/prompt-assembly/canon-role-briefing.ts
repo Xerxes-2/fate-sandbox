@@ -37,7 +37,7 @@ export function chosenCanonRoleBriefing(role: CanonRole, relation: CanonRoleRela
   return lines.join("\n");
 }
 
-/** 玩家选了参战立场却没指定位置：让 GM 挑一个牵动最少的。 */
+/** 玩家选了参战身份却没指定位置：让 GM 挑一个牵动最少的。 */
 export function openSeatBriefing(roles: readonly CanonRole[]): string {
   return [
     "## 参战位置（仅供 GM，不得写给玩家）",

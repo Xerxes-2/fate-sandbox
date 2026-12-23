@@ -1,6 +1,6 @@
 import type { ConversationId, EntryId, EntryRecord, LiveState } from "@earendil-works/pi-durable";
 
-import type { OpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
+import type { OpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
 import type { PublicGameState } from "../engine/core/state/state.ts";
 import type { BranchRecord } from "./documents.ts";
 import type { ProseDeliveryDetails } from "./prose-delivery.ts";
@@ -74,7 +74,7 @@ export interface GameView {
   turns: readonly TurnView[];
   status: GameStatus;
   /** 当前分支还没有行动时，开局表单的内容；开局后为 null。 */
-  openingDraft: OpeningSheet | null;
+  openingDraft: OpeningDraft | null;
   panels: readonly PanelView[];
 }
 
@@ -91,7 +91,7 @@ export interface GameSnapshot {
   live: LiveState | undefined;
   renderActive: boolean;
   progress: RenderProgress | undefined;
-  openingDraft: OpeningSheet;
+  openingDraft: OpeningDraft;
   /** 尚未开局时缺省。 */
   publicState: PublicGameState | undefined;
 }

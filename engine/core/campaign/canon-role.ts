@@ -67,7 +67,7 @@ export function settleCanonRole(
   const isServant = draft.public.actors[playerActorId]?.servantForm != null;
   if (isServant !== (role.stance === "servant")) {
     throw new Error(
-      `${role.label} 是${role.stance === "servant" ? "从者" : "御主"}，与主角的立场不符。`,
+      `${role.label} 是${role.stance === "servant" ? "从者" : "御主"}，与主角的身份不符。`,
     );
   }
   const outcomes = new Map(

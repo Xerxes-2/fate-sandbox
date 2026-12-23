@@ -26,7 +26,7 @@ import {
   UserEntry,
 } from "@earendil-works/pi-durable";
 
-import { parseOpeningSheet, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
+import { parseOpeningDraft, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import { beginTurnTrace } from "../engine/debug/api-trace.ts";
 import { openingBriefing, openingInvocation } from "../engine/prompt-assembly/opening-request.ts";
 import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
@@ -244,7 +244,7 @@ export class Game {
       renderActive,
       progress: this.#progress.get(active.id),
       publicState: slot?.state.public,
-      openingDraft: parseOpeningSheet(draft?.sheet ?? {}),
+      openingDraft: parseOpeningDraft(draft?.sheet ?? {}),
     });
   }
 
@@ -264,7 +264,7 @@ export class Game {
   /** 保存填到一半的开局表单；取值到开始时才核对。 */
   saveOpening(draft: unknown): Promise<void> {
     return this.#exclusive(async (context) => {
-      const sheet = toJsonObject(playerFacing(() => parseOpeningSheet(draft)));
+      const sheet = toJsonObject(playerFacing(() => parseOpeningDraft(draft)));
       await this.#harness.commit(async (tx) => {
         (await tx.doc(OpeningDraftDoc)).sheet = sheet;
       }, context);
@@ -278,11 +278,14 @@ export class Game {
       if (readTurns(await readBranch(this.#active, context)).length > 0) {
         throw new GameActionError("这一局已经开始了。");
       }
-      const sheet = playerFacing(() => sealOpeningSheet(parseOpeningSheet(draft)));
+      const { filled, sheet } = playerFacing(() => {
+        const parsed = parseOpeningDraft(draft);
+        return { filled: toJsonObject(parsed), sheet: sealOpeningSheet(parsed) };
+      });
       const active = this.#active.id;
       await this.#harness.commit(async (tx) => {
-        (await tx.doc(OpeningDraftDoc)).sheet = toJsonObject(parseOpeningSheet(draft));
-        (await tx.doc(OpeningSheetDoc, active)).sheet = toJsonObject(sheet);
+        (await tx.doc(OpeningDraftDoc)).sheet = filled;
+        (await tx.doc(OpeningSheetDoc, active)).sheet = filled;
       }, context);
       await this.#send(
         expandSkillInvocation(openingInvocation(sheet), openingBriefing(sheet)),

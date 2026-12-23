@@ -25,7 +25,7 @@ import {
   section,
 } from "@earendil-works/pi-durable";
 
-import { parseOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
+import { parseOpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
 import { runWithStateSlot } from "../engine/core/state/state-store.ts";
 import { buildSettlementSystemPrompt } from "../engine/prompt-assembly/injection.ts";
 import {
@@ -95,10 +95,10 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     return definition.execute(args, {
       signal: context.abortSignal ?? new AbortController().signal,
       backstage: createBackstageDirector(directorTask, api, context),
-      openingSheet:
+      openingDraft:
         opening === undefined || opening.sheet === null
           ? undefined
-          : parseOpeningSheet(opening.sheet),
+          : parseOpeningDraft(opening.sheet),
     });
   };
 

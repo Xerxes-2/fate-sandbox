@@ -105,12 +105,16 @@ void test("the opening form starts the game in a single settlement", async () =>
     assert.ok(isRecord(lobby) && isRecord(lobby["opening"]));
     const id = await createGame(origin);
     const start = `${origin}/api/games/${id}/start`;
-    const refused = await post(start, { presetId: "nope", stance: "local" });
+    const refused = await post(start, { presetId: "nope" });
     assert.equal(refused.status, 409);
     assert.match(await refused.text(), /世界线/u);
 
     faux.script.settlement.push(initializeServant(), submitPacket());
-    const choices = { presetId: "fsf_2008_snowfield", stance: "servant", place: "歌剧院" };
+    const choices = {
+      presetId: "fsf_2008_snowfield",
+      roleId: "servant",
+      sets: { scene: { place: "歌剧院" } },
+    };
     assert.equal((await post(start, choices)).status, 200);
     const events = await fetch(`${origin}/api/games/${id}/events`);
     assert.ok(events.body);

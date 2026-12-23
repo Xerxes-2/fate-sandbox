@@ -316,15 +316,46 @@ header button {
   cursor: pointer;
 }
 
-.group {
+.group,
+.setup {
   display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1.1rem;
   padding: 0.3rem 0 1.6rem;
 }
 
-.field,
-.list-row label:not(.check),
-.parameters label {
+.setup {
+  padding-bottom: 0;
+}
+
+.setup .group {
+  grid-column: 1 / -1;
+  padding: 0;
+}
+
+.group + .group,
+.setup + .group {
+  padding-top: 0;
+}
+
+.setup + .group {
+  margin-top: 1.1rem;
+}
+
+.group > *,
+.setup > * {
+  grid-column: 1 / -1;
+}
+
+.group > [data-size="half"] {
+  grid-column: span 3;
+}
+
+.group > [data-size="small"] {
+  grid-column: span 1;
+}
+
+.field {
   display: grid;
   gap: 0.4rem;
   align-content: start;
@@ -342,6 +373,18 @@ header button {
   font-size: 0.9rem;
 }
 
+#opening .private {
+  margin-left: 0.6em;
+  padding: 0 0.45em;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 0.75rem;
+}
+
+#opening [data-size="small"] .private {
+  display: none;
+}
+
 #opening :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   width: 100%;
   min-width: 0;
@@ -354,30 +397,17 @@ header button {
   field-sizing: content;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 1.1rem;
-}
-
-.parameters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
-  gap: 0.6rem;
-}
-
-[data-list] {
+.rows {
   display: grid;
   gap: 0.8rem;
 }
 
-[data-list]:empty {
+.rows:empty {
   display: none;
 }
 
 .list-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.7rem;
   min-width: 0;
   margin: 0;
@@ -386,24 +416,29 @@ header button {
   border-radius: 4px;
 }
 
-.list-row .wide {
-  grid-column: 1 / -1;
-}
-
 .list-row .quiet {
   justify-self: end;
-  grid-column: -2 / -1;
 }
 
 .add-row {
   justify-self: start;
 }
 
-#stances {
+.choices {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
   margin-top: 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .group > [data-size="half"] {
+    grid-column: 1 / -1;
+  }
+
+  .group > [data-size="small"] {
+    grid-column: span 2;
+  }
 }
 
 .check {

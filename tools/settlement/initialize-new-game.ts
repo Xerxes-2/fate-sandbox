@@ -7,8 +7,9 @@ import { initializeNewGame } from "../../engine/core/campaign/new-game-initializ
 import { parseNewGameInitializationInput } from "../../engine/core/campaign/new-game-schema.ts";
 import {
   applyOpeningSheet,
-  type OpeningSheet,
+  type OpeningDraft,
   recordOpeningFacts,
+  sealOpeningSheet,
 } from "../../engine/core/campaign/opening-sheet.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { CAMPAIGN_PRESETS } from "../../world-data/campaign-presets.ts";
@@ -19,16 +20,17 @@ import {
 } from "./actor-input-normalizer.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
-export function initializeNewGameTool(params: unknown, sheet?: OpeningSheet): ToolResult {
+export function initializeNewGameTool(params: unknown, opening?: OpeningDraft): ToolResult {
   return runDomainEventTool({
     execute: (draft) => {
       const input = parseNewGameInitializationInput(
         normalizeParams(params),
         "initialize_new_game 参数",
       );
-      if (sheet === undefined) {
+      if (opening === undefined) {
         return initializeNewGame(draft, input);
       }
+      const sheet = sealOpeningSheet(opening);
       const result = initializeNewGame(draft, applyOpeningSheet(input, sheet));
       recordOpeningFacts(draft, sheet);
       return result;
@@ -63,7 +65,7 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     "初始化新游戏 Game State 的单入口 recipe：重置 state、配置 campaign、写 protagonist、设在场 actor、必要时配 protagonist 从者隐藏真名。\n\n" +
     "【使用边界】\n" +
     "- 玩家在开局表里写明的内容由引擎直接写入，参数里与之不同的值不生效\n" +
-    "- /skill:start-game 已定好时间线/立场/开场身份，进正式剧情前一次性建立可运行 state\n" +
+    "- /skill:start-game 已定好时间线/主角身份/开场，进正式剧情前一次性建立可运行 state\n" +
     "- protagonist 是从者/非人现界者且真名/宝具需 hidden-canonical secret slot\n\n" +
     "禁区：\n" +
     "- 用它续局、修档或剧情中重置后果\n" +
@@ -133,5 +135,5 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     ),
     reason: Type.String(),
   }),
-  execute: async (params, { openingSheet }) => initializeNewGameTool(params, openingSheet),
+  execute: async (params, { openingDraft }) => initializeNewGameTool(params, openingDraft),
 };

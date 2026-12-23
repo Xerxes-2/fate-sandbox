@@ -56,7 +56,7 @@ export const OpeningDraftDoc = defineDoc<{ sheet: JsonObject | null }>({
 });
 
 /**
- * 玩家点「开始」时定稿的开局表，初始化工具据此写入。跟着分支走：草稿之后再改，
+ * 玩家点「开始」那一刻的开局表，初始化工具据此写入。跟着分支走：草稿之后再改，
  * 或别的分支另开一局，都不影响这条分支重试开局。
  */
 export const OpeningSheetDoc = defineDoc<{ sheet: JsonObject | null }>({

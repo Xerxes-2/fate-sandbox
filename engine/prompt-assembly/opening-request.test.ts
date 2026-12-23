@@ -4,69 +4,107 @@ import test from "node:test";
 import { FSN_CANON_ROLES } from "../../world-data/canon-roles.ts";
 import {
   type OpeningSheet,
-  parseOpeningSheet,
+  parseOpeningDraft,
   sealOpeningSheet,
 } from "../core/campaign/opening-sheet.ts";
 import { openingBriefing, openingInvocation, openingOptions } from "./opening-request.ts";
 import { parseSkillInvocation } from "./skill-invocation.ts";
 import { expandSkillInvocation } from "./skill-library.ts";
 
-const seal = (value: Partial<OpeningSheet>): OpeningSheet =>
-  sealOpeningSheet(parseOpeningSheet(value));
+const seal = (draft: object): OpeningSheet => sealOpeningSheet(parseOpeningDraft(draft));
 const visible = (sheet: OpeningSheet): string => openingInvocation(sheet).argumentsText ?? "";
 
-void test("the form offers every preset once and defaults to FSN as a local", () => {
-  const { presets, stances } = openingOptions();
-  assert.equal(new Set(presets.map((preset) => preset.id)).size, 20);
-  assert.deepEqual(presets[0], {
-    id: "fsn_2004_fuyuki",
-    label: "Fate/stay night",
-    startsAt: "2004-01-30T16:00",
-  });
-  assert.equal(stances[0]?.id, "local");
+void test("each worldline offers only the roles that exist in it", () => {
+  const { presets } = openingOptions();
+  assert.equal(new Set(presets.map(({ id }) => id)).size, 20);
+  assert.equal(presets[0]?.id, "fsn_2004_fuyuki");
+  assert.equal(presets[0]?.startsAt, "2004-01-30T16:00");
+  const kinds = (id: string): Set<string> =>
+    new Set(presets.find((preset) => preset.id === id)?.roles.map(({ kind }) => kind));
+  for (const id of ["tsukihime_2000_misaki", "knk_1998_mifune", "case_files_2003_london"]) {
+    assert.ok(!kinds(id).has("servant") && !kinds(id).has("master"), id);
+  }
+  assert.ok(kinds("prisma_2004_fuyuki").has("kaleido"));
+});
+
+void test("role labels tell the GM which kind to initialize", () => {
+  // 技能说明只教 GM 认「从者」和「御主」这两个词。
+  for (const { id, roles } of openingOptions().presets) {
+    assert.equal(new Set(roles.map((role) => role.id)).size, roles.length, id);
+    for (const { kind, label } of roles) {
+      assert.equal(label === "从者", kind === "servant", `${id} ${label}`);
+      assert.equal(label.includes("御主"), kind === "master", `${id} ${label}`);
+    }
+  }
+});
+
+void test("every field set is placed in exactly one section", () => {
+  const { sections, roleSets } = openingOptions();
+  const placed = sections.flatMap(({ sets }) => sets.map(({ id }) => id));
+  assert.equal(new Set(placed).size, placed.length);
+  assert.ok(Object.values(roleSets).every((sets) => sets.every((id) => placed.includes(id))));
 });
 
 void test("only what the player wrote is put into the invocation", () => {
   assert.deepEqual(openingInvocation(seal({})), {
     name: "start-game",
-    argumentsText: "世界线：Fate/stay night（fsn_2004_fuyuki）\n立场：本地人",
+    argumentsText: "世界线：Fate/stay night（fsn_2004_fuyuki）\n身份：本地人",
   });
   assert.equal(openingBriefing(seal({})), "");
-  const human = seal({
-    name: "周叙",
-    gender: "男",
-    items: "星盘\n\n 旧怀表 ",
-    disciplines: [{ name: "占星", rank: "E", notes: "" }],
-    place: "柳洞寺",
-    newcomer: true,
+  const sheet = seal({
+    presetId: "apocrypha_2004_trifas",
+    roleId: "magus",
+    scenarios: { apocrypha_2004_trifas: { faction: "black" } },
+    sets: {
+      world: { newcomer: true },
+      protagonist: { name: "周叙", gender: "男", items: "星盘\n\n 旧怀表 " },
+      magecraft: { disciplines: [{ name: "占星", rank: "E" }] },
+      scene: { place: "城塞" },
+    },
   });
   assert.equal(
-    visible(human),
+    visible(sheet),
     [
-      "世界线：Fate/stay night（fsn_2004_fuyuki）",
-      "立场：本地人",
-      "主角姓名：周叙",
-      "主角性别：男",
-      "随身物品：星盘、旧怀表",
-      "魔术：占星E",
-      "开场地点：柳洞寺",
+      "世界线：Fate/Apocrypha（apocrypha_2004_trifas）",
+      "身份：魔术师",
+      "阵营：黑方",
       "新手模式：开",
+      "姓名或称呼：周叙",
+      "性别：男",
+      "随身物品：星盘、旧怀表",
+      "魔术「占星」；等级：E",
+      "开场地点：城塞",
     ].join("\n"),
   );
 });
 
 void test("what nobody in the story knows goes to the GM and not into the visible input", () => {
   const sheet = seal({
-    stance: "servant",
-    trueName: "两仪式",
-    background: "观布子的住人",
-    secret: "其实记得上一场战争",
-    premise: "凛没有参战",
-    noblePhantasms: [{ name: "直死之魔眼", rank: "EX", kind: "", summary: "看见死线" }],
-    people: [{ name: "间桐慎二", relation: "御主", wants: "赢过凛", present: true }],
+    roleId: "servant",
+    scenarios: { fsn_2004_fuyuki: { route: "hf" } },
+    sets: {
+      world: { premise: "凛没有参战" },
+      protagonist: { secret: "其实记得上一场战争" },
+      servant: {
+        trueName: "两仪式",
+        legend: "观布子的住人",
+        noblePhantasms: [{ name: "直死之魔眼", rank: "EX", summary: "看见死线" }],
+      },
+      people: {
+        people: [{ name: "间桐慎二", relation: "御主", wants: "赢过凛", present: true }],
+      },
+    },
   });
   const briefing = openingBriefing(sheet);
-  for (const text of ["两仪式", "观布子", "上一场战争", "凛没有参战", "直死之魔眼", "赢过凛"]) {
+  for (const text of [
+    "Heaven's Feel",
+    "两仪式",
+    "观布子",
+    "上一场战争",
+    "凛没有参战",
+    "宝具「直死之魔眼」；等级：EX；效果：看见死线",
+    "人物「间桐慎二」；与主角的关系：御主；想要什么：赢过凛；开场在场",
+  ]) {
     assert.ok(!visible(sheet).includes(text), text);
     assert.ok(briefing.includes(text), text);
   }
@@ -74,27 +112,27 @@ void test("what nobody in the story knows goes to the GM and not into the visibl
 
 void test("a canon role reaches the player input by label and the GM by briefing", () => {
   const sheet = seal({
-    stance: "servant",
+    roleId: "servant",
     canonRoleId: "fifth-archer",
     canonRelation: "play",
-    trueName: "两仪式",
+    sets: { servant: { trueName: "两仪式" } },
   });
   const invocation = openingInvocation(sheet);
   assert.match(visible(sheet), /对应的原作人物：第五次的 Archer（就是这个人）/u);
-  assert.match(visible(sheet), /主角性别：男/u);
+  assert.match(visible(sheet), /性别：男/u);
   assert.doesNotMatch(visible(sheet), /英灵卫宫/u);
-  assert.match(sheet.trueName, /英灵卫宫/u);
 
   const message = expandSkillInvocation(invocation, openingBriefing(sheet));
-  assert.match(message, /英灵卫宫/u);
+  assert.match(message, /真名：.*英灵卫宫/u);
+  assert.doesNotMatch(openingBriefing(sheet), /两仪式/u);
   assert.deepEqual(parseSkillInvocation(message), invocation);
 });
 
-void test("a master without a chosen role gets the open seats; a local gets nothing", () => {
-  const seats = openingBriefing(seal({ stance: "master" }));
+void test("a master without a chosen role gets the open seats; other worldlines get nothing", () => {
+  const seats = openingBriefing(seal({ roleId: "master" }));
   assert.match(seats, /shinji-matou/u);
   assert.doesNotMatch(seats, /fifth-saber/u);
-  assert.equal(openingBriefing(seal({ stance: "master", presetId: "fsf_2008_snowfield" })), "");
+  assert.equal(openingBriefing(seal({ roleId: "master", presetId: "fsf_2008_snowfield" })), "");
 });
 
 void test("servant labels never carry the true name", () => {
