@@ -66,6 +66,12 @@ const PROSE_RULES: readonly ProseRule[] = [
     pattern: /^\s*[{}]\s*,?\s*$|^```|"[A-Za-z_][A-Za-z0-9_]*"\s*:/g,
   },
   {
+    // 闭合的思维段已在 lint 前剥离；还能看到开标签，说明思考稿没有收尾、混进了正文。
+    id: "thinking-residue",
+    scope: "anywhere",
+    pattern: /<(?:thinking|think|thought)\b[^>]*>/gi,
+  },
+  {
     id: "report-sentence",
     scope: "anywhere",
     pattern: /目标完成|威胁提升|当前局势|可选行动如下/g,

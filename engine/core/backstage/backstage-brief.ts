@@ -11,14 +11,17 @@
  * unreachable from player-facing prose. Do not wire this into public-projection.ts.
  */
 
-import type { ParallelLineOutput, State } from "../state/state.ts";
+import type { ActorKnowledgeLens, ParallelLineOutput, State } from "../state/state.ts";
 
+import { allActorAgendas, getActorKnowledgeLens } from "../secrets/secret-actor-state.ts";
 import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
 import { undisclosedNames, undisclosedOffscreenFacts } from "./offscreen-knowledge.ts";
 import { collectDueNotices, formatScheduledEvent } from "./scheduled-event.ts";
 
 /** 只限制展示条数；拦截对所有未公开事实生效。 */
 const UNDISCLOSED_FACT_LIMIT = 12;
+/** 每类认知只展示最近几条，更早的给出条数。 */
+const KNOWLEDGE_LIMIT = 6;
 
 export function buildBackstageGmBrief(state: State, results: BackstageResults): string {
   const obligations = state.secrets.backstageObligations;
@@ -74,10 +77,50 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
   }
 
   if (lines.length === 0) {
-    return "后台平行线账本：当前无未清义务、无进行中的导演。需要时用 run_parallel_line 起一条后台线。";
+    lines.push(
+      "后台平行线账本：当前无未清义务、无进行中的导演。需要时用 run_parallel_line 起一条后台线。",
+    );
   }
+  lines.push(...formatNpcLedger(state));
 
   return lines.join("\n");
+}
+
+/** 每个 NPC 想要什么、正在做什么、知道什么；只有结算器和后台导演能看到。 */
+function formatNpcLedger(state: State): string[] {
+  const agendas = allActorAgendas(state.secrets);
+  if (agendas.length === 0) {
+    return [];
+  }
+  const present = new Set(state.public.scene.presentActorIds);
+  const entries = agendas.map((agenda) => {
+    const name = state.public.actors[agenda.actorId]?.presentation.internalName ?? agenda.actorId;
+    const lens = getActorKnowledgeLens(state.secrets, agenda.actorId);
+    return [
+      `- ${name}（${agenda.actorId}，${present.has(agenda.actorId) ? "在场" : "不在场"}）想要：${agenda.goal}｜最怕：${agenda.fear}｜正在做：${agenda.currentOrder ?? "未定"}`,
+      ...(lens === undefined ? [] : formatKnowledge(lens)),
+    ].join("\n");
+  });
+  return [
+    "NPC 账本（不得照抄给玩家）。每个人都按自己这一行行动；不在场的人也在做自己的事，做到主角面前时就让他们出现：",
+    ...entries,
+  ];
+}
+
+function formatKnowledge(lens: ActorKnowledgeLens): string[] {
+  const categories: Array<[string, readonly string[]]> = [
+    ["知道", lens.knows],
+    ["怀疑", lens.suspects],
+    ["误以为", lens.falseBeliefs],
+    ["不该知道", lens.forbiddenKnowledge],
+  ];
+  return categories
+    .filter(([, facts]) => facts.length > 0)
+    .map(([label, facts]) => {
+      const older = facts.length - KNOWLEDGE_LIMIT;
+      const suffix = older > 0 ? `（另有更早的 ${older} 条）` : "";
+      return `  - ${label}：${facts.slice(-KNOWLEDGE_LIMIT).join("；")}${suffix}`;
+    });
 }
 
 /** 候选已通过结构验收；是否成为 canonical 事实由 GM 决定。 */

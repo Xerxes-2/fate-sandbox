@@ -52,6 +52,20 @@ const CLOSED_THINKING_BLOCK = /<(thinking|think|thought)\b[^>]*>[\s\S]*?<\/\1\s*
 const LEADING_TAG_RESIDUE =
   /^(?:\s*(?:<\/(?:thinking|think|thought)\b[^>]*>|<｜end▁of▁thinking｜>|<\|end_of_thinking\|>)\s*)+/u;
 
+const OPEN_THINKING_TAG = /<(?:thinking|think|thought)\b/iu;
+
+/** 剥离后仍有开标签：标签之后的内容分不清是思考还是正文，不能交付。 */
+export function hasUnclosedThinking(text: string): boolean {
+  return OPEN_THINKING_TAG.test(text);
+}
+
+/** 流式草稿里可以给玩家看的部分；尚未闭合的思维段先扣住。 */
+export function hideThinking(draft: string): string {
+  const stripped = stripThinkingResidue(draft);
+  const start = stripped.search(OPEN_THINKING_TAG);
+  return start === -1 ? stripped : stripped.slice(0, start).trimEnd();
+}
+
 /**
  * 把模型可能附带的思维链残留从最终正文里剔除。
  *
@@ -60,7 +74,7 @@ const LEADING_TAG_RESIDUE =
  *   输出契约本来就禁止正文出现这类标签，所以删得安全。
  * - 前导散落的闭合 / 开标签 + 特殊 thinking 词元：循环删除，直到正文以真实字符开头。
  * - 未闭合的开标签（例如 `<think>...` 然后再没出现 `</think>`）：保守起见**不删**，
- *   交给 lint 抓空 / 短稿，触发整轮重写。无脑删会把整段正文连带删光。
+ *   交给 lint 的 `thinking-residue` 触发重写；重写后仍有则放弃渲染、改发结算事实。
  *
  * 返回值始终 `.trim()` 过，方便上游直接比对空串。
  */

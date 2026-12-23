@@ -13,6 +13,7 @@ import {
   buildSettlementHistory,
   type PastTurn,
 } from "../engine/prompt-assembly/settlement-history.ts";
+import { isSettlementReminder } from "../engine/prompt-assembly/settlement-reminder.ts";
 import {
   formatCompletedSkillInvocation,
   parseSkillInvocation,
@@ -37,7 +38,9 @@ export interface SettlementRequestInput {
  * state 投影按槽位注入，上一轮正文只作为物理连续性锚出现。
  */
 export function buildSettlementRequest(input: SettlementRequestInput): Message[] {
-  const currentStart = input.messages.findLastIndex((message) => message.role === "user");
+  const currentStart = input.messages.findLastIndex(
+    (message) => message.role === "user" && !isSettlementReminder(message),
+  );
   const previous = input.turns.slice(0, -1);
   const history = buildSettlementHistory(
     pastTurns(previous, input.hasInitializedState),

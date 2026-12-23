@@ -17,7 +17,12 @@ import {
   type RendererMessage,
   type RendererNameEntry,
 } from "../engine/render/render-turn.ts";
-import { stripThinkingResidue, THINKING_PREFILL_TEXT } from "../engine/render/strip-thinking.ts";
+import {
+  hasUnclosedThinking,
+  hideThinking,
+  stripThinkingResidue,
+  THINKING_PREFILL_TEXT,
+} from "../engine/render/strip-thinking.ts";
 import { modelMessage } from "./model-text.ts";
 import { readRenderSettings, type RenderSettings } from "./render-settings.ts";
 
@@ -77,6 +82,9 @@ export async function renderProse(input: RenderPassInput): Promise<RenderedProse
     report = lintRenderedProse(draft, secrets);
   }
 
+  if (hasUnclosedThinking(draft)) {
+    throw new Error("渲染器在返工后仍把思考过程写进正文");
+  }
   const lintRuleIds = report.findings.map((finding) => finding.ruleId);
   if (report.leaks.length > 0) {
     input.warn("正文在返工后仍含未揭示秘密，已遮蔽");
@@ -142,7 +150,7 @@ async function streamProse(
   for await (const event of events) {
     if (event.type === "text_delta") {
       draft += event.delta;
-      input.onProgress({ label, preview: safePreview(draft, secrets) });
+      input.onProgress({ label, preview: safePreview(hideThinking(draft), secrets) });
     } else if (event.type === "error") {
       throw new Error(event.error.errorMessage ?? "渲染请求失败");
     }

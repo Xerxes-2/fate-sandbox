@@ -235,6 +235,22 @@ void test("reroll rewrites the prose on a new branch without settling again", as
   await game.close();
 });
 
+void test("unfinished thinking is rewritten, and never delivered when it persists", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  const thinking = fauxAssistantMessage("<thought>\nThe user wants me to render the scene.");
+  faux.script.settlement.push(initializeServant(), submitPacket(), submitPacket());
+  faux.script.render.push(thinking);
+  const rewritten = await play(game, "开局");
+  assert.equal(rewritten.turns[0]?.delivery?.text, LONG_PROSE);
+
+  faux.script.render.push(...Array.from({ length: 4 }, () => thinking));
+  const persisted = await play(game, "停下");
+  assert.equal(persisted.turns[1]?.delivery?.kind, "render-fallback");
+  assert.ok(!JSON.stringify(persisted).includes("The user wants"));
+  await game.close();
+});
+
 void test("a render failure still delivers the settled facts", async () => {
   const faux = createFauxModels();
   const { game } = await openFauxGame(faux);
@@ -252,6 +268,7 @@ void test("a run without a packet shows no model text and can be retried", async
   faux.script.settlement.push(
     initializeServant(),
     fauxAssistantMessage(`真名是${SECRET_TRUE_NAME}`),
+    fauxAssistantMessage(`真名是${SECRET_TRUE_NAME}`),
   );
   const failed = await play(game, "开局");
   assert.equal(failed.status.kind, "failed");
@@ -263,6 +280,38 @@ void test("a run without a packet shows no model text and can be retried", async
   const view = await game.view();
   assert.equal(view.turns.length, 1);
   assert.equal(view.turns[0]?.delivery?.kind, "rendered");
+  await game.close();
+});
+
+void test("a settlement that stops without submitting is reminded once and stays one turn", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, "开局");
+  faux.script.settlement.push(
+    spendTime(5),
+    fauxAssistantMessage("我想好了"),
+    submitPacket({ playerAction: "回头" }),
+  );
+  const view = await play(game, "回头看一眼");
+
+  assert.equal(view.status.kind, "idle");
+  assert.deepEqual(
+    view.turns.map((turn) => turn.playerInput),
+    ["开局", "回头看一眼"],
+  );
+  assert.ok(!JSON.stringify(view).includes("settlement_reminder"));
+  const messages = faux.requests.findLast((request) => request.pass === "settlement")?.messages;
+  const texts = (messages ?? []).map((message) => JSON.stringify(message));
+  const at = (needle: string): number => texts.findIndex((text) => text.includes(needle));
+  // 上一轮正文紧贴真正的玩家输入；本轮已执行的工具与催促都排在它后面。
+  assert.equal(at("<prose_continuity>") + 1, at("回头看一眼"));
+  assert.ok(at("回头看一眼") < at("测试推进时间"));
+  assert.ok(at("测试推进时间") < at("<settlement_reminder>"));
+
+  faux.script.settlement.push(submitPacket());
+  await play(game, "往前走");
+  assert.ok(!lastSettlement(faux).includes("<settlement_reminder>"));
   await game.close();
 });
 

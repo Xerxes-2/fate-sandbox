@@ -16,6 +16,7 @@ import {
   type PromptPresetModule,
   type PromptSlot,
 } from "./preset.ts";
+import { isSettlementReminder } from "./settlement-reminder.ts";
 import { formatSkillCatalog, loadSkills } from "./skill-library.ts";
 
 export interface TextMessage {
@@ -134,7 +135,7 @@ function buildProseContinuityMessage(
 
 function findLastUserMessageIndex(messages: ReadonlyArray<unknown>): number {
   for (let index = messages.length - 1; index >= 0; index--) {
-    if (isMessageWithRole(messages[index], "user")) {
+    if (isMessageWithRole(messages[index], "user") && !isSettlementReminder(messages[index])) {
       return index;
     }
   }

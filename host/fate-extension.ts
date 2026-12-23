@@ -27,6 +27,10 @@ import {
 
 import { runWithStateSlot } from "../engine/core/state/state-store.ts";
 import { buildSettlementSystemPrompt } from "../engine/prompt-assembly/injection.ts";
+import {
+  isSettlementReminder,
+  SETTLEMENT_REMINDER,
+} from "../engine/prompt-assembly/settlement-reminder.ts";
 import { parseDirectionPacket } from "../engine/render/packet-schema.ts";
 import { SUBMIT_DIRECTION_PACKET_TOOL } from "../engine/session-chronology/session-chronology.ts";
 import { DEBUG_TOOL_DEFINITIONS, TOOL_DEFINITIONS } from "../tools/registry.ts";
@@ -120,6 +124,14 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
               ),
             }),
           };
+        },
+        // 每轮只催一次；再停下就按失败交给玩家重试。
+        onYield: async (_answer, api, context) => {
+          const turn = readTurns(await readBranch(api, context)).at(-1);
+          const reminded = turn?.entries.some((entry) => entry.model?.some(isSettlementReminder));
+          return turn === undefined || turn.settlement !== undefined || reminded === true
+            ? undefined
+            : { kind: "continue", continue: SETTLEMENT_REMINDER };
         },
         afterRun: () => ({ tasks: [hookTask(renderTask, { variantKey: null })] }),
       }),

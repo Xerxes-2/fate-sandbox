@@ -6,6 +6,7 @@ import type { ProseDelivery } from "./prose-delivery.ts";
 
 import { UserEntry } from "@earendil-works/pi-durable";
 
+import { isSettlementReminder } from "../engine/prompt-assembly/settlement-reminder.ts";
 import {
   formatSkillPlayerInput,
   parseSkillInvocation,
@@ -65,7 +66,7 @@ export function readTurns(entries: readonly EntryRecord[]): PlayerTurn[] {
   const byTurn = new Map<EntryId, PlayerTurn>();
   for (const entry of entries) {
     const message = entry.model?.[0];
-    if (UserEntry.is(entry) && message?.role === "user") {
+    if (UserEntry.is(entry) && message?.role === "user" && !isSettlementReminder(message)) {
       const inputText = userText(message.content);
       const invocation = parseSkillInvocation(inputText);
       const turn: PlayerTurn = {

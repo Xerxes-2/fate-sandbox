@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { stripThinkingResidue, THINKING_PREFILL_TEXT } from "./strip-thinking.ts";
+import {
+  hasUnclosedThinking,
+  hideThinking,
+  stripThinkingResidue,
+  THINKING_PREFILL_TEXT,
+} from "./strip-thinking.ts";
 
 void test("THINKING_PREFILL_TEXT covers the three SillyTavern variants plus Gemini thoughtPart", () => {
   assert.match(THINKING_PREFILL_TEXT, /<\/thinking>/);
@@ -56,8 +61,8 @@ void test("stripThinkingResidue tolerates attributes on the opening tag", () => 
   assert.equal(stripThinkingResidue(draft), "正文。");
 });
 
-void test("stripThinkingResidue leaves unclosed openers alone (lint will catch the empty draft)", () => {
-  // 没闭合就当作脏数据保留：无脑删会把整段正文删光，反而让 fallback 不触发。
+void test("stripThinkingResidue leaves unclosed openers alone (lint rejects the draft)", () => {
+  // 没闭合就当作脏数据保留：无脑删会把整段正文删光，所以交给 lint 触发重写。
   const draft = "<think>没有闭合\n后面其实也是思维内容";
   assert.equal(stripThinkingResidue(draft), draft.trim());
 });
@@ -71,4 +76,12 @@ void test("stripThinkingResidue handles prefill residue followed by closed think
   // 实战里见过的混合形态：模型先回吐一截 prefill，又自己写了一段思维段才进正文
   const draft = "</think>\n\n<think>another chain</think>\n\n你迈步上前。";
   assert.equal(stripThinkingResidue(draft), "你迈步上前。");
+});
+
+void test("a thinking block is hidden while it streams and reported when it never closes", () => {
+  assert.equal(hideThinking("<thought>\nThe user wants"), "");
+  assert.equal(hideThinking("你迈步上前。\n<think>接下来"), "你迈步上前。");
+  assert.equal(hideThinking("<think>计划</think>\n你迈步上前。"), "你迈步上前。");
+  assert.equal(hasUnclosedThinking("<thought>\nThe user wants"), true);
+  assert.equal(hasUnclosedThinking("你迈步上前。"), false);
 });
