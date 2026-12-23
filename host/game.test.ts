@@ -21,6 +21,7 @@ import {
   callTool,
   createFauxModels,
   FAUX_MODEL,
+  FAUX_PROSE_MODEL,
   type FauxModels,
   initializeServant,
   LONG_PROSE,
@@ -322,6 +323,32 @@ void test("reroll rewrites the prose on a new branch without settling again", as
   assert.equal(after.turns[0]?.delivery?.text, variant);
   assert.equal(statusPanel(after), statusPanel(before));
   assert.equal(faux.requests.filter((request) => request.pass === "settlement").length, 2);
+  await game.close();
+});
+
+void test("the player can pick another model and temperature for the prose", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  await assert.rejects(game.setRender({ model: "faux/nope", temperature: null }), /模型不可用/u);
+  await assert.rejects(game.setRender({ model: null, temperature: 2.5 }), /温度/u);
+  const model = `faux/${FAUX_PROSE_MODEL}`;
+  await game.setRender({ model, temperature: 0.9 });
+
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const view = await play(game, "开局");
+  assert.deepEqual(view.render.choice, { model, temperature: 0.9 });
+  const used = (pass: string): unknown =>
+    faux.requests
+      .filter((request) => request.pass === pass)
+      .map((request) => [request.model, request.temperature])
+      .at(-1);
+  assert.deepEqual(used("render"), [FAUX_PROSE_MODEL, 0.9]);
+  assert.deepEqual(used("settlement"), [FAUX_MODEL.modelId, undefined]);
+
+  await game.setRender({ model: null, temperature: null });
+  await game.reroll();
+  await game.waitForIdle();
+  assert.deepEqual(used("render"), [FAUX_MODEL.modelId, undefined]);
   await game.close();
 });
 

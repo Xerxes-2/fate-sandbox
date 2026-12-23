@@ -16,13 +16,14 @@ import {
   type SettledTurn,
 } from "../engine/session-chronology/session-chronology.ts";
 import { type PlayerTurn, readBranch, readTurns, type Settlement, settledTurns } from "./branch.ts";
-import { ProseDigestDoc, ProseEntry } from "./documents.ts";
+import { ProseDigestDoc, ProseEntry, RenderChoiceDoc } from "./documents.ts";
 import { assistantText, requireModel, textMessage } from "./model-text.ts";
 import { directReplyDelivery, fallbackDelivery, renderedDelivery } from "./prose-delivery.ts";
 import { renderProse } from "./prose-renderer.ts";
-import { resolveRenderModel } from "./render-settings.ts";
+import { type RenderChoice, resolveRenderModel } from "./render-settings.ts";
 
 const DIGEST_MAX_TOKENS = 512;
+const NO_CHOICE: RenderChoice = { model: null, temperature: null };
 const DIGEST_SYSTEM_PROMPT = "你是叙事存档员，只输出一行自然叙述的前情提要。";
 
 export const RENDER_TASK_NAME = "fate.render";
@@ -146,9 +147,16 @@ async function deliver(
       redactSecrets(turn.playerInput, secrets),
     );
     const digests = await runtime.snapshot(ProseDigestDoc, context);
+    const choice = (await runtime.snapshot(RenderChoiceDoc, context)) ?? NO_CHOICE;
     const prose = await renderProse({
       models: host.models,
-      model: resolveRenderModel(host.models, requireModel(host.models, agent.model), host.warn),
+      model: resolveRenderModel(
+        host.models,
+        requireModel(host.models, agent.model),
+        choice,
+        host.warn,
+      ),
+      choice,
       history,
       packet,
       state: slot.state,
@@ -190,6 +198,7 @@ async function writeDigest(
     const model = resolveRenderModel(
       host.models,
       requireModel(host.models, agent.model),
+      (await runtime.snapshot(RenderChoiceDoc, context)) ?? NO_CHOICE,
       host.warn,
     );
     const answer = await host.models.completeSimple(

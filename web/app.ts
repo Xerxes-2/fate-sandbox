@@ -23,6 +23,8 @@ const createTitle = element("create-title", HTMLInputElement);
 const gamePage = element("game", HTMLElement);
 const title = element("title", HTMLElement);
 const modelSelect = element("model", HTMLSelectElement);
+const renderModel = element("render-model", HTMLSelectElement);
+const temperature = element("temperature", HTMLInputElement);
 const openExport = element("open-export", HTMLButtonElement);
 const exportPlayer = element("export-player", HTMLInputElement);
 const exportMarkdown = element("export-md", HTMLAnchorElement);
@@ -90,7 +92,21 @@ input.addEventListener("keydown", (event) => {
   }
 });
 abort.addEventListener("click", () => void act("abort"));
-modelSelect.addEventListener("change", () => void act("model", { model: modelSelect.value }));
+modelSelect.addEventListener(
+  "change",
+  () => void changeSetting("model", { model: modelSelect.value }),
+);
+renderModel.addEventListener(
+  "change",
+  () => void changeRender({ model: renderModel.value === "" ? null : renderModel.value }),
+);
+temperature.addEventListener("change", () => {
+  if (temperature.reportValidity()) {
+    void changeRender({
+      temperature: temperature.value === "" ? null : temperature.valueAsNumber,
+    });
+  }
+});
 exportPlayer.addEventListener("change", renderExportLinks);
 togglePanels.addEventListener("click", () => {
   const isOpen = panels.classList.toggle("open");
@@ -382,9 +398,7 @@ function renderOpeningOptions(options: LobbyView["opening"]): void {
 function renderGame(view: GameContent): void {
   title.textContent = view.title;
   document.title = view.title;
-  const options = models.includes(view.model) ? models : [view.model, ...models];
-  modelSelect.replaceChildren(...options.map((model) => new Option(model, model)));
-  modelSelect.value = view.model;
+  renderSettings(view);
   openExport.disabled = !view.turns.some((turn) => turn.delivery !== null);
   renderTurns(view.turns);
   // 正在给分支起名时不重建面板，否则打到一半的字会丢。
@@ -392,6 +406,38 @@ function renderGame(view: GameContent): void {
     renderPanels(view);
   }
   renderStatus();
+}
+
+function renderSettings(view: GameContent): void {
+  fillModels(modelSelect, view.model, []);
+  const { choice, defaults } = view.render;
+  const fallback = defaults.model === null ? "跟随结算模型" : `默认（${defaults.model}）`;
+  fillModels(renderModel, choice.model ?? "", [new Option(fallback, "")]);
+  temperature.placeholder =
+    defaults.temperature === null ? "模型默认" : `默认（${defaults.temperature}）`;
+  // 正在输入时不覆盖。
+  if (document.activeElement !== temperature) {
+    temperature.value = choice.temperature === null ? "" : String(choice.temperature);
+  }
+}
+
+function fillModels(select: HTMLSelectElement, current: string, extra: HTMLOptionElement[]): void {
+  const listed = current === "" || models.includes(current) ? models : [current, ...models];
+  select.replaceChildren(...extra, ...listed.map((model) => new Option(model, model)));
+  select.value = current;
+}
+
+async function changeRender(change: Partial<GameContent["render"]["choice"]>): Promise<void> {
+  if (content !== undefined) {
+    await changeSetting("render-settings", { ...content.render.choice, ...change });
+  }
+}
+
+/** 没改成时，控件要退回实际生效的值。 */
+async function changeSetting(action: string, body: Record<string, unknown>): Promise<void> {
+  if (!(await act(action, body)) && content !== undefined) {
+    renderSettings(content);
+  }
 }
 
 function renderExportLinks(): void {

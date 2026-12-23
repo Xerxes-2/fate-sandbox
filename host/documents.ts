@@ -46,6 +46,15 @@ export const BackstageResultDoc = defineDoc<{ results: Record<string, JsonObject
   checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
 });
 
+/** 整局共享：玩家在界面上选的渲染模型与温度；null 表示用默认值。 */
+export const RenderChoiceDoc = defineDoc<{ model: string | null; temperature: number | null }>({
+  kind: "fate.render-choice",
+  version: 1,
+  scope: "session",
+  initial: () => ({ model: null, temperature: null }),
+  checkpointWhen: () => true,
+});
+
 export type BranchOrigin = "opening" | "rewind" | "reroll";
 
 export interface BranchRecord {

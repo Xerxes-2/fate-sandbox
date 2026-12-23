@@ -144,7 +144,7 @@ Settlement handles tool calls and rule adjudication. Rendering turns the validat
 FATE_RENDER_MODEL=provider/model-id ./start.sh
 ```
 
-Without `FATE_RENDER_MODEL`, both passes use the active settlement model. Invalid or unavailable model IDs produce a warning and fall back to that model.
+You can also pick the prose model and temperature per save under 设置 in the top bar; that choice overrides these variables. Without `FATE_RENDER_MODEL`, both passes use the active settlement model. Invalid or unavailable model IDs produce a warning and fall back to that model.
 
 Optional render controls:
 

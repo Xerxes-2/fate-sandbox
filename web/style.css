@@ -223,12 +223,6 @@ header h1 {
   white-space: nowrap;
 }
 
-header select {
-  max-width: 15rem;
-  padding: 0.25em 0.4em;
-  color: var(--muted);
-}
-
 header button {
   flex: none;
   padding-block: 0.25em;
@@ -250,6 +244,21 @@ header button {
 .menu:popover-open {
   display: grid;
   gap: 0.8rem;
+}
+
+.menu label:not(.check) {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.menu .field {
+  margin: 0;
+}
+
+.menu select,
+.menu input[type="number"] {
+  width: 100%;
+  min-width: 0;
 }
 
 .menu-actions {
@@ -585,10 +594,6 @@ header button {
   header {
     gap: 0.7rem;
     padding-inline: 1rem;
-  }
-
-  header select {
-    max-width: 8rem;
   }
 
   #reader,

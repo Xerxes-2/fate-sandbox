@@ -169,6 +169,11 @@ async function runAction(game: Game, action: string, body: Record<string, unknow
         idField(body, "branchId") as ConversationId,
         stringField(body, "label"),
       );
+    case "render-settings":
+      return game.setRender({
+        model: body["model"] === null ? null : stringField(body, "model"),
+        temperature: body["temperature"] === null ? null : numberField(body, "temperature"),
+      });
     case "model": {
       const reference = stringField(body, "model");
       const slash = reference.indexOf("/");
@@ -326,6 +331,14 @@ function stringField(body: Record<string, unknown>, name: string): string {
   const value = body[name];
   if (typeof value !== "string") {
     throw new HttpError(400, `${name} 必须是字符串。`);
+  }
+  return value;
+}
+
+function numberField(body: Record<string, unknown>, name: string): number {
+  const value = body[name];
+  if (typeof value !== "number") {
+    throw new HttpError(400, `${name} 必须是数字。`);
   }
   return value;
 }

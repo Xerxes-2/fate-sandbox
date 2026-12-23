@@ -37,11 +37,14 @@ export interface FauxModels {
     pass: FauxPass;
     messages: readonly Message[];
     tools: readonly string[];
+    model: string;
+    temperature: number | undefined;
     reasoning: string | undefined;
   }>;
 }
 
 export const FAUX_MODEL = { provider: "faux", modelId: "faux-1" };
+export const FAUX_PROSE_MODEL = "faux-prose";
 export const SECRET_TRUE_NAME = "阿尔托莉雅";
 export const LONG_PROSE = "雨水沿着街灯往下淌，你握紧伞柄，听见身后的脚步声停在三步之外。".repeat(
   20,
@@ -50,7 +53,11 @@ export const LONG_PROSE = "雨水沿着街灯往下淌，你握紧伞柄，听�
 export function createFauxModels(options: { tokensPerSecond?: number } = {}): FauxModels {
   const faux = fauxProvider({
     provider: FAUX_MODEL.provider,
-    models: [{ id: FAUX_MODEL.modelId, contextWindow: 200_000, reasoning: true }],
+    models: [FAUX_MODEL.modelId, FAUX_PROSE_MODEL].map((id) => ({
+      id,
+      contextWindow: 200_000,
+      reasoning: true,
+    })),
     ...options,
   });
   const script: FauxModels["script"] = {
@@ -61,12 +68,14 @@ export function createFauxModels(options: { tokensPerSecond?: number } = {}): Fa
   };
   const requests: FauxModels["requests"] = [];
   faux.setResponses(
-    Array.from({ length: 500 }, () => (context, streamOptions) => {
+    Array.from({ length: 500 }, () => (context, streamOptions, _state, model) => {
       const messages = context.messages;
       const pass = classify(messages);
       requests.push({
         pass,
         messages,
+        model: model.id,
+        temperature: streamOptions?.temperature,
         reasoning: streamOptions?.reasoning,
         tools: messages.flatMap((message) =>
           message.role === "system" ? (message.toolsAdded ?? []).map((tool) => tool.name) : [],

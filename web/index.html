@@ -28,12 +28,38 @@
       <header>
         <a href="#" class="back">存档</a>
         <h1 id="title"></h1>
-        <select id="model" aria-label="结算模型"></select>
+        <button type="button" popovertarget="settings">设置</button>
         <button type="button" id="open-export" popovertarget="export" disabled>导出</button>
         <button type="button" id="toggle-panels" aria-expanded="false" aria-controls="panels">
           档案
         </button>
       </header>
+      <section id="settings" class="menu" popover aria-label="设置">
+        <div class="field">
+          <label for="model">结算模型</label>
+          <select id="model" aria-describedby="model-hint"></select>
+          <p id="model-hint" class="hint">裁定行动和推进剧情，只对当前分支生效。</p>
+        </div>
+        <div class="field">
+          <label for="render-model">正文模型</label>
+          <select id="render-model" aria-describedby="render-model-hint"></select>
+          <p id="render-model-hint" class="hint">写出你读到的正文，对整份存档生效。</p>
+        </div>
+        <div class="field">
+          <label for="temperature">正文温度</label>
+          <input
+            id="temperature"
+            type="number"
+            min="0"
+            max="2"
+            step="0.05"
+            aria-describedby="temperature-hint"
+          />
+          <p id="temperature-hint" class="hint">
+            越高措辞越多变。有些模型不接受这个设置，正文写不出来时请留空。
+          </p>
+        </div>
+      </section>
       <section id="export" class="menu" popover aria-label="导出成书">
         <p class="hint">导出当前分支已经写出的正文。</p>
         <label class="check">

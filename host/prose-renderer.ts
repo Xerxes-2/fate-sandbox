@@ -25,7 +25,7 @@ import {
   THINKING_PREFILL_TEXT,
 } from "../engine/render/strip-thinking.ts";
 import { modelMessage } from "./model-text.ts";
-import { readRenderSettings, type RenderSettings } from "./render-settings.ts";
+import { readRenderSettings, type RenderChoice, type RenderSettings } from "./render-settings.ts";
 
 const RENDERER_MAX_TOKENS = 8192;
 
@@ -38,6 +38,7 @@ export interface RenderProgress {
 export interface RenderPassInput {
   models: Models;
   model: Model<string>;
+  choice: RenderChoice;
   history: RenderHistory;
   packet: RenderDirectionPacket;
   state: State;
@@ -55,7 +56,7 @@ export interface RenderPassInput {
  * 结算过程和 secrets；草稿必须过 prose lint，未揭示秘密在返工后仍残留则遮蔽。
  */
 export async function renderProse(input: RenderPassInput): Promise<RenderedProse> {
-  const settings = readRenderSettings(input.warn);
+  const settings = readRenderSettings(input.choice, input.warn);
   const secrets = collectUnrevealedSecretStrings(input.state.secrets);
   const systemPrompt = buildRendererSystemPrompt(input.history.mode);
   const baseMessages = buildRendererMessages(

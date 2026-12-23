@@ -35,10 +35,16 @@ import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation
 import { expandSkillInvocation } from "../engine/prompt-assembly/skill-library.ts";
 import { type BookOptions, buildBook } from "./book.ts";
 import { readBranch, readTurns } from "./branch.ts";
-import { GameDoc, GameStateDoc, ProseEntry } from "./documents.ts";
+import { GameDoc, GameStateDoc, ProseEntry, RenderChoiceDoc } from "./documents.ts";
 import { createFateExtension } from "./fate-extension.ts";
 import { type BranchProgress, buildGameView, type GameView, measureBranch } from "./game-view.ts";
 import { requireModel } from "./model-text.ts";
+import {
+  findModel,
+  isTemperature,
+  readRenderDefaults,
+  type RenderChoice,
+} from "./render-settings.ts";
 import { RENDER_TASK_NAME } from "./render-task.ts";
 import { guardSettlementModels } from "./settlement-request.ts";
 
@@ -77,6 +83,7 @@ export class Game {
   readonly #renderTask: RenderTask;
   readonly #progress: Map<ConversationId, RenderProgress>;
   readonly #listeners: Set<() => void>;
+  readonly #renderDefaults: RenderChoice;
   readonly #closing = new AbortController();
   #title: string;
   #active: Conversation;
@@ -96,6 +103,7 @@ export class Game {
     this.id = parts.options.id;
     this.#options = parts.options;
     this.#title = parts.options.title;
+    this.#renderDefaults = readRenderDefaults(parts.options.warn);
     this.#harness = parts.harness;
     this.#slots = parts.slots;
     this.#renderTask = parts.renderTask;
@@ -193,8 +201,9 @@ export class Game {
 
   async view(context: Context = BACKGROUND_CONTEXT): Promise<GameView> {
     const active = this.#active;
-    const [game, entries, live, state, agent, renderActive] = await Promise.all([
+    const [game, render, entries, live, state, agent, renderActive] = await Promise.all([
       this.#harness.snapshot(GameDoc, context),
+      this.#harness.snapshot(RenderChoiceDoc, context),
       readBranch(active, context),
       this.#harness.snapshot(LiveDoc, active.id, context),
       this.#harness.snapshot(GameStateDoc, active.id, context),
@@ -210,6 +219,10 @@ export class Game {
       id: this.id,
       title: this.#title,
       model: agent.model === undefined ? "" : `${agent.model.provider}/${agent.model.modelId}`,
+      render: {
+        choice: render ?? { model: null, temperature: null },
+        defaults: this.#renderDefaults,
+      },
       activeBranch: active.id,
       branches,
       branchProgress: new Map(
@@ -356,6 +369,23 @@ export class Game {
     return this.#exclusive(async (context) => {
       requireModel(this.#options.models, model);
       await this.#active.configure({ model }, context);
+    });
+  }
+
+  /** 本局的文笔模型与温度，对所有分支生效；进行中的渲染不受影响。 */
+  setRender({ model, temperature }: RenderChoice): Promise<void> {
+    return this.#exclusive(async (context) => {
+      if (model !== null && findModel(this.#options.models, model) === undefined) {
+        throw new GameActionError(`模型不可用：${model}`);
+      }
+      if (temperature !== null && !isTemperature(temperature)) {
+        throw new GameActionError("温度必须在 0 到 2 之间。");
+      }
+      await this.#harness.commit(async (tx) => {
+        const doc = await tx.doc(RenderChoiceDoc);
+        doc.model = model;
+        doc.temperature = temperature;
+      }, context);
     });
   }
 

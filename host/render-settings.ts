@@ -5,14 +5,41 @@ const MAX_LINT_RETRIES = 6;
 
 type CacheRetention = "none" | "short" | "long";
 
+const MAX_TEMPERATURE = 2;
+
+/** 每份存档可以单独选的部分；`model` 是 `provider/model-id`。 */
+export interface RenderChoice {
+  model: string | null;
+  temperature: number | null;
+}
+
 export interface RenderSettings {
   lintRetries: number;
   temperature: number | undefined;
   cacheRetention: CacheRetention;
 }
 
-/** 渲染轮的环境变量旋钮；非法值告警并回退，绝不让配置错误吞掉正文。 */
-export function readRenderSettings(warn: (message: string) => void): RenderSettings {
+/** 没有在存档里选过时用的值，来自环境变量。 */
+export function readRenderDefaults(warn: (message: string) => void): RenderChoice {
+  return {
+    model: readEnv("FATE_RENDER_MODEL") ?? null,
+    temperature:
+      readNumber("FATE_RENDER_TEMPERATURE", warn, {
+        accepts: isTemperature,
+        expected: `0~${MAX_TEMPERATURE} 的数字`,
+      }) ?? null,
+  };
+}
+
+export function isTemperature(value: number): boolean {
+  return value >= 0 && value <= MAX_TEMPERATURE;
+}
+
+/** 存档的选择优先，其次环境变量；非法值告警并回退，绝不让配置错误吞掉正文。 */
+export function readRenderSettings(
+  choice: RenderChoice,
+  warn: (message: string) => void,
+): RenderSettings {
   return {
     lintRetries:
       readNumber("FATE_RENDER_LINT_RETRIES", warn, {
@@ -20,27 +47,25 @@ export function readRenderSettings(warn: (message: string) => void): RenderSetti
         expected: `0~${MAX_LINT_RETRIES} 的整数`,
       }) ?? DEFAULT_LINT_RETRIES,
     // 部分 provider 拒绝 temperature，默认不传。
-    temperature: readNumber("FATE_RENDER_TEMPERATURE", warn, {
-      accepts: (value) => value >= 0 && value <= 2,
-      expected: "0~2 的数字",
-    }),
+    temperature: choice.temperature ?? readRenderDefaults(warn).temperature ?? undefined,
     cacheRetention: readCacheRetention(warn),
   };
 }
 
-/** `FATE_RENDER_MODEL=provider/model-id` 单独指定文笔模型；缺省或未命中时用结算模型。 */
+/** 文笔模型：存档的选择优先，其次 `FATE_RENDER_MODEL`；都没有或未命中时用结算模型。 */
 export function resolveRenderModel(
   models: Models,
   settlementModel: Model<string>,
+  choice: RenderChoice,
   warn: (message: string) => void,
 ): Model<string> {
-  const override = readEnv("FATE_RENDER_MODEL");
-  if (override === undefined) {
+  const requested = choice.model ?? readRenderDefaults(warn).model;
+  if (requested === null) {
     return settlementModel;
   }
-  const model = findModel(models, override);
+  const model = findModel(models, requested);
   if (model === undefined) {
-    warn(`FATE_RENDER_MODEL 未命中模型：${override}，回退结算模型`);
+    warn(`渲染模型不可用：${requested}，回退结算模型`);
   }
   return model ?? settlementModel;
 }

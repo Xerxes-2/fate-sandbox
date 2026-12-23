@@ -4,6 +4,7 @@ import type { PublicGameState } from "../engine/core/state/state.ts";
 import type { BranchRecord } from "./documents.ts";
 import type { ProseDeliveryDetails } from "./prose-delivery.ts";
 import type { RenderProgress } from "./prose-renderer.ts";
+import type { RenderChoice } from "./render-settings.ts";
 
 import {
   buildHooksMarkdown,
@@ -55,11 +56,19 @@ export interface BranchView extends BranchRecord, BranchProgress {
   active: boolean;
 }
 
+export interface RenderView {
+  /** 本局的选择。 */
+  choice: RenderChoice;
+  /** 没有选择时实际使用的值；model 为 null 表示跟随结算模型。 */
+  defaults: RenderChoice;
+}
+
 /** 浏览器能看到的全部内容；`secrets` 与结算过程不在其中。 */
 export interface GameView {
   id: string;
   title: string;
   model: string;
+  render: RenderView;
   branches: readonly BranchView[];
   turns: readonly TurnView[];
   status: GameStatus;
@@ -70,6 +79,7 @@ export interface GameSnapshot {
   id: string;
   title: string;
   model: string;
+  render: RenderView;
   activeBranch: ConversationId;
   branches: readonly BranchRecord[];
   /** 当前分支以外各分支的进度。 */
@@ -88,6 +98,7 @@ export function buildGameView(snapshot: GameSnapshot): GameView {
     id: snapshot.id,
     title: snapshot.title,
     model: snapshot.model,
+    render: snapshot.render,
     branches: snapshot.branches.map((branch) => ({
       ...branch,
       ...(snapshot.branchProgress.get(branch.id) ?? measureBranch(turns)),
