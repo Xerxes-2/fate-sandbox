@@ -30,10 +30,13 @@ export function findSkill(name: string): Skill {
   return skill;
 }
 
-/** 玩家主动调用技能时提交给结算器的消息；解析侧见 skill-invocation.ts。 */
-export function expandSkillInvocation(invocation: SkillInvocation): string {
+/**
+ * 玩家主动调用技能时提交给结算器的消息；解析侧见 skill-invocation.ts。
+ * `briefing` 与技能正文同级：玩家界面和渲染器都只读参数，看不到它。
+ */
+export function expandSkillInvocation(invocation: SkillInvocation, briefing = ""): string {
   const { name, body } = findSkill(invocation.name);
-  const expanded = `<skill name="${name}" location="skills/${name}/SKILL.md">\n${body}\n</skill>`;
+  const expanded = `<skill name="${name}" location="skills/${name}/SKILL.md">\n${body}${briefing === "" ? "" : `\n\n${briefing}`}\n</skill>`;
   return invocation.argumentsText === undefined
     ? expanded
     : `${expanded}\n\n${invocation.argumentsText}`;

@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { openingInvocation, openingOptions, parseOpeningRequest } from "./opening-request.ts";
+import { FSN_CANON_ROLES } from "../../world-data/canon-roles.ts";
+import {
+  openingBriefing,
+  openingInvocation,
+  openingOptions,
+  parseOpeningRequest,
+} from "./opening-request.ts";
+import { parseSkillInvocation } from "./skill-invocation.ts";
+import { expandSkillInvocation } from "./skill-library.ts";
 
 const LOCAL = { presetId: "fsn_2004_fuyuki", stance: "local", newcomer: false };
 
@@ -45,4 +53,65 @@ void test("incomplete or contradictory choices are refused with a readable reaso
   assert.equal(parseOpeningRequest({ ...LOCAL, gender: "" }).gender, undefined);
   assert.throws(() => parseOpeningRequest({ ...LOCAL, trueName: "两仪式" }), /只有从者/u);
   assert.throws(() => parseOpeningRequest({ ...LOCAL, presetId: "custom_worldline" }), /补充设定/u);
+});
+
+const MASTER = { ...LOCAL, stance: "master" };
+
+void test("a canon role reaches the player input by label and the GM by briefing", () => {
+  const request = parseOpeningRequest({
+    ...LOCAL,
+    stance: "servant",
+    canonRole: { id: "fifth-archer", relation: "play" },
+  });
+  const invocation = openingInvocation(request);
+  assert.match(invocation.argumentsText ?? "", /对应的原作人物：第五次的 Archer（就是这个人）/u);
+  assert.match(invocation.argumentsText ?? "", /主角性别：男/u);
+  assert.doesNotMatch(invocation.argumentsText ?? "", /英灵卫宫/u);
+
+  const message = expandSkillInvocation(invocation, openingBriefing(request));
+  assert.match(message, /英灵卫宫/u);
+  assert.deepEqual(parseSkillInvocation(message), invocation);
+});
+
+void test("a master without a chosen role gets the open seats; a local gets nothing", () => {
+  const seats = openingBriefing(parseOpeningRequest(MASTER));
+  assert.match(seats, /shinji-matou/u);
+  assert.doesNotMatch(seats, /fifth-saber/u);
+  assert.equal(openingBriefing(parseOpeningRequest(LOCAL)), "");
+  assert.equal(
+    openingBriefing(parseOpeningRequest({ ...MASTER, presetId: "fsf_2008_snowfield" })),
+    "",
+  );
+});
+
+void test("a canon role must fit the worldline, the stance and a known relation", () => {
+  const canonRole = { id: "shirou-emiya", relation: "replace" };
+  assert.equal(parseOpeningRequest({ ...MASTER, canonRole }).gender, undefined);
+  assert.throws(() => parseOpeningRequest({ ...LOCAL, canonRole }), /没有这位/u);
+  assert.throws(
+    () => parseOpeningRequest({ ...MASTER, presetId: "fz_1994_fuyuki", canonRole }),
+    /没有这位/u,
+  );
+  assert.throws(
+    () => parseOpeningRequest({ ...MASTER, canonRole: { ...canonRole, relation: "x" } }),
+    /关系/u,
+  );
+  assert.throws(
+    () =>
+      parseOpeningRequest({
+        ...LOCAL,
+        stance: "servant",
+        trueName: "两仪式",
+        canonRole: { id: "fifth-saber", relation: "play" },
+      }),
+    /真名已经定了/u,
+  );
+});
+
+void test("servant labels never carry the true name", () => {
+  for (const role of FSN_CANON_ROLES) {
+    assert.equal(new Set(role.threads.map(({ id }) => id)).size, role.threads.length);
+    assert.equal(role.trueName !== undefined, role.stance === "servant");
+    if (role.trueName !== undefined) assert.ok(!role.label.includes(role.trueName));
+  }
 });

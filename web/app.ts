@@ -6,6 +6,11 @@ import { renderMarkdown } from "./markdown.ts";
 type GameContent = Omit<GameView, "status">;
 
 const START_COMMAND = /^\/skill:start-game\s+/u;
+const CANON_RELATION_HINTS: Partial<Record<string, string>> = {
+  play: "身世和人际关系都照原作。",
+  replace: "这个世界没有原来那个人。别人来找你的理由照旧，具体经历按你的角色重写。",
+  seat: "原来那个人还在，只是没能参战；你不继承身世和恩怨。",
+};
 const BRANCH_LABELS = { opening: "开局", rewind: "回退", reroll: "重写" } as const;
 const BRANCH_TAB = "branches";
 
@@ -23,6 +28,10 @@ const panel = element("panel", HTMLElement);
 const opening = element("opening", HTMLFormElement);
 const presetSelect = element("preset", HTMLSelectElement);
 const stances = element("stances", HTMLElement);
+const canonRoleField = element("canon-role-field", HTMLElement);
+const canonRole = element("canon-role", HTMLSelectElement);
+const canonRelation = element("canon-relation", HTMLSelectElement);
+const canonRoleHint = element("canon-role-hint", HTMLElement);
 const gender = element("gender", HTMLSelectElement);
 const trueNameField = element("true-name-field", HTMLElement);
 const trueName = element("true-name", HTMLInputElement);
@@ -42,6 +51,7 @@ let content: GameContent | undefined;
 let status: GameStatus = { kind: "idle" };
 let events: EventSource | undefined;
 let models: readonly string[] = [];
+let canonRoles: LobbyView["opening"]["canonRoles"] = [];
 let selectedTab = "status";
 let noticeTimer: number | undefined;
 /** 新回合要等进行中的留白撑开后才能滚到顶部，而状态事件晚于正文事件。 */
@@ -58,9 +68,10 @@ opening.addEventListener("submit", (event) => {
   event.preventDefault();
   void start();
 });
-stances.addEventListener("change", () => {
-  trueNameField.hidden = selectedStance() !== "servant";
-});
+stances.addEventListener("change", renderCanonRoles);
+presetSelect.addEventListener("change", renderCanonRoles);
+canonRole.addEventListener("change", renderCanonRelation);
+canonRelation.addEventListener("change", renderCanonRelation);
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
   void submit(input.value);
@@ -139,9 +150,12 @@ async function start(): Promise<void> {
   await act("start", {
     presetId: presetSelect.value,
     stance,
+    ...(canonRole.value === ""
+      ? {}
+      : { canonRole: { id: canonRole.value, relation: canonRelation.value } }),
     gender: gender.value,
     newcomer: newcomer.checked,
-    trueName: stance === "servant" ? trueName.value : "",
+    trueName: trueNameField.hidden ? "" : trueName.value,
     description: description.value,
   });
 }
@@ -215,12 +229,39 @@ function renderSaves(view: LobbyView): void {
   );
 }
 
+/** 可选的原作人物随世界线和立场变化。 */
+function renderCanonRoles(): void {
+  const roles = canonRoles.filter(
+    (role) => role.presetId === presetSelect.value && role.stance === selectedStance(),
+  );
+  canonRoleField.hidden = roles.length === 0;
+  canonRole.replaceChildren(
+    new Option("不指定", ""),
+    ...roles.map(({ id, label }) => new Option(label, id)),
+  );
+  renderCanonRelation();
+}
+
+function renderCanonRelation(): void {
+  const chosen = canonRole.value !== "";
+  canonRelation.hidden = !chosen;
+  canonRoleHint.textContent = chosen
+    ? (CANON_RELATION_HINTS[canonRelation.value] ?? "")
+    : "由 GM 安排一个牵动最小的参战位置，原作里的那个人还在。";
+  trueNameField.hidden =
+    selectedStance() !== "servant" || (chosen && canonRelation.value === "play");
+}
+
 /** 选项只建一次：回退到开局时，表单还留着上次的选择。 */
 function renderOpeningOptions(options: LobbyView["opening"]): void {
   if (presetSelect.options.length > 0) {
     return;
   }
   presetSelect.replaceChildren(...options.presets.map(({ id, label }) => new Option(label, id)));
+  canonRoles = options.canonRoles;
+  canonRelation.replaceChildren(
+    ...options.canonRelations.map(({ id, label }) => new Option(label, id)),
+  );
   stances.replaceChildren(
     ...options.stances.map(({ id, label }, index) => {
       const radio = node("input");
@@ -233,6 +274,7 @@ function renderOpeningOptions(options: LobbyView["opening"]): void {
       return choice;
     }),
   );
+  renderCanonRoles();
 }
 
 function renderGame(view: GameContent): void {

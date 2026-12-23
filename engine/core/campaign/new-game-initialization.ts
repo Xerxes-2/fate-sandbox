@@ -19,6 +19,7 @@ import type {
   State,
 } from "../state/state.ts";
 import type { ConfigureCampaignInput } from "./campaign.ts";
+import type { CanonRoleInput } from "./canon-role.ts";
 
 import { getCampaignPreset } from "../../../world-data/campaign-presets.ts";
 import { setScenePresence, upsertActor } from "../actor/actor.ts";
@@ -28,6 +29,7 @@ import { configureServantSecrets } from "../secrets/secrets.ts";
 import { createInitialState, IDENTITY_UNFIXED_FACT_ID } from "../state/state-store.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
+import { settleCanonRole } from "./canon-role.ts";
 
 export type NewGameInitializationInput = HumanNewGameInput | ServantNewGameInput;
 
@@ -44,6 +46,7 @@ export interface HumanNewGameInput {
   kind: "human-protagonist";
   campaign: NewGameCampaignInput;
   protagonist: HumanProtagonistOpeningInput;
+  canonRole?: CanonRoleInput;
   presence?: NewGamePresenceInput;
   knownFacts?: NewGameKnownFactInput[];
   reason: string;
@@ -53,6 +56,7 @@ export interface ServantNewGameInput {
   kind: "servant-protagonist";
   campaign: NewGameCampaignInput;
   protagonist: ServantProtagonistOpeningInput;
+  canonRole?: CanonRoleInput;
   master?: PublicNpcSkeletonInput;
   presence?: NewGamePresenceInput;
   knownFacts?: NewGameKnownFactInput[];
@@ -164,6 +168,10 @@ export function initializeNewGame(
     steps.push("setup-human-protagonist");
   } else {
     initializeServantProtagonist(draft, input, steps);
+  }
+  if (input.canonRole !== undefined) {
+    settleCanonRole(draft, input.campaign.presetId, playerActorId, input.canonRole);
+    steps.push("settle-canon-role");
   }
   const { memory } = draft.public;
   memory.pinnedFacts = memory.pinnedFacts.filter((fact) => fact.id !== IDENTITY_UNFIXED_FACT_ID);

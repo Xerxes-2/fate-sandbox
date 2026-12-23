@@ -9,6 +9,7 @@ import { OPTIONAL_PROTAGONIST_GENDER_SCHEMA } from "../actor/protagonist-gender.
 import { SERVANT_SECRET_STRING_INPUT_SCHEMA } from "../secrets/secrets-schema.ts";
 import { SERVANT_CLASS_SCHEMA, stringEnumSchema } from "../state/state-enum-schemas.ts";
 import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
+import { CANON_ROLE_RELATIONS } from "./canon-role.ts";
 
 /**
  * initialize_new_game 工具边界 schema。
@@ -33,6 +34,19 @@ const NEW_GAME_CAMPAIGN_INPUT_SCHEMA = Type.Object({
 const NEW_GAME_PRESENCE_INPUT_SCHEMA = Type.Object({
   presentActorIds: Type.Array(Type.String({ minLength: 1 })),
   allyActorIds: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
+});
+
+const CANON_ROLE_INPUT_SCHEMA = Type.Object({
+  roleId: Type.String({ minLength: 1 }),
+  relation: stringEnumSchema(CANON_ROLE_RELATIONS),
+  outcomes: Type.Optional(
+    Type.Array(
+      Type.Object({
+        threadId: Type.String({ minLength: 1 }),
+        outcome: Type.String({ minLength: 1 }),
+      }),
+    ),
+  ),
 });
 
 const PLAYER_ACTOR_ID_SCHEMA = Type.String({
@@ -77,6 +91,7 @@ const HUMAN_NEW_GAME_INPUT_SCHEMA = Type.Object({
   kind: Type.Literal("human-protagonist"),
   campaign: NEW_GAME_CAMPAIGN_INPUT_SCHEMA,
   protagonist: HUMAN_PROTAGONIST_OPENING_SCHEMA,
+  canonRole: Type.Optional(CANON_ROLE_INPUT_SCHEMA),
   presence: Type.Optional(NEW_GAME_PRESENCE_INPUT_SCHEMA),
   reason: Type.String({ minLength: 1 }),
 });
@@ -85,6 +100,7 @@ const SERVANT_NEW_GAME_INPUT_SCHEMA = Type.Object({
   kind: Type.Literal("servant-protagonist"),
   campaign: NEW_GAME_CAMPAIGN_INPUT_SCHEMA,
   protagonist: SERVANT_PROTAGONIST_OPENING_SCHEMA,
+  canonRole: Type.Optional(CANON_ROLE_INPUT_SCHEMA),
   presence: Type.Optional(NEW_GAME_PRESENCE_INPUT_SCHEMA),
   hiddenTrueName: Type.Optional(SERVANT_SECRET_STRING_INPUT_SCHEMA),
   reason: Type.String({ minLength: 1 }),

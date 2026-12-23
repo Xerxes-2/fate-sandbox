@@ -53,6 +53,26 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
       description:
         "human: actorId/internalName/renderName/publicIdentity/background/apparentAge/outfit/demeanor/gender；servant additionally className/trueNameDisplay/trueNameStatus(hidden|suspected)。actorId 按公开角色身份生成至少两段 kebab-case（如 ayaka-sajyou / servant-saber），不得编码未公开真名；renderName 是正文固定用名，中文名优先。gender（女|男）只在玩家说明过，或主角是性别有定论的原作角色时传；否则省略，不要猜。",
     }),
+    canonRole: Type.Optional(
+      Type.Object(
+        {
+          roleId: Type.String({ description: "开局材料给出的原作人物编号" }),
+          relation: Type.String({
+            description:
+              "play=主角就是本人 / replace=本人不存在，由主角顶替 / seat=本人还在，主角只占参战位置",
+          }),
+          outcomes: Type.Optional(
+            Type.Array(
+              Type.Object({
+                threadId: Type.String({ description: "开局材料列出的事项编号" }),
+                outcome: Type.String({ description: "这件事在本局的结果；写清人名和去向" }),
+              }),
+            ),
+          ),
+        },
+        { description: "主角与原作人物的关系；开局材料给出参战位置时才传" },
+      ),
+    ),
     presence: Type.Optional(
       Type.Object({
         presentActorIds: Type.Array(Type.String()),

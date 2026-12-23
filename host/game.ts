@@ -27,6 +27,7 @@ import {
 
 import { beginTurnTrace } from "../engine/debug/api-trace.ts";
 import {
+  openingBriefing,
   openingInvocation,
   parseOpeningRequest,
 } from "../engine/prompt-assembly/opening-request.ts";
@@ -200,9 +201,10 @@ export class Game {
       if (readTurns(await readBranch(this.#active, context)).length > 0) {
         throw new GameActionError("这一局已经开始了。");
       }
-      const content = playerFacing(() =>
-        expandSkillInvocation(openingInvocation(parseOpeningRequest(choices))),
-      );
+      const content = playerFacing(() => {
+        const request = parseOpeningRequest(choices);
+        return expandSkillInvocation(openingInvocation(request), openingBriefing(request));
+      });
       await this.#send(content, context);
     });
   }

@@ -81,9 +81,22 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
       "后台平行线账本：当前无未清义务、无进行中的导演。需要时用 run_parallel_line 起一条后台线。",
     );
   }
-  lines.push(...formatNpcLedger(state));
+  lines.push(...formatCampaignSecrets(state), ...formatNpcLedger(state));
 
   return lines.join("\n");
+}
+
+/** 开局时定下的幕后事实，例如原作人物的着落。 */
+function formatCampaignSecrets(state: State): string[] {
+  const facts = state.secrets.campaignSecrets.filter(
+    ({ revealState }) => revealState !== "revealed",
+  );
+  return facts.length === 0
+    ? []
+    : [
+        "开局已定的幕后事实（不得改口，与原作不同时以这里为准；主角没有途径得知的部分不得写给玩家）：",
+        ...facts.map(({ text }) => `- ${text}`),
+      ];
 }
 
 /** 每个 NPC 想要什么、正在做什么、知道什么；只有结算器和后台导演能看到。 */
