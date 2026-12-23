@@ -162,8 +162,8 @@ void test("updateActorCondition points to the actor that owns the missing condit
   upsertActor(draft, {
     kind: "ensure-public-npc",
     npc: {
-      actorId: "ayaka-sajyou",
-      npcKind: "human",
+      id: "ayaka-sajyou",
+      kind: "human",
       internalName: "绫香·沙条",
       publicIdentity: "绫香·沙条",
       relationshipToProtagonist: { stance: "ally", summary: "测试" },

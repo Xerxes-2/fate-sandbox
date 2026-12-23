@@ -7,6 +7,7 @@ import { Type } from "typebox";
 import { parseConfigureCampaignInput } from "../../engine/core/campaign/campaign-schema.ts";
 import { configureCampaign } from "../../engine/core/campaign/campaign.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
+import { CAMPAIGN_PRESETS } from "../../world-data/campaign-presets.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
 /** Moon Cell 等时间线的货币别名归一化——这是领域归一化，不是校验。 */
@@ -49,10 +50,7 @@ export const configureCampaignToolDefinition: FateToolDefinition = {
     "- 用它替代 Scene Beat/地点移动（复杂 beat 用 commit_turn 的 begin-beat 事件，普通移动用 time.kind=travel）\n" +
     "- 未写 reason 就改 campaign 语义",
   parameters: Type.Object({
-    presetId: Type.String({
-      description:
-        "fsn_2004_fuyuki / fz_1994_fuyuki / ha_2004_fuyuki / fsf_2008_snowfield / apocrypha_2004_trifas / extra_2032_seraph / extra_ccc_2032_far_side / case_files_2003_london / tsukihime_2000_misaki / tsukihime_2021_souya / knk_1998_mifune / mahoyo_1989_misaki / custom_worldline",
-    }),
+    presetId: Type.String({ description: Object.keys(CAMPAIGN_PRESETS).join(" / ") }),
     title: Type.Optional(Type.String()),
     timeline: Type.Optional(
       Type.String({ description: "fsn / fsf / extra / extra-ccc / custom 等" }),

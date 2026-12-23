@@ -94,7 +94,8 @@ async function open(): Promise<void> {
   gamePage.hidden = gameId === undefined;
 
   const view = await request<LobbyView>("/api/lobby");
-  if (view === undefined) {
+  // 等待期间可能又换了存档；只有最后一次打开的算数，否则两份存档会抢着刷新页面。
+  if (view === undefined || location.hash.slice(1) !== id) {
     return;
   }
   models = view.models;

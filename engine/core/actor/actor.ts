@@ -76,7 +76,17 @@ function upsertPublicNpc(
   input: Extract<ActorRegistryInput, { kind: "upsert-public-npc" }>,
 ): UpsertActorResult {
   assertNonEmptyString(input.reason, "reason");
-  const actor = toSafePublicActor(input.npc);
+  if (input.npc.id === draft.public.protagonistActorId) {
+    throw new Error("upsert-public-npc 不能写主角；主角的变化用对应的领域事件记录。");
+  }
+  const existing = draft.public.actors[input.npc.id];
+  const actor =
+    existing === undefined
+      ? toSafePublicActor(input.npc)
+      : keepAccumulatedState(
+          toSafePublicActor({ ...input.npc, kind: input.npc.kind ?? existing.kind }),
+          existing,
+        );
   writeActor(draft, actor);
   return { message: `public npc 已写入：${actor.id}。` };
 }
@@ -164,7 +174,8 @@ function upsertServant(
     },
   };
 
-  writeActor(draft, actor);
+  const existing = draft.public.actors[sv.id];
+  writeActor(draft, existing === undefined ? actor : keepAccumulatedState(actor, existing));
   return { message: `从者已写入：${sv.id} (${sv.className})。` };
 }
 
@@ -265,6 +276,44 @@ function assertActorHasNoBlockingReferences(publicState: PublicGameState, actorI
   }
 }
 
+/**
+ * 重新登记已有人物只更新公开资料。伤势、能力、锁定事实、魔术回路和灵基上的积累
+ * 不在输入里，不能因为没写就清空。
+ */
+function keepAccumulatedState(
+  next: PublicActorState,
+  existing: PublicActorState,
+): PublicActorState {
+  // 从者不会因为一次普通资料更新失去灵基，种类也随之保留。
+  const base = next.servantForm === null && existing.servantForm !== null ? existing : next;
+  return {
+    ...base,
+    roles: next.roles.length === 0 ? existing.roles : next.roles,
+    magecraft: existing.magecraft,
+    servantForm: mergeServantForm(next.servantForm, existing.servantForm),
+    identity: { ...next.identity, lockedFacts: existing.identity.lockedFacts },
+    presentation: next.presentation,
+    condition: existing.condition,
+    inventory: next.inventory.ordinaryItems.length === 0 ? existing.inventory : next.inventory,
+    abilities: existing.abilities,
+    relationshipToProtagonist: next.relationshipToProtagonist,
+  };
+}
+
+function mergeServantForm(
+  next: PublicActorState["servantForm"],
+  existing: PublicActorState["servantForm"],
+): PublicActorState["servantForm"] {
+  if (next === null || existing === null) {
+    return next ?? existing;
+  }
+  return {
+    ...next,
+    condition: { ...next.condition, permanentDefects: existing.condition.permanentDefects },
+    parameters: { ...next.parameters, modifiers: existing.parameters.modifiers },
+  };
+}
+
 function writeActor(draft: State, actor: PublicActorState): void {
   draft.public.actors[actor.id] = actor;
 }
@@ -293,7 +342,7 @@ function toSafePublicActor(npc: PublicNpcInput): PublicActorState {
     relationshipToProtagonist: npc.relationshipToProtagonist,
   };
 
-  switch (npc.kind) {
+  switch (npc.kind ?? "human") {
     case "human":
       return { ...base, kind: "human" };
     case "outsider":
@@ -315,8 +364,8 @@ function toSafePublicActor(npc: PublicNpcInput): PublicActorState {
 
 function toSafePublicActorFromSkeleton(npc: PublicNpcSkeletonInput): PublicActorState {
   return toSafePublicActor({
-    id: npc.actorId,
-    kind: npc.npcKind ?? "human",
+    id: npc.id,
+    kind: npc.kind,
     internalName: npc.internalName,
     publicIdentity: npc.publicIdentity,
     apparentAge: npc.apparentAge ?? "玩家可见年龄未确认",

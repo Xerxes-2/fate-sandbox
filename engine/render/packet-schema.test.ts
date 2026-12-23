@@ -226,3 +226,13 @@ void test("scanDirectionPacket scans direct replies too", () => {
   );
   assert.equal(scanDirectionPacket(packet, ["两仪式"]).kind, "blocked");
 });
+
+void test("a blank refusesToSay means the NPC is not avoiding anything", () => {
+  const [stance] = VALID_RENDER_PACKET.npcStances;
+  const packet = parseDirectionPacket(
+    { ...VALID_RENDER_PACKET, npcStances: [{ ...stance, refusesToSay: " " }] },
+    "packet",
+  );
+  assert.ok(packet.needsRender);
+  assert.equal(packet.npcStances[0]?.refusesToSay, undefined);
+});

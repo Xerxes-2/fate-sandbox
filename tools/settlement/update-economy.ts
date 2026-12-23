@@ -44,11 +44,12 @@ export const updateEconomyToolDefinition: FateToolDefinition = {
   name: "update_economy",
   description:
     "更新当前 campaign 的资金状态；每笔资金事件须指定账户和 reason，资金增加还须注明可审计来源。\n\n" +
-    "使用边界：消费、获得现金、增加/重命名资金账户、记录债务，或食宿/装备/服务/情报等交易。\n" +
+    "使用边界：消费、获得现金、增加/重命名资金账户、记录或清偿债务，或食宿/装备/服务/情报等交易。\n" +
     "禁区：把同行者资金说成玩家随身现金、资金不足时免除费用/免费提供资源/无来源补足资金，或用 gain-money 设目标数值/凭空发财。",
   parameters: Type.Object({
     kind: Type.String({
-      description: "允许: spend-money / gain-money / add-purse / rename-purse / add-debt",
+      description:
+        "允许: spend-money / gain-money / add-purse / rename-purse / add-debt / repay-debt",
     }),
     purseId: Type.Optional(
       Type.String({
@@ -65,6 +66,12 @@ export const updateEconomyToolDefinition: FateToolDefinition = {
       Type.String({ description: "债务人 actor id；必须已存在于 public actors" }),
     ),
     creditor: Type.Optional(Type.String()),
+    debtId: Type.Optional(
+      Type.String({
+        description:
+          "repay-debt 必填：债务 id。用钱还就同时给 purseId；抵债或对方免除则省略 purseId",
+      }),
+    ),
     source: Type.Optional(
       Type.String({
         description:

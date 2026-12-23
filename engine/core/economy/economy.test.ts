@@ -172,3 +172,35 @@ void test("updateEconomy reports available purse ids for an unknown purse", () =
     new RegExp(defaultPurseId(draft)),
   );
 });
+
+void test("a debt can be repaid in part, settled from a purse, or forgiven", () => {
+  const draft = createInitialState();
+  const debtorActorId = draft.public.protagonistActorId;
+  for (const creditor of ["藤村大河", "远坂凛"]) {
+    updateEconomy(draft, {
+      kind: "add-debt",
+      debtorActorId,
+      creditor,
+      amount: 3000,
+      reason: "垫付餐费",
+    });
+  }
+  const purseId = defaultPurseId(draft);
+  const pay = (debtId: string, amount: number, from?: string): string =>
+    updateEconomy(draft, {
+      kind: "repay-debt",
+      debtId,
+      amount,
+      reason: "还钱",
+      ...(from === undefined ? {} : { purseId: from }),
+    }).message;
+
+  assert.match(pay("debt-1", 1000, purseId), /还欠/);
+  assert.throws(() => pay("debt-1", 2001, purseId), /还款超过欠款/);
+  assert.match(pay("debt-1", 2000, purseId), /结清/);
+  assert.match(pay("debt-2", 3000), /结清/);
+  assert.throws(() => pay("debt-2", 1), /债务不存在/);
+
+  assert.deepEqual(draft.public.economy.debts, []);
+  assert.equal(draft.public.economy.accessibleFunds[0]?.amount, 47000);
+});

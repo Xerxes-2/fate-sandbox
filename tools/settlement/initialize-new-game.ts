@@ -5,6 +5,7 @@ import { Type } from "typebox";
 
 import { initializeNewGame } from "../../engine/core/campaign/new-game-initialization.ts";
 import { parseNewGameInitializationInput } from "../../engine/core/campaign/new-game-schema.ts";
+import { CAMPAIGN_PRESETS } from "../../world-data/campaign-presets.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
 export function initializeNewGameTool(params: unknown): ToolResult {
@@ -31,10 +32,7 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
   parameters: Type.Object({
     kind: Type.String({ description: "human-protagonist / servant-protagonist" }),
     campaign: Type.Object({
-      presetId: Type.String({
-        description:
-          "fsn_2004_fuyuki / fz_1994_fuyuki / ha_2004_fuyuki / fsf_2008_snowfield / apocrypha_2004_trifas / extra_2032_seraph / extra_ccc_2032_far_side / case_files_2003_london / tsukihime_2000_misaki / tsukihime_2021_souya / knk_1998_mifune / mahoyo_1989_misaki / custom_worldline",
-      }),
+      presetId: Type.String({ description: Object.keys(CAMPAIGN_PRESETS).join(" / ") }),
       title: Type.Optional(Type.String()),
       premise: Type.Optional(Type.String()),
       startOverride: Type.Optional(

@@ -558,3 +558,14 @@ void test("a save reopened mid-render resumes rendering without settling twice",
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+void test("a game in progress refuses a second opening", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux, new MemoryStorage());
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  const opening = await play(game, "/skill:start-game 从者开局");
+
+  await assert.rejects(game.submit("/skill:start-game 重来"), /已经开始了/u);
+  assert.equal((await game.view()).turns.length, opening.turns.length);
+  await game.close();
+});

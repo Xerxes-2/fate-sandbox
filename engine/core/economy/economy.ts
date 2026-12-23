@@ -48,6 +48,8 @@ export function updateEconomy(draft: State, event: EconomyEvent): EconomyEventRe
       return renamePurse(draft, event);
     case "add-debt":
       return addDebt(draft, event);
+    case "repay-debt":
+      return repayDebt(draft, event);
     default:
       throw new Error("unreachable economy event kind");
   }
@@ -171,4 +173,31 @@ function addDebt(
     reason: assertNonEmptyString(event.reason, "reason"),
   });
   return { message: "债务已记录。" };
+}
+
+function repayDebt(
+  draft: State,
+  event: Extract<EconomyEvent, { kind: "repay-debt" }>,
+): EconomyEventResult {
+  const { economy } = draft.public;
+  const debt = economy.debts.find((entry) => entry.id === event.debtId);
+  if (debt === undefined) {
+    const known = economy.debts.map((entry) => entry.id).join(", ") || "无";
+    throw new Error(`债务不存在: ${event.debtId}。当前债务: ${known}。`);
+  }
+  const amount = assertPositiveInteger(event.amount, "amount");
+  if (amount > debt.amount) {
+    throw new Error(
+      `还款超过欠款: ${debt.id} 只欠 ${formatMoney(debt.amount, economy.currency)}。`,
+    );
+  }
+  if (event.purseId !== undefined) {
+    changePurseAmount(draft, event.purseId, undefined, -amount, "", event.reason);
+  }
+  debt.amount -= amount;
+  if (debt.amount > 0) {
+    return { message: `已还一部分，还欠 ${formatMoney(debt.amount, economy.currency)}。` };
+  }
+  economy.debts = economy.debts.filter((entry) => entry.id !== debt.id);
+  return { message: "债务已结清。" };
 }

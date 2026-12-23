@@ -60,10 +60,7 @@ function recordPinnedFact(
     subject: assertNonEmptyString(event.subject, "subject"),
     text: assertNonEmptyString(event.text, "text"),
     since: draft.public.clock.currentAt,
-    sourceEventId:
-      event.sourceEventId === null
-        ? null
-        : assertNonEmptyString(event.sourceEventId, "sourceEventId"),
+    sourceEventId: event.sourceEventId ?? null,
   });
   return { factId: id };
 }
@@ -185,11 +182,18 @@ function findRelatedSecretSlots(
   });
 }
 
+const UNCONFIRMED_WORDING = /(?:未|不|不能|无法|没有|没有证据)(?:确认|确定|断定)/u;
+const UNCERTAIN_WORDING =
+  /怀疑|猜测|推测|可能|也许|或许|大概|似乎|好像|疑似|据说|听说|传闻|传言|未证实/u;
+
 function assertUncertainWording(statement: string): void {
-  if (/[确认確定断定]/u.test(statement) && !/没有证据确认|未确认|不能确认/u.test(statement)) {
+  if (UNCONFIRMED_WORDING.test(statement)) {
+    return;
+  }
+  if (/确认|确定|断定/u.test(statement)) {
     throw new Error("hypothesis/rumor claim 不能写成确认事实；请改写为怀疑/猜测/可能。");
   }
-  if (!/[怀疑猜测可能推测未证实]/u.test(statement)) {
+  if (!UNCERTAIN_WORDING.test(statement)) {
     throw new Error("hypothesis/rumor claim 必须明确标注为怀疑、猜测、可能或未证实。");
   }
 }

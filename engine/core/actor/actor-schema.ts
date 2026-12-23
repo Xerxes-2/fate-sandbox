@@ -161,7 +161,8 @@ export const ACTOR_ROLE_SCHEMA = Type.Union([
 
 export const PUBLIC_NPC_INPUT_SCHEMA = Type.Object({
   id: Type.String({ minLength: 1 }),
-  kind: ACTOR_KIND_SCHEMA,
+  /** 缺省：新人物按 human，已有人物不变。 */
+  kind: Type.Optional(ACTOR_KIND_SCHEMA),
   internalName: Type.String({ minLength: 1 }),
   renderName: Type.Optional(Type.String({ minLength: 1 })),
   publicIdentity: Type.String({ minLength: 1 }),
@@ -175,8 +176,8 @@ export const PUBLIC_NPC_INPUT_SCHEMA = Type.Object({
 export type PublicNpcInput = Static<typeof PUBLIC_NPC_INPUT_SCHEMA>;
 
 export const PUBLIC_NPC_SKELETON_INPUT_SCHEMA = Type.Object({
-  actorId: Type.String({ minLength: 1 }),
-  npcKind: Type.Optional(ACTOR_KIND_SCHEMA),
+  id: Type.String({ minLength: 1 }),
+  kind: Type.Optional(ACTOR_KIND_SCHEMA),
   internalName: Type.String({ minLength: 1 }),
   renderName: Type.Optional(Type.String({ minLength: 1 })),
   publicIdentity: Type.String({ minLength: 1 }),

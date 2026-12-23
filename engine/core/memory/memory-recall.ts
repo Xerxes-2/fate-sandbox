@@ -17,7 +17,7 @@ import type {
 export interface RecallMemoryQuery {
   /** 关键词搜索（中英文均可，空格分词 OR 语义） */
   keywords?: string[];
-  /** 按 actorId 过滤（pinnedFacts.subject 或 eventLog 全文匹配） */
+  /** 按 actorId 过滤；同时匹配该人物的名字 */
   actorId?: string;
   /** 按地点关键词过滤 */
   location?: string;
@@ -38,13 +38,14 @@ export interface RecallMemoryResult {
 const DEFAULT_LIMIT = 8;
 
 export function recallMemory(state: State, query: RecallMemoryQuery): RecallMemoryResult {
-  const memory = state.public.memory;
+  const { memory } = state.public;
+  const names = actorNames(state, query.actorId);
   const limit = Math.min(Math.max(query.limit ?? DEFAULT_LIMIT, 1), 20);
 
-  const matchedFacts = filterPinnedFacts(memory, query);
-  const matchedEvents = filterEvents(memory, query);
-  const matchedDailyEvents = filterDailyEvents(memory, query);
-  const matchedSummaries = filterSummaries(memory, query);
+  const matchedFacts = filterPinnedFacts(memory, query, names);
+  const matchedEvents = filterEvents(memory, query, names);
+  const matchedDailyEvents = filterDailyEvents(memory, query, names);
+  const matchedSummaries = filterSummaries(memory, query, names);
 
   const totalMatches =
     matchedFacts.length +
@@ -61,52 +62,80 @@ export function recallMemory(state: State, query: RecallMemoryQuery): RecallMemo
   };
 }
 
-function filterDailyEvents(memory: CampaignMemory, query: RecallMemoryQuery): DailyEventMemory[] {
-  return memory.dailyEvents.filter((event) => matchesDailyEvent(event, query));
+function filterDailyEvents(
+  memory: CampaignMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): DailyEventMemory[] {
+  return memory.dailyEvents.filter((event) => matchesDailyEvent(event, query, names));
 }
 
-function matchesDailyEvent(event: DailyEventMemory, query: RecallMemoryQuery): boolean {
+function matchesDailyEvent(
+  event: DailyEventMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): boolean {
   const haystack = `${event.eventKind} ${event.title} ${event.summary}`;
-  if (query.actorId !== undefined && !matchesText(haystack, query.actorId)) {
+  if (!mentionsActor(haystack, names)) {
     return false;
   }
   return matchesKeywords(haystack, query);
 }
 
-function filterPinnedFacts(memory: CampaignMemory, query: RecallMemoryQuery): MemoryFact[] {
-  return memory.pinnedFacts.filter((fact) => matchesPinnedFact(fact, query));
+function filterPinnedFacts(
+  memory: CampaignMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): MemoryFact[] {
+  return memory.pinnedFacts.filter((fact) => matchesPinnedFact(fact, query, names));
 }
 
-function matchesPinnedFact(fact: MemoryFact, query: RecallMemoryQuery): boolean {
+function matchesPinnedFact(fact: MemoryFact, query: RecallMemoryQuery, names: ActorNames): boolean {
   if (query.scope !== undefined && fact.scope !== query.scope) {
     return false;
   }
-  if (query.actorId !== undefined && !matchesText(fact.subject, query.actorId)) {
+  if (!mentionsActor(`${fact.subject} ${fact.text}`, names)) {
     return false;
   }
   return matchesKeywords(`${fact.subject} ${fact.text}`, query);
 }
 
-function filterEvents(memory: CampaignMemory, query: RecallMemoryQuery): MajorEventMemory[] {
-  return memory.eventLog.filter((event) => matchesEvent(event, query));
+function filterEvents(
+  memory: CampaignMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): MajorEventMemory[] {
+  return memory.eventLog.filter((event) => matchesEvent(event, query, names));
 }
 
-function matchesEvent(event: MajorEventMemory, query: RecallMemoryQuery): boolean {
+function matchesEvent(
+  event: MajorEventMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): boolean {
   const claimTexts = (event.claims ?? []).map((claim) => claim.statement).join(" ");
   const haystack = `${event.title} ${event.summary} ${event.consequences.join(" ")} ${claimTexts}`;
-  if (query.actorId !== undefined && !matchesText(haystack, query.actorId)) {
+  if (!mentionsActor(haystack, names)) {
     return false;
   }
   return matchesKeywords(haystack, query);
 }
 
-function filterSummaries(memory: CampaignMemory, query: RecallMemoryQuery): DailySummaryMemory[] {
-  return memory.dailySummaries.filter((summary) => matchesSummary(summary, query));
+function filterSummaries(
+  memory: CampaignMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): DailySummaryMemory[] {
+  return memory.dailySummaries.filter((summary) => matchesSummary(summary, query, names));
 }
 
-function matchesSummary(summary: DailySummaryMemory, query: RecallMemoryQuery): boolean {
+function matchesSummary(
+  summary: DailySummaryMemory,
+  query: RecallMemoryQuery,
+  names: ActorNames,
+): boolean {
   const haystack = summary.summary;
-  if (query.actorId !== undefined && !matchesText(haystack, query.actorId)) {
+  if (!mentionsActor(haystack, names)) {
     return false;
   }
   return matchesKeywords(haystack, query);
@@ -129,6 +158,23 @@ function matchesKeywords(haystack: string, query: RecallMemoryQuery): boolean {
     return keywords.some((keyword) => lowerHaystack.includes(keyword.toLowerCase()));
   }
   return true;
+}
+
+/** 记忆正文写的是人名而不是 id，所以按 id 查时要连同名字一起匹配；undefined 表示不按人过滤。 */
+type ActorNames = readonly string[] | undefined;
+
+function actorNames(state: State, actorId: string | undefined): ActorNames {
+  if (actorId === undefined) {
+    return undefined;
+  }
+  const presentation = state.public.actors[actorId]?.presentation;
+  return presentation === undefined
+    ? [actorId]
+    : [actorId, presentation.internalName, presentation.renderName];
+}
+
+function mentionsActor(haystack: string, names: ActorNames): boolean {
+  return names === undefined || names.some((name) => matchesText(haystack, name));
 }
 
 function matchesText(haystack: string, needle: string): boolean {

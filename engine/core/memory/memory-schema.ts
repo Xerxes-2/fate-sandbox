@@ -81,7 +81,7 @@ export const PIN_FACT_EVENT_SCHEMA = Type.Object({
   scope: MEMORY_SCOPE_SCHEMA,
   subject: Type.String({ minLength: 1 }),
   text: Type.String({ minLength: 1 }),
-  sourceEventId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+  sourceEventId: Type.Optional(nullable(NON_EMPTY_STRING_SCHEMA)),
   claims: Type.Optional(Type.Array(MEMORY_CLAIM_SCHEMA)),
 });
 

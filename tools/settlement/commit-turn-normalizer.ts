@@ -1,5 +1,4 @@
 import type { ScenePresenceInput } from "../../engine/core/actor/actor.ts";
-import type { MemoryEvent } from "../../engine/core/memory/memory.ts";
 import type { TurnCommitEvent, TurnCommitInput } from "../../engine/core/turn/turn-commit.ts";
 
 import { ACTOR_CONDITION_EVENT_KINDS } from "../../engine/core/actor/actor-condition-schema.ts";
@@ -67,7 +66,7 @@ function normalizeTurnCommitEvent(value: unknown, summary: string): TurnCommitEv
     case "economy":
       return { kind: domain, event: parseEconomyEvent(event, "commit_turn events[]") };
     case "memory":
-      return { kind: domain, event: normalizeMemoryTurnEvent(event) };
+      return { kind: domain, event: parseMemoryEvent(event, "commit_turn events[]") };
     default:
       return domain satisfies never;
   }
@@ -85,14 +84,6 @@ function normalizeKindText(value: unknown): string {
     return "";
   }
   return value.trim().toLowerCase().replace(/_/g, "-");
-}
-
-function normalizeMemoryTurnEvent(payload: Record<string, unknown>): MemoryEvent {
-  const normalized =
-    payload["kind"] === "pin-fact"
-      ? { ...payload, sourceEventId: payload["sourceEventId"] ?? null }
-      : payload;
-  return parseMemoryEvent(normalized, "commit_turn events[]");
 }
 
 /**

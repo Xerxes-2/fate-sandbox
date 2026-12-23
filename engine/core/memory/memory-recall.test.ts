@@ -181,3 +181,33 @@ void test("recallMemory returns empty for no matches", () => {
   assert.equal(result.events.length, 0);
   // pinnedFacts might match 0 too
 });
+
+void test("recalling by actor id finds memories that only mention the actor's name", () => {
+  const draft = createInitialState();
+  const { protagonistActorId, actors, memory } = draft.public;
+  const seed = actors[protagonistActorId];
+  if (seed === undefined) throw new Error("seed protagonist missing");
+  actors["zhou-liben"] = {
+    ...structuredClone(seed),
+    id: "zhou-liben",
+    presentation: { ...seed.presentation, internalName: "周立本", renderName: "周老板" },
+  };
+  for (const [id, summary] of [
+    ["event-1", "周老板断了左臂。"],
+    ["event-2", "商店街停电。"],
+  ] as const) {
+    memory.eventLog.push({
+      id,
+      time: draft.public.clock.currentAt,
+      title: "旧事",
+      summary,
+      consequences: [],
+    });
+  }
+
+  const { events } = recallMemory(draft, { actorId: "zhou-liben" });
+  assert.deepEqual(
+    events.map((event) => event.id),
+    ["event-1"],
+  );
+});

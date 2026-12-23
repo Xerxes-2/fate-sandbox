@@ -30,6 +30,7 @@ import {
   openingInvocation,
   parseOpeningRequest,
 } from "../engine/prompt-assembly/opening-request.ts";
+import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
 import { expandSkillInvocation } from "../engine/prompt-assembly/skill-library.ts";
 import { readBranch, readTurns } from "./branch.ts";
 import { GameDoc, GameStateDoc, ProseEntry } from "./documents.ts";
@@ -209,7 +210,14 @@ export class Game {
   submit(text: string): Promise<void> {
     return this.#exclusive(async (context) => {
       await this.#assertIdle(context);
-      await this.#send(expandPlayerInput(text), context);
+      const content = expandPlayerInput(text);
+      const state = await this.#harness.snapshot(GameStateDoc, this.#active.id, context);
+      if ((state?.state ?? null) !== null && isOpeningInvocation(content)) {
+        throw new GameActionError(
+          "这一局已经开始了。想重新开局，请回到第一次行动之前，或新建一个存档。",
+        );
+      }
+      await this.#send(content, context);
     });
   }
 
@@ -397,6 +405,11 @@ async function hasLiveRender(tx: Tx, conversationId: ConversationId): Promise<bo
   );
   const latest = page.items[0];
   return latest !== undefined && latest.state.status !== "terminal";
+}
+
+/** 在旧剧情上再开一局会让新开场接着旧正文写。 */
+function isOpeningInvocation(content: string): boolean {
+  return parseSkillInvocation(content)?.name === "start-game";
 }
 
 const SKILL_COMMAND = /^\/skill:([a-z0-9-]+)(?:\s+([\s\S]+))?$/u;

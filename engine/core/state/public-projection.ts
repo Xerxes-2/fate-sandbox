@@ -1,3 +1,8 @@
+import type {
+  SceneThreatSeverity,
+  SituationKind,
+  TrackedItemCondition,
+} from "./state-enum-schemas.ts";
 import type { PublicGameState } from "./state.ts";
 
 import { actorDisplayName } from "../actor/actor-display.ts";
@@ -6,6 +11,30 @@ import { recentPlayerKnownRelationshipSignals } from "../actor/relationship-sign
 import { formatMoney } from "../economy/format-money.ts";
 import { formatHookLedger } from "../memory/hooks.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
+
+/** 玩家面板用的中文；GM 简报保留工具要求的原值。 */
+const SITUATION_LABELS: Readonly<Record<SituationKind, string>> = {
+  daily: "日常",
+  investigation: "调查",
+  social: "交谈",
+  combat: "战斗",
+  ritual: "仪式",
+  escape: "脱身",
+  downtime: "休整",
+};
+const SEVERITY_LABELS: Readonly<Record<SceneThreatSeverity, string>> = {
+  low: "轻微",
+  medium: "中等",
+  high: "严重",
+  lethal: "致命",
+};
+const ITEM_CONDITION_LABELS: Readonly<Record<TrackedItemCondition, string>> = {
+  intact: "完好",
+  damaged: "受损",
+  broken: "损坏",
+  spent: "已耗尽",
+  unknown: "状况不明",
+};
 
 export function buildGmBrief(publicState: PublicGameState): string {
   const protagonist = publicState.actors[publicState.protagonistActorId];
@@ -25,10 +54,12 @@ export function buildGmBrief(publicState: PublicGameState): string {
     `Actor ID 索引（工具 actorId/targetActorId 必须逐字使用等号左侧 id）：${formatActorIdIndex(publicState)}`,
     `同行者：${formatAllies(publicState)}`,
     `资源：${formatGmBriefFunds(publicState)}`,
+    ...formatDebtLines(publicState),
     `伤势/长期影响：${formatCondition(protagonist.condition)}`,
-    `当前目标：${formatActiveObjectives(publicState, { separator: "；" })}`,
+    ...formatOtherConditionLines(publicState),
+    `当前目标：${formatActiveObjectives(publicState)}`,
     `目标推进规则：${formatObjectiveRouting(publicState)}`,
-    `当前威胁：${formatSceneThreats(publicState, { separator: "；", colon: ":" })}`,
+    `当前威胁：${formatSceneThreats(publicState)}`,
     `威胁清除规则：${formatThreatRouting(publicState)}`,
     ...formatOpenObligationLines(publicState),
     ...formatHookLedgerLines(publicState),
@@ -57,10 +88,10 @@ export function buildStatusMarkdown(publicState: PublicGameState): string {
     "",
     `- 时间：${formatHumanTime(publicState.clock.currentAt, publicState.clock.timezone).display}`,
     `- 地点：${formatPublicLocation(publicState.scene.location)}`,
-    `- 场景：${publicState.scene.situation}`,
+    `- 场景：${SITUATION_LABELS[publicState.scene.situation]}`,
     `- 在场：${formatPresentActors(publicState)}`,
-    `- 目标：${formatActiveObjectives(publicState, { separator: "；" })}`,
-    `- 威胁：${formatSceneThreats(publicState, { separator: "；", colon: ": " })}`,
+    `- 目标：${joinOrNone(unresolvedObjectives(publicState).map((objective) => objective.summary))}`,
+    `- 威胁：${joinOrNone(publicState.scene.threats.map((threat) => `${threat.summary}（${SEVERITY_LABELS[threat.severity]}）`))}`,
     "",
     buildInventoryMarkdown(publicState),
   ].join("\n");
@@ -73,6 +104,7 @@ export function buildInventoryMarkdown(publicState: PublicGameState): string {
     "### 资金",
     "",
     formatFunds(publicState),
+    ...formatDebts(publicState),
     "",
     "### 关键物品",
     "",
@@ -97,22 +129,24 @@ function formatPublicLocation(
   return `${base}（${location.boundary}）`;
 }
 
-function formatActiveObjectives(
+function unresolvedObjectives(
   publicState: PublicGameState,
-  options: { separator: string },
-): string {
-  const active = publicState.scene.objectives.filter(
-    (objective) => objective.status !== "resolved",
+): PublicGameState["scene"]["objectives"] {
+  return publicState.scene.objectives.filter((objective) => objective.status !== "resolved");
+}
+
+function joinOrNone(entries: readonly string[]): string {
+  return entries.length === 0 ? "无" : entries.join("；");
+}
+
+function formatActiveObjectives(publicState: PublicGameState): string {
+  return joinOrNone(
+    unresolvedObjectives(publicState).map((objective) => `${objective.id}: ${objective.summary}`),
   );
-  return active.length === 0
-    ? "无"
-    : active.map((objective) => `${objective.id}: ${objective.summary}`).join(options.separator);
 }
 
 function formatObjectiveRouting(publicState: PublicGameState): string {
-  const activeObjectives = publicState.scene.objectives.filter(
-    (objective) => objective.status !== "resolved",
-  );
+  const activeObjectives = unresolvedObjectives(publicState);
   if (publicState.scene.storyWindow === null) {
     return "当前没有 active Scene Beat；objectives 是 beat-scoped 状态，不能用 commit_turn 增删。复杂新场景先用 begin-beat 事件；普通状态变化用 commit_turn。";
   }
@@ -122,15 +156,12 @@ function formatObjectiveRouting(publicState: PublicGameState): string {
   return "active beat 收口用 complete-beat 事件；仅在局部解决非最终目标时，commit_turn 用 resolve-objective 事件 并用 objectiveSummary 逐字复制上方 summary（不能解决最后一个目标）。";
 }
 
-function formatSceneThreats(
-  publicState: PublicGameState,
-  options: { separator: string; colon: string },
-): string {
-  return publicState.scene.threats.length === 0
-    ? "无"
-    : publicState.scene.threats
-        .map((threat) => `${threat.id} [${threat.severity}]${options.colon}${threat.summary}`)
-        .join(options.separator);
+function formatSceneThreats(publicState: PublicGameState): string {
+  return joinOrNone(
+    publicState.scene.threats.map(
+      (threat) => `${threat.id} [${threat.severity}]:${threat.summary}`,
+    ),
+  );
 }
 
 function formatThreatRouting(publicState: PublicGameState): string {
@@ -214,7 +245,7 @@ function formatAllies(publicState: PublicGameState): string {
 function formatGmBriefFunds(publicState: PublicGameState): string {
   const { accessibleFunds, currency } = publicState.economy;
   const funds = accessibleFunds.map(
-    (purse) => `${purse.label} ${formatMoney(purse.amount, currency)}`,
+    (purse) => `${purse.label} ${formatMoney(purse.amount, currency)}（purseId=${purse.id}）`,
   );
   const keyItems = Object.values(publicState.trackedItems)
     .filter((item) => item.visibility === "player-known")
@@ -224,11 +255,34 @@ function formatGmBriefFunds(publicState: PublicGameState): string {
   return `${funds.length === 0 ? "无可访问资金" : funds.join("、")}；${itemText}`;
 }
 
+/** 欠款不出现在这里，GM 就会忘记它；玩家面板另有一份。 */
+function formatDebtLines(publicState: PublicGameState): string[] {
+  const { debts, currency } = publicState.economy;
+  if (debts.length === 0) return [];
+  const entries = debts.map(
+    (debt) =>
+      `${debt.id} ${actorDisplayName(publicState, debt.debtorActorId)}欠${debt.creditor} ${formatMoney(debt.amount, currency)}（${debt.reason}）`,
+  );
+  return [`欠款（还清用 repay-debt）：${entries.join("；")}`];
+}
+
+function formatOtherConditionLines(publicState: PublicGameState): string[] {
+  const entries = Object.values(publicState.actors)
+    .filter(
+      ({ id, condition }) =>
+        id !== publicState.protagonistActorId &&
+        condition.wounds.length + condition.afflictions.length + condition.permanentEffects.length >
+          0,
+    )
+    .map((actor) => `${actor.presentation.renderName}：${formatCondition(actor.condition)}`);
+  return entries.length === 0 ? [] : [`其他人的伤势：${entries.join("｜")}`];
+}
+
 function formatCondition(
   condition: NonNullable<PublicGameState["actors"][string]>["condition"],
 ): string {
-  const wounds = condition.wounds.map((wound) => `${wound.severity}:${wound.text}`);
-  const afflictions = condition.afflictions.map((affliction) => affliction.text);
+  const wounds = condition.wounds.map((wound) => `${wound.id} ${wound.severity}:${wound.text}`);
+  const afflictions = condition.afflictions.map((entry) => `${entry.id} ${entry.text}`);
   const effects = condition.permanentEffects.map((effect) => effect.text);
   const all = [...wounds, ...afflictions, ...effects];
   return all.length === 0 ? "无显著伤势或长期影响" : all.join("；");
@@ -272,6 +326,14 @@ function formatFunds(publicState: PublicGameState): string {
     .join("\n");
 }
 
+function formatDebts(publicState: PublicGameState): string[] {
+  const { debts, currency } = publicState.economy;
+  return debts.map(
+    (debt) =>
+      `- ${actorDisplayName(publicState, debt.debtorActorId)}欠${debt.creditor} ${formatMoney(debt.amount, currency)}：${debt.reason}`,
+  );
+}
+
 function formatTrackedItems(publicState: PublicGameState): string {
   const items = Object.values(publicState.trackedItems)
     .filter((item) => item.visibility === "player-known")
@@ -286,14 +348,16 @@ function formatTrackedItems(publicState: PublicGameState): string {
           ? "未随身持有"
           : actorDisplayName(publicState, item.holderActorId);
       const notes = item.notes.length === 0 ? "" : `；${item.notes.join("；")}`;
-      return `- ${item.label}（${holder}；${item.condition}${notes}）`;
+      return `- ${item.label}（${holder}；${ITEM_CONDITION_LABELS[item.condition]}${notes}）`;
     })
     .join("\n");
 }
 
 function formatOrdinaryItems(publicState: PublicGameState): string {
+  // 登记在册的人主角未必见过；别人随身带着什么，主角也不会凭空知道。
+  const known = new Set([publicState.protagonistActorId, ...publicState.allyActorIds]);
   const lines = Object.values(publicState.actors)
-    .filter((actor) => actor.inventory.ordinaryItems.length > 0)
+    .filter((actor) => known.has(actor.id) && actor.inventory.ordinaryItems.length > 0)
     .map(
       (actor) => `- ${actor.presentation.renderName}：${actor.inventory.ordinaryItems.join("、")}`,
     );

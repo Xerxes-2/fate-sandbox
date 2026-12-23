@@ -82,7 +82,7 @@ void test("GM brief lists only unresolved objectives", () => {
   assert.match(buildGmBrief(publicState), /当前目标：无/);
 });
 
-void test("scene threats render id + severity in brief and status markdown", () => {
+void test("threat ids reach the GM brief; the player panel shows plain Chinese", () => {
   const draft = createInitialState();
   const publicState = draft.public;
 
@@ -102,7 +102,7 @@ void test("scene threats render id + severity in brief and status markdown", () 
   );
   assert.match(
     buildStatusMarkdown(publicState),
-    /- 威胁：threat-1 \[high\]: 影子在街区徘徊；threat-2 \[low\]: 魔力反应残留/,
+    /- 威胁：影子在街区徘徊（严重）；魔力反应残留（轻微）/,
   );
   // 有威胁时路由提示教模型用 threatSummary 逐字复制。
   assert.match(buildGmBrief(publicState), /威胁清除规则：[^\n]*threatSummary/);
@@ -181,7 +181,7 @@ void test("funds carry the campaign currency in both the brief and the player pa
     assert.ok(purse);
     purse.label = label;
     publicState.economy.currency = currency;
-    assert.ok(buildGmBrief(publicState).includes(`资源：${label} ${money}；`));
+    assert.ok(buildGmBrief(publicState).includes(`资源：${label} ${money}（purseId=`));
     assert.ok(buildInventoryMarkdown(publicState).split("\n").includes(`- ${label}：${money}`));
   }
 });
@@ -251,4 +251,62 @@ void test("GM brief states the protagonist's gender, or tells the GM not to gues
   assert.match(buildGmBrief(publicState), /玩家角色称呼：玩家没有说明性别：.*避免「他」「她」/);
   publicState.protagonistGender = "女";
   assert.match(buildGmBrief(publicState), /玩家角色称呼：性别女，第三人称用「她」/);
+});
+
+void test("debts and other people's wounds stay in front of the GM; the player sees debts too", () => {
+  const { public: publicState } = createInitialState();
+  const { protagonistActorId } = publicState;
+  const seed = publicState.actors[protagonistActorId];
+  if (seed === undefined) throw new Error("seed protagonist missing");
+  assert.doesNotMatch(buildGmBrief(publicState), /欠款|其他人的伤势/);
+
+  publicState.economy.debts = [
+    {
+      id: "debt-1",
+      debtorActorId: protagonistActorId,
+      creditor: "藤村大河",
+      amount: 3000,
+      reason: "垫付餐费",
+    },
+  ];
+  const npc = structuredClone(seed);
+  npc.id = "zhou-liben";
+  npc.presentation.renderName = "周立本";
+  npc.condition.wounds = [
+    {
+      id: "wound-1",
+      text: "左臂骨折",
+      severity: "severe",
+      recoverable: true,
+      treatment: null,
+    },
+  ];
+  publicState.actors[npc.id] = npc;
+
+  const brief = buildGmBrief(publicState);
+  assert.match(brief, /debt-1 你欠藤村大河 .*3,?000.*垫付餐费/);
+  assert.match(brief, /其他人的伤势：周立本：wound-1 severe:左臂骨折/);
+  assert.match(buildInventoryMarkdown(publicState), /- 你欠藤村大河 .*垫付餐费/);
+});
+
+void test("the player panel lists belongings of the protagonist and allies only", () => {
+  const { public: publicState } = createInitialState();
+  const seed = publicState.actors[publicState.protagonistActorId];
+  if (seed === undefined) throw new Error("seed protagonist missing");
+  for (const [id, renderName] of [
+    ["taiga-fujimura", "藤村大河"],
+    ["morton-kell", "莫顿·凯尔"],
+  ] as const) {
+    publicState.actors[id] = {
+      ...structuredClone(seed),
+      id,
+      presentation: { ...seed.presentation, renderName },
+      inventory: { ordinaryItems: ["旧皮箱"] },
+    };
+  }
+  publicState.allyActorIds = ["taiga-fujimura"];
+
+  const markdown = buildInventoryMarkdown(publicState);
+  assert.match(markdown, /藤村大河：旧皮箱/);
+  assert.doesNotMatch(markdown, /莫顿/);
 });

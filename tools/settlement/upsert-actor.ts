@@ -1,4 +1,8 @@
-import type { PublicActorState } from "../../engine/core/state/state.ts";
+import type {
+  ActorRole,
+  PublicActorState,
+  PublicGameState,
+} from "../../engine/core/state/state.ts";
 import type { FateToolDefinition } from "../runtime/tool-definition.ts";
 import type { ToolResult } from "../runtime/tool-result.ts";
 
@@ -21,7 +25,7 @@ export function upsertActorTool(params: unknown): ToolResult {
       upsertActor(
         draft,
         parseActorRegistryInput(
-          prepareUpsertActorParams(params, draft.public.protagonistActorId),
+          prepareUpsertActorParams(params, draft.public),
           "upsert_actor 参数",
         ),
       ),
@@ -30,7 +34,7 @@ export function upsertActorTool(params: unknown): ToolResult {
   });
 }
 
-function prepareUpsertActorParams(params: unknown, playerActorId: string): unknown {
+function prepareUpsertActorParams(params: unknown, publicState: PublicGameState): unknown {
   if (!isRecord(params)) {
     return params;
   }
@@ -39,38 +43,44 @@ function prepareUpsertActorParams(params: unknown, playerActorId: string): unkno
       return { ...params, actor: normalizeSetupProtagonistActor(params["actor"]) };
     case "upsert-public-npc":
     case "ensure-public-npc":
-      return { ...params, npc: normalizeNpcInput(params["npc"]) };
+      return { ...params, npc: normalizeNpcInput(params["npc"], publicState) };
     case "upsert-servant":
       return {
         ...params,
-        servant: normalizeServantInput(params["servant"], playerActorId),
+        servant: normalizeServantInput(params["servant"], publicState),
       };
     default:
       return params;
   }
 }
 
-function normalizeNpcInput(value: unknown): unknown {
+function normalizeNpcInput(value: unknown, publicState: PublicGameState): unknown {
   if (!isRecord(value)) {
     return value;
   }
   return {
     ...value,
-    publicRoles: normalizeMasterRoles(value["publicRoles"]),
+    publicRoles: normalizeMasterRoles(
+      value["publicRoles"] ?? [],
+      currentMasterRole(value["id"], publicState),
+    ),
     ordinaryItems: value["ordinaryItems"] === undefined ? [] : value["ordinaryItems"],
   };
 }
 
-function normalizeServantInput(value: unknown, playerActorId: string): unknown {
+function normalizeServantInput(value: unknown, publicState: PublicGameState): unknown {
   if (!isRecord(value)) {
     return value;
   }
-  guardProtagonistTrueName(value, playerActorId);
+  guardProtagonistTrueName(value, publicState.protagonistActorId);
   return {
     ...value,
     masterActorId: value["masterActorId"] ?? null,
     masterName: value["masterName"] ?? null,
-    publicRoles: normalizeMasterRoles(value["publicRoles"]),
+    publicRoles: normalizeMasterRoles(
+      value["publicRoles"],
+      currentMasterRole(value["id"], publicState),
+    ),
   };
 }
 
@@ -83,8 +93,15 @@ function guardProtagonistTrueName(servant: Record<string, unknown>, playerActorI
   }
 }
 
-/** master role 缺省字段：commandSpells {3,3}、contractedServantIds []。 */
-function normalizeMasterRoles(value: unknown): unknown {
+type MasterRole = Extract<ActorRole, { kind: "master" }>;
+
+function currentMasterRole(id: unknown, publicState: PublicGameState): MasterRole | undefined {
+  const actor = typeof id === "string" ? publicState.actors[id.trim()] : undefined;
+  return actor?.roles.find((role): role is MasterRole => role.kind === "master");
+}
+
+/** 没写的令咒与契约沿用当前登记；新御主从 3 划令咒、无契约开始。 */
+function normalizeMasterRoles(value: unknown, current?: MasterRole): unknown {
   if (!Array.isArray(value)) {
     return value;
   }
@@ -95,8 +112,9 @@ function normalizeMasterRoles(value: unknown): unknown {
     }
     return {
       ...stripped,
-      commandSpells: stripped["commandSpells"] ?? { total: 3, remaining: 3 },
-      contractedServantIds: stripped["contractedServantIds"] ?? [],
+      commandSpells: stripped["commandSpells"] ??
+        current?.commandSpells ?? { total: 3, remaining: 3 },
+      contractedServantIds: stripped["contractedServantIds"] ?? current?.contractedServantIds ?? [],
     };
   });
 }
@@ -215,7 +233,7 @@ export const upsertActorToolDefinition: FateToolDefinition = {
     "将 protagonist、公开 NPC skeleton、公开 NPC 摘要或从者数据写入 public actor registry。\n\n" +
     "【使用边界】\n" +
     "- 重要 NPC 只需可被 scene/presence 引用：ensure-public-npc\n" +
-    "- 重要 NPC 需要完整公开投影：upsert-public-npc\n" +
+    "- 重要 NPC 需要完整公开投影，或已登记的人公开身份、称呼变了：upsert-public-npc（伤势、能力、令咒会保留）\n" +
     "- 开局确认玩家角色：setup-protagonist\n" +
     "- 从者正式入场：upsert-servant\n" +
     "- 无主从者用 masterless，并省略或置空 masterActorId/masterName\n\n" +
@@ -237,13 +255,9 @@ export const upsertActorToolDefinition: FateToolDefinition = {
 
 function loosePublicNpcSchema(): ReturnType<typeof Type.Object> {
   return Type.Object({
-    id: Type.Optional(Type.String({ description: "upsert-public-npc：actor id" })),
-    actorId: Type.Optional(Type.String({ description: "ensure-public-npc：actor id" })),
+    id: Type.String({ description: "actor id" }),
     kind: Type.Optional(
-      Type.String({ description: "upsert-public-npc：human / outsider / spirit / other" }),
-    ),
-    npcKind: Type.Optional(
-      Type.String({ description: "ensure-public-npc：human / outsider / spirit / other" }),
+      Type.String({ description: "human / outsider / spirit / other；省略时按 human" }),
     ),
     internalName: Type.String({
       description: "内部/绑定层用名（可含玩家尚未得知的真名）；正文不直接使用",

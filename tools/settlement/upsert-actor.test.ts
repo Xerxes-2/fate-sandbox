@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getState, resetState } from "../../engine/core/state/state-store.ts";
+import { commitState, getState, resetState } from "../../engine/core/state/state-store.ts";
 import { upsertActorTool } from "./upsert-actor.ts";
 
 void test("upsertActorTool accepts omitted master fields for masterless servants", () => {
@@ -66,7 +66,7 @@ void test("upsertActorTool defaults omitted public NPC master role fields", () =
   upsertActorTool({
     kind: "ensure-public-npc",
     npc: {
-      actorId: "moon-master",
+      id: "moon-master",
       internalName: "未知御主",
       publicIdentity: "月之圣杯战争参赛者",
       publicRoles: [{ kind: "master" }],
@@ -106,7 +106,7 @@ void test("upsertActorTool reports invalid npc relationship stance in domain lan
       upsertActorTool({
         kind: "ensure-public-npc",
         npc: {
-          actorId: "tohsaka-rin",
+          id: "tohsaka-rin",
           internalName: "远坂凛",
           publicIdentity: "穗群原学园学生",
           relationshipToProtagonist: { stance: "close", summary: "关系尚未明确。" },
@@ -242,3 +242,80 @@ function baseMasterlessServant(): Record<string, unknown> {
     currentOrder: "自主行动——寻找魔力源维持现界",
   };
 }
+
+const NOODLE_OWNER = {
+  id: "zhou-liben",
+  internalName: "周立本",
+  publicIdentity: "面馆老板",
+  apparentAge: "五十岁",
+  outfit: { label: "围裙", details: "洗得发白的围裙。" },
+  demeanor: "爽快",
+  relationshipToProtagonist: { stance: "friendly", summary: "主角的雇主。" },
+};
+
+void test("re-registering an NPC updates the public profile and keeps everything else", () => {
+  resetState();
+  upsertActorTool({
+    kind: "upsert-public-npc",
+    npc: {
+      ...NOODLE_OWNER,
+      ordinaryItems: ["菜刀"],
+      publicRoles: [{ kind: "master", commandSpells: { total: 3, remaining: 1 } }],
+    },
+    reason: "登场",
+  });
+  const wounded = getState();
+  const wound = {
+    id: "wound-1",
+    text: "左臂骨折",
+    severity: "severe" as const,
+    recoverable: true,
+    treatment: null,
+  };
+  wounded.public.actors["zhou-liben"]?.condition.wounds.push(wound);
+  commitState(wounded);
+
+  upsertActorTool({
+    kind: "upsert-public-npc",
+    npc: { ...NOODLE_OWNER, publicIdentity: "退休刑警", publicRoles: [{ kind: "master" }] },
+    reason: "身份揭晓",
+  });
+
+  const actor = getState().public.actors["zhou-liben"];
+  assert.equal(actor?.identity.publicIdentity, "退休刑警");
+  assert.deepEqual(
+    actor.condition.wounds.map((entry) => entry.text),
+    ["左臂骨折"],
+  );
+  assert.deepEqual(actor.inventory.ordinaryItems, ["菜刀"]);
+  const [role] = actor.roles;
+  assert.equal(role?.kind === "master" ? role.commandSpells.remaining : undefined, 1);
+});
+
+void test("a servant keeps its servant form when only the public profile is rewritten", () => {
+  resetState();
+  upsertActorTool({ kind: "upsert-servant", servant: baseMasterlessServant(), reason: "登场" });
+  upsertActorTool({
+    kind: "upsert-public-npc",
+    npc: { ...NOODLE_OWNER, id: "masterless-caster" },
+    reason: "换了公开身份",
+  });
+
+  const actor = getState().public.actors["masterless-caster"];
+  assert.equal(actor?.kind, "spirit");
+  assert.equal(actor.servantForm?.identity.className, "Caster");
+  assert.equal(actor.identity.publicIdentity, "面馆老板");
+});
+
+void test("upsert-public-npc refuses to overwrite the protagonist", () => {
+  const { protagonistActorId } = resetState().public;
+  assert.throws(
+    () =>
+      upsertActorTool({
+        kind: "upsert-public-npc",
+        npc: { ...NOODLE_OWNER, id: protagonistActorId },
+        reason: "误写",
+      }),
+    /不能写主角/,
+  );
+});

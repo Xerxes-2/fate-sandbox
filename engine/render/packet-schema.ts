@@ -92,6 +92,20 @@ export type DirectionPacket = RenderDirectionPacket | DirectReplyPacket;
 const RENDER_PACKET_VALIDATOR = Compile(RENDER_DIRECTION_PACKET_SCHEMA);
 const DIRECT_REPLY_VALIDATOR = Compile(DIRECT_REPLY_PACKET_SCHEMA);
 
+/** 模型常用空串表示“没有回避的话题”；与省略同义。 */
+function dropBlankRefusals(stances: unknown): unknown {
+  if (!Array.isArray(stances)) {
+    return stances;
+  }
+  return stances.map((stance: unknown) => {
+    if (!isRecord(stance) || stance["refusesToSay"] !== "") {
+      return stance;
+    }
+    const { refusesToSay: _blank, ...rest } = stance;
+    return rest;
+  });
+}
+
 export function parseDirectionPacket(value: unknown, fieldName: string): DirectionPacket {
   const trimmed = trimStringsDeep(value);
   if (!isRecord(trimmed)) {
@@ -103,6 +117,10 @@ export function parseDirectionPacket(value: unknown, fieldName: string): Directi
   }
   return needsRender
     ? // 没有 NPC 主动行动的回合可以整个省略 npcStances。
-      parseTypeBoxValue({ npcStances: [], ...trimmed }, fieldName, RENDER_PACKET_VALIDATOR)
+      parseTypeBoxValue(
+        { ...trimmed, npcStances: dropBlankRefusals(trimmed["npcStances"] ?? []) },
+        fieldName,
+        RENDER_PACKET_VALIDATOR,
+      )
     : parseTypeBoxValue(trimmed, fieldName, DIRECT_REPLY_VALIDATOR);
 }

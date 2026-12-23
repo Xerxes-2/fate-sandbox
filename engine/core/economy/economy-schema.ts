@@ -38,6 +38,7 @@ export const ECONOMY_EVENT_KINDS = [
   "add-purse",
   "rename-purse",
   "add-debt",
+  "repay-debt",
 ] as const;
 const ECONOMY_EVENT_KIND_SCHEMA = stringEnumSchema(ECONOMY_EVENT_KINDS);
 
@@ -85,12 +86,22 @@ export const ADD_DEBT_EVENT_SCHEMA = Type.Object({
   reason: Type.String({ minLength: 1 }),
 });
 
+/** 给出 purseId 就从该账户付款；省略表示用别的方式抵掉或对方免除。 */
+export const REPAY_DEBT_EVENT_SCHEMA = Type.Object({
+  kind: Type.Literal("repay-debt"),
+  debtId: Type.String({ minLength: 1 }),
+  amount: NON_NEGATIVE_AMOUNT_SCHEMA,
+  purseId: Type.Optional(Type.String({ minLength: 1 })),
+  reason: Type.String({ minLength: 1 }),
+});
+
 export const ECONOMY_EVENT_SCHEMA = Type.Union([
   SPEND_MONEY_EVENT_SCHEMA,
   GAIN_MONEY_EVENT_SCHEMA,
   ADD_PURSE_EVENT_SCHEMA,
   RENAME_PURSE_EVENT_SCHEMA,
   ADD_DEBT_EVENT_SCHEMA,
+  REPAY_DEBT_EVENT_SCHEMA,
 ]);
 
 export type EconomyEvent = Static<typeof ECONOMY_EVENT_SCHEMA>;
@@ -101,6 +112,7 @@ const GAIN_MONEY_EVENT_VALIDATOR = Compile(GAIN_MONEY_EVENT_SCHEMA);
 const ADD_PURSE_EVENT_VALIDATOR = Compile(ADD_PURSE_EVENT_SCHEMA);
 const RENAME_PURSE_EVENT_VALIDATOR = Compile(RENAME_PURSE_EVENT_SCHEMA);
 const ADD_DEBT_EVENT_VALIDATOR = Compile(ADD_DEBT_EVENT_SCHEMA);
+const REPAY_DEBT_EVENT_VALIDATOR = Compile(REPAY_DEBT_EVENT_SCHEMA);
 
 // 注意：Compile 必须在独立常量上调用，不能内联在带 satisfies 的对象字面量里——
 // 上下文类型会干扰泛型推导，把 Validator 退化成 unknown。
@@ -110,6 +122,7 @@ const ECONOMY_EVENT_VARIANT_VALIDATORS = {
   "add-purse": ADD_PURSE_EVENT_VALIDATOR,
   "rename-purse": RENAME_PURSE_EVENT_VALIDATOR,
   "add-debt": ADD_DEBT_EVENT_VALIDATOR,
+  "repay-debt": REPAY_DEBT_EVENT_VALIDATOR,
 } satisfies Record<EconomyEvent["kind"], TypeBoxValidator<EconomyEvent>>;
 
 export function parseEconomyEvent(value: unknown, fieldName: string): EconomyEvent {

@@ -63,7 +63,7 @@ void describe("Fate state tool-level smoke flow", () => {
     const result = upsertActorTool({
       kind: "ensure-public-npc",
       npc: {
-        actorId: "tohsaka-rin",
+        id: "tohsaka-rin",
         internalName: "远坂凛",
         publicIdentity: "穗群原学园学生，当前与士郎同行调查的魔术师。",
       },

@@ -55,7 +55,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   upsertActorTool({
     kind: "ensure-public-npc",
     npc: {
-      actorId: "tohsaka-rin",
+      id: "tohsaka-rin",
       internalName: "远坂凛",
       publicIdentity: "穗群原学园学生，同行调查的魔术师。",
     },

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createInitialState } from "../state/state-store.ts";
+import { parseMemoryEvent } from "./memory-schema.ts";
 import { recordMemory } from "./memory.ts";
 
 void test("recordMemory stores pinned facts in public campaign memory", () => {
@@ -204,4 +205,34 @@ void test("recordMemory accepts actual daily summaries", () => {
   });
 
   assert.equal(draft.public.memory.dailySummaries[0]?.id, result.dailySummaryId);
+});
+
+const recordHypothesis = (statement: string): unknown =>
+  recordMemory(createInitialState(), {
+    kind: "record-major-event",
+    title: "传闻",
+    summary: statement,
+    claims: [{ kind: "identity", statement, certainty: "hypothesis" }],
+  });
+
+void test("everyday characters in a hypothesis do not read as confirmation", () => {
+  for (const statement of [
+    "他可能认识凛",
+    "传闻她一定见过圣杯",
+    "似乎有人来过",
+    "还不确定他是谁",
+  ]) {
+    assert.doesNotThrow(() => recordHypothesis(statement), statement);
+  }
+  assert.throws(() => recordHypothesis("他能打开门"), /必须明确标注/);
+});
+
+void test("a pinned fact does not need a source event", () => {
+  const draft = createInitialState();
+  const event = parseMemoryEvent(
+    { kind: "pin-fact", scope: "protagonist", subject: "林晓", text: "时薪九百日元" },
+    "event",
+  );
+  recordMemory(draft, event);
+  assert.equal(draft.public.memory.pinnedFacts.at(-1)?.sourceEventId, null);
 });

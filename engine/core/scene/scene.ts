@@ -172,6 +172,7 @@ function settleSceneEventObligations(draft: State, event: SceneEvent): void {
   if (
     event.kind === "add-objective" ||
     event.kind === "resolve-objective" ||
+    event.kind === "begin-beat" ||
     event.kind === "complete-beat"
   ) {
     settleOldestObligation(draft, ["scene-objective"]);

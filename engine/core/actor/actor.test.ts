@@ -49,7 +49,7 @@ void test("ensurePublicNpc creates a minimal public skeleton", () => {
   const result = upsertActor(draft, {
     kind: "ensure-public-npc",
     npc: {
-      actorId: "tohsaka-rin",
+      id: "tohsaka-rin",
       internalName: "远坂凛",
       publicIdentity: "穗群原学园学生，当前与士郎同行调查的魔术师。",
     },
@@ -89,7 +89,7 @@ void test("ensurePublicNpc does not overwrite an existing actor", () => {
   const result = upsertActor(draft, {
     kind: "ensure-public-npc",
     npc: {
-      actorId: "tohsaka-rin",
+      id: "tohsaka-rin",
       internalName: "远坂",
       publicIdentity: "不完整 skeleton 不应覆盖既有 actor。",
     },

@@ -2,7 +2,7 @@
  * 玩家侧小件投影（backlog #10）。
  *
  * 纯 player-safe：只从 PublicGameState 投影，不泄露 secrets。
- * 每个函数返回 Markdown 字符串，由 player-panel 扩展渲染。
+ * 每个函数返回 Markdown 字符串，由 Web 面板渲染。
  */
 
 import type { PublicGameState } from "./state.ts";

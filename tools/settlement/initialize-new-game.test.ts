@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { getState, resetState } from "../../engine/core/state/state-store.ts";
-import { initializeNewGameTool } from "./initialize-new-game.ts";
+import { openingOptions } from "../../engine/prompt-assembly/opening-request.ts";
+import { initializeNewGameTool, initializeNewGameToolDefinition } from "./initialize-new-game.ts";
 
 void test("initializeNewGameTool initializes human protagonist and persists details", () => {
   resetState();
@@ -177,3 +178,10 @@ void test("initializeNewGameTool coerces scalar reveal conditions into an array"
 function textOf(result: { content: Array<{ text: string }> }): string {
   return result.content.map((part) => part.text).join("\n");
 }
+
+void test("the tool lists every worldline the opening form offers", () => {
+  const parameters = JSON.stringify(initializeNewGameToolDefinition.parameters);
+  for (const { id } of openingOptions().presets) {
+    assert.ok(parameters.includes(id), id);
+  }
+});
