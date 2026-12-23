@@ -105,7 +105,7 @@ Type what you do, or pick a suggested action. Enter sends; Shift+Enter starts a 
 - **回到这次行动之前** returns to just before that input, restores the state of that moment, and puts the input back in the box.
 - **中止** stops the current turn. You can then retry it or edit the action.
 
-Rewriting and going back open a new branch. The 分支 tab switches between them. The other tabs show the current status, relationships, loose ends, event log, and recap; they never count as story actions.
+Rewriting and going back open a new branch. The 分支 tab switches between them, shows how far each one got, and lets you name them. The other tabs show the current status, relationships, loose ends, event log, and recap; they never count as story actions.
 
 To start over, go back to before the first action, or create a new save.
 

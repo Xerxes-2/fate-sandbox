@@ -153,7 +153,7 @@ a {
   flex: none;
 }
 
-#saves li > button {
+.quiet {
   flex: none;
   padding: 0.3rem 0;
   border: 0;
@@ -162,11 +162,11 @@ a {
   font-size: 0.87rem;
 }
 
-#saves li > button:hover {
+.quiet:hover {
   color: var(--seal);
 }
 
-#saves form {
+.inline-form {
   display: flex;
   flex: 1;
   gap: 0.6rem;
@@ -175,14 +175,14 @@ a {
   padding: 0.5rem 0;
 }
 
-#saves form > :first-child {
+.inline-form > :first-child {
   flex: 1;
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-#saves form > button {
+.inline-form > button {
   flex: none;
 }
 
@@ -499,22 +499,38 @@ header button {
   margin: 0 0 0.6rem;
 }
 
-.branches {
+#panel .branches {
   display: grid;
   gap: 0.5rem;
+  padding: 0;
+  list-style: none;
 }
 
-.branches button {
+.branches li {
   display: flex;
-  justify-content: space-between;
+  gap: 0.7rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.branch {
+  display: grid;
+  flex: 1;
+  min-width: 0;
   text-align: left;
 }
 
-.branches button[aria-current="true"] {
+.branch-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.branch[aria-current="true"] {
   border-color: var(--seal);
 }
 
-.branches time {
+.branch small {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

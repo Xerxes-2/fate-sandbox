@@ -4,6 +4,7 @@ import type { LobbyView } from "../host/web-server.ts";
 import { renderMarkdown } from "./markdown.ts";
 
 type GameContent = Omit<GameView, "status">;
+type BranchView = GameContent["branches"][number];
 type SaveSummary = LobbyView["games"][number];
 
 const START_COMMAND = /^\/skill:start-game\s+/u;
@@ -105,6 +106,7 @@ async function open(): Promise<void> {
   status = { kind: "idle" };
   renderedTurns = [];
   turnList.replaceChildren();
+  panel.replaceChildren();
   const id = location.hash.slice(1);
   gameId = id === "" ? undefined : id;
   lobby.hidden = gameId !== undefined;
@@ -251,6 +253,7 @@ function renderSave(item: HTMLLIElement, game: SaveSummary): void {
     });
     field.select();
   });
+  rename.className = "quiet";
   rename.ariaLabel = `重命名「${game.title}」`;
   const remove = actionButton("删除", () => {
     editSave(item, game, {
@@ -260,30 +263,41 @@ function renderSave(item: HTMLLIElement, game: SaveSummary): void {
       restore: 1,
     });
   });
+  remove.className = "quiet";
   remove.ariaLabel = `删除「${game.title}」`;
   item.replaceChildren(link, rename, remove);
 }
 
-interface SaveEdit {
+interface InlineEdit {
   content: HTMLElement;
   confirm: string;
   /** 缺省落在「取消」上，免得误按回车就删掉。 */
   focus?: HTMLElement;
   run: () => Promise<void>;
-  /** 取消后焦点回到这一行的第几个按钮。 */
-  restore: number;
+  close: () => void;
 }
 
 /** 就地把一行存档换成表单；取消或按 Esc 恢复原样。 */
-function editSave(item: HTMLLIElement, game: SaveSummary, edit: SaveEdit): void {
+function editSave(
+  item: HTMLLIElement,
+  game: SaveSummary,
+  { restore, ...edit }: Omit<InlineEdit, "close"> & { restore: number },
+): void {
+  replaceWithForm(item, {
+    ...edit,
+    close: () => {
+      renderSave(item, game);
+      item.querySelectorAll("button")[restore]?.focus();
+    },
+  });
+}
+
+function replaceWithForm(parent: HTMLElement, edit: InlineEdit): void {
   const form = node("form");
+  form.className = "inline-form";
   const confirm = node("button", edit.confirm);
   confirm.type = "submit";
-  const close = (): void => {
-    renderSave(item, game);
-    item.querySelectorAll("button")[edit.restore]?.focus();
-  };
-  const cancel = actionButton("取消", close);
+  const cancel = actionButton("取消", edit.close);
   form.append(edit.content, confirm, cancel);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -294,10 +308,10 @@ function editSave(item: HTMLLIElement, game: SaveSummary, edit: SaveEdit): void 
   });
   form.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.isComposing) {
-      close();
+      edit.close();
     }
   });
-  item.replaceChildren(form);
+  parent.replaceChildren(form);
   (edit.focus ?? cancel).focus();
 }
 
@@ -373,7 +387,10 @@ function renderGame(view: GameContent): void {
   modelSelect.value = view.model;
   openExport.disabled = !view.turns.some((turn) => turn.delivery !== null);
   renderTurns(view.turns);
-  renderPanels(view);
+  // 正在给分支起名时不重建面板，否则打到一半的字会丢。
+  if (panel.querySelector("form") === null) {
+    renderPanels(view);
+  }
   renderStatus();
 }
 
@@ -553,20 +570,69 @@ function renderPanels(view: GameContent): void {
 }
 
 function branchList(branches: GameContent["branches"]): HTMLElement {
-  const list = node("div");
+  const list = node("ul");
   list.className = "branches";
   list.append(
-    ...branches.map((branch, index) => {
-      const button = actionButton(
-        `${index + 1}. ${BRANCH_LABELS[branch.origin]}`,
-        () => void act("branch", { branchId: branch.id }),
-      );
-      button.ariaCurrent = String(branch.active);
-      button.append(timeElement(branch.createdAt));
-      return button;
+    ...branches.map((branch) => {
+      const item = node("li");
+      renderBranch(item, branch);
+      return item;
     }),
   );
   return list;
+}
+
+function renderBranch(item: HTMLLIElement, branch: BranchView): void {
+  const name = branchName(branch);
+  const select = actionButton("", () => void act("branch", { branchId: branch.id }));
+  select.className = "branch";
+  select.ariaCurrent = String(branch.active);
+  const heading = node("span", name);
+  heading.className = "branch-name";
+  const origin = node("small", `${BRANCH_LABELS[branch.origin]} · `);
+  origin.append(timeElement(branch.createdAt));
+  select.append(heading, origin);
+  const close = (): void => {
+    refreshPanels();
+    tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  };
+  const rename = actionButton("改名", () => {
+    const field = node("input");
+    field.value = branch.label ?? "";
+    field.placeholder = "留空则显示进度";
+    field.maxLength = createTitle.maxLength;
+    field.ariaLabel = `「${name}」的新名字`;
+    replaceWithForm(item, {
+      content: field,
+      confirm: "保存",
+      focus: field,
+      run: async () => {
+        if (await act("rename-branch", { branchId: branch.id, label: field.value })) {
+          close();
+        }
+      },
+      close,
+    });
+  });
+  rename.className = "quiet";
+  rename.ariaLabel = `给「${name}」改名`;
+  item.replaceChildren(select, rename);
+}
+
+function branchName(branch: BranchView): string {
+  if (branch.label !== null) {
+    return branch.label;
+  }
+  if (branch.turnCount === 0) {
+    return "还没有行动";
+  }
+  return `第 ${branch.turnCount} 轮：${branch.lastInput.replace(START_COMMAND, "")}`;
+}
+
+function refreshPanels(): void {
+  if (content !== undefined) {
+    renderPanels(content);
+  }
 }
 
 function isBusy(): boolean {

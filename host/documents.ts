@@ -52,17 +52,37 @@ export interface BranchRecord {
   id: ConversationId;
   origin: BranchOrigin;
   createdAt: number;
+  /** 玩家起的名字；没起时为 null。 */
+  label: string | null;
 }
 
-/** 分支指针。 */
-export const GameDoc = defineDoc<{
+type GameIndex = {
   activeBranch: ConversationId | null;
-  branches: Array<{ id: ConversationId; origin: BranchOrigin; createdAt: number }>;
-}>({
+  branches: Array<{
+    id: ConversationId;
+    origin: BranchOrigin;
+    createdAt: number;
+    label: string | null;
+  }>;
+};
+
+/** 分支指针。 */
+export const GameDoc = defineDoc<GameIndex>({
   kind: "fate.game",
-  version: 1,
+  version: 2,
   scope: "session",
   initial: () => ({ activeBranch: null, branches: [] }),
+  migrate: (value) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 只有 v1 会走到这里，形状由当时的定义保证。
+    const previous = value as {
+      activeBranch: ConversationId | null;
+      branches: Array<Omit<BranchRecord, "label">>;
+    };
+    return {
+      activeBranch: previous.activeBranch,
+      branches: previous.branches.map((branch) => ({ ...branch, label: null })),
+    };
+  },
   checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
 });
 

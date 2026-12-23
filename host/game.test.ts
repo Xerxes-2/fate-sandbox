@@ -1,9 +1,11 @@
-import type { Storage } from "@earendil-works/pi-durable";
+import type { JsonObject, Storage } from "@earendil-works/pi-durable";
 
 import type { GameView } from "./game-view.ts";
 import type { Game } from "./game.ts";
 
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { createRegistry, defineDoc, Harness } from "@earendil-works/pi-durable";
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import assert from "node:assert/strict";
@@ -18,6 +20,7 @@ import { backstageCandidate } from "../engine/core/backstage/backstage.test-help
 import {
   callTool,
   createFauxModels,
+  FAUX_MODEL,
   type FauxModels,
   initializeServant,
   LONG_PROSE,
@@ -199,6 +202,91 @@ void test("rewind restores the state of that moment and keeps the old branch", a
   await game.switchBranch(original.id);
   assert.equal(statusPanel(await game.view()), statusPanel(moved));
   await game.close();
+});
+
+void test("branches show how far they got and can be named", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, "开局");
+  faux.script.settlement.push(spendTime(30), submitPacket());
+  const second = (await play(game, "去中央区")).turns[1];
+  assert.ok(second);
+  await game.rewind(second.inputId);
+  const summary = async (): Promise<unknown> =>
+    (await game.view()).branches.map(({ turnCount, lastInput, label, active }) => ({
+      turnCount,
+      lastInput,
+      label,
+      active,
+    }));
+  const original = { turnCount: 2, lastInput: "去中央区", label: null, active: false };
+  assert.deepEqual(await summary(), [
+    original,
+    { turnCount: 1, lastInput: "开局", label: null, active: true },
+  ]);
+
+  // 回到旧分支再走一步；离开后显示的是新的进度，不是上次看到的。
+  const [first, forked] = (await game.view()).branches;
+  assert.ok(first && forked);
+  await game.switchBranch(first.id);
+  faux.script.settlement.push(spendTime(5), submitPacket());
+  await game.submit("继续走");
+  await game.waitForIdle();
+  await game.switchBranch(forked.id);
+  await game.renameBranch(first.id, " 中央区线 ");
+  assert.deepEqual(await summary(), [
+    { turnCount: 3, lastInput: "继续走", label: "中央区线", active: false },
+    { turnCount: 1, lastInput: "开局", label: null, active: true },
+  ]);
+  await game.renameBranch(first.id, " ");
+  assert.equal((await game.view()).branches[0]?.label, null);
+  await game.close();
+});
+
+void test("a save from before branches had names still opens", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "fate-game-"));
+  try {
+    const path = join(directory, "game.sqlite");
+    const faux = createFauxModels();
+    const OldGameDoc = defineDoc<{ activeBranch: number; branches: JsonObject[] }>({
+      kind: "fate.game",
+      version: 1,
+      scope: "session",
+      initial: () => ({ activeBranch: 0, branches: [] }),
+      checkpointWhen: () => true,
+    });
+    const harness = await Harness.open(
+      await openNodeSqliteStorage(path),
+      { models: faux.models, registry: createRegistry() },
+      BACKGROUND_CONTEXT,
+    );
+    const root = await harness.root(BACKGROUND_CONTEXT, { agent: { model: FAUX_MODEL } });
+    await harness.commit(async (tx) => {
+      const doc = await tx.doc(OldGameDoc);
+      doc.activeBranch = root.id;
+      doc.branches.push({ id: root.id, origin: "opening", createdAt: 1 });
+    }, BACKGROUND_CONTEXT);
+    await harness.close(BACKGROUND_CONTEXT);
+
+    const { game } = await openFauxGame(faux, await openNodeSqliteStorage(path));
+    assert.deepEqual((await game.view()).branches, [
+      {
+        id: root.id,
+        origin: "opening",
+        createdAt: 1,
+        label: null,
+        turnCount: 0,
+        lastInput: "",
+        active: true,
+      },
+    ]);
+    await game.renameBranch(root.id, "主线");
+    assert.equal((await game.view()).branches[0]?.label, "主线");
+    await game.close();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 void test("rewinding the first input starts over with a blank state", async () => {

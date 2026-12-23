@@ -116,7 +116,7 @@ async function route(
       sendJson(response, 201, { id: game.id });
       return;
     }
-    const [, id, action] = /^\/api\/games\/([a-z0-9-]+)\/([a-z]+)$/u.exec(pathname) ?? [];
+    const [, id, action] = /^\/api\/games\/([a-z0-9-]+)\/([a-z-]+)$/u.exec(pathname) ?? [];
     if (id !== undefined && action !== undefined) {
       await runSaveAction(options.library, id, action, body);
       sendJson(response, 200, {});
@@ -163,6 +163,12 @@ async function runAction(game: Game, action: string, body: Record<string, unknow
     case "branch":
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同上；Game 会核对分支存在。
       return game.switchBranch(idField(body, "branchId") as ConversationId);
+    case "rename-branch":
+      return game.renameBranch(
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同上；Game 会核对分支存在。
+        idField(body, "branchId") as ConversationId,
+        stringField(body, "label"),
+      );
     case "model": {
       const reference = stringField(body, "model");
       const slash = reference.indexOf("/");

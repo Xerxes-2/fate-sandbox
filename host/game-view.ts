@@ -44,12 +44,23 @@ export interface PanelView {
   markdown: string;
 }
 
+/** 一条分支走到了哪里，用来在列表里辨认它。 */
+export interface BranchProgress {
+  turnCount: number;
+  /** 最后一次玩家输入的开头；还没有行动时为空。 */
+  lastInput: string;
+}
+
+export interface BranchView extends BranchRecord, BranchProgress {
+  active: boolean;
+}
+
 /** 浏览器能看到的全部内容；`secrets` 与结算过程不在其中。 */
 export interface GameView {
   id: string;
   title: string;
   model: string;
-  branches: ReadonlyArray<BranchRecord & { active: boolean }>;
+  branches: readonly BranchView[];
   turns: readonly TurnView[];
   status: GameStatus;
   panels: readonly PanelView[];
@@ -61,6 +72,8 @@ export interface GameSnapshot {
   model: string;
   activeBranch: ConversationId;
   branches: readonly BranchRecord[];
+  /** 当前分支以外各分支的进度。 */
+  branchProgress: ReadonlyMap<ConversationId, BranchProgress>;
   entries: readonly EntryRecord[];
   live: LiveState | undefined;
   renderActive: boolean;
@@ -77,11 +90,21 @@ export function buildGameView(snapshot: GameSnapshot): GameView {
     model: snapshot.model,
     branches: snapshot.branches.map((branch) => ({
       ...branch,
+      ...(snapshot.branchProgress.get(branch.id) ?? measureBranch(turns)),
       active: branch.id === snapshot.activeBranch,
     })),
     turns: turns.map(turnView),
     status: buildStatus(snapshot, turns.at(-1)),
     panels: snapshot.publicState === undefined ? [] : buildPanels(snapshot.publicState),
+  };
+}
+
+const LAST_INPUT_CHARS = 80;
+
+export function measureBranch(turns: readonly PlayerTurn[]): BranchProgress {
+  return {
+    turnCount: turns.length,
+    lastInput: (turns.at(-1)?.playerInput ?? "").slice(0, LAST_INPUT_CHARS),
   };
 }
 

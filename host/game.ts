@@ -37,7 +37,7 @@ import { type BookOptions, buildBook } from "./book.ts";
 import { readBranch, readTurns } from "./branch.ts";
 import { GameDoc, GameStateDoc, ProseEntry } from "./documents.ts";
 import { createFateExtension } from "./fate-extension.ts";
-import { buildGameView, type GameView } from "./game-view.ts";
+import { type BranchProgress, buildGameView, type GameView, measureBranch } from "./game-view.ts";
 import { requireModel } from "./model-text.ts";
 import { RENDER_TASK_NAME } from "./render-task.ts";
 import { guardSettlementModels } from "./settlement-request.ts";
@@ -80,6 +80,8 @@ export class Game {
   readonly #closing = new AbortController();
   #title: string;
   #active: Conversation;
+  /** 非当前分支不会再变，进度只算一次；否则流式推送时每次都要重读所有分支。 */
+  readonly #branchProgress = new Map<ConversationId, Promise<BranchProgress>>();
   #queue: Promise<unknown> = Promise.resolve();
 
   private constructor(parts: {
@@ -145,7 +147,12 @@ export class Game {
       const game = await tx.doc(GameDoc);
       if (game.activeBranch === null) {
         game.activeBranch = root.id;
-        game.branches.push({ id: root.id, origin: "opening", createdAt: Date.now() });
+        game.branches.push({
+          id: root.id,
+          origin: "opening",
+          createdAt: Date.now(),
+          label: null,
+        });
       }
       return game.activeBranch;
     }, context);
@@ -194,6 +201,7 @@ export class Game {
       active.agent(context),
       this.#harness.commit((tx) => hasLiveRender(tx, active.id), context),
     ]);
+    const branches = game?.branches ?? [];
     const slot =
       (state?.state ?? null) === null
         ? undefined
@@ -203,7 +211,14 @@ export class Game {
       title: this.#title,
       model: agent.model === undefined ? "" : `${agent.model.provider}/${agent.model.modelId}`,
       activeBranch: active.id,
-      branches: game?.branches ?? [],
+      branches,
+      branchProgress: new Map(
+        await Promise.all(
+          branches
+            .filter((branch) => branch.id !== active.id)
+            .map(async ({ id }) => [id, await this.#progressOf(id, context)] as const),
+        ),
+      ),
       entries,
       live,
       renderActive,
@@ -320,7 +335,20 @@ export class Game {
       await this.#harness.commit(async (tx) => {
         (await tx.doc(GameDoc)).activeBranch = id;
       }, context);
-      this.#active = target;
+      this.#activate(target);
+    });
+  }
+
+  /** 给分支起名；空名字恢复成按进度显示。 */
+  renameBranch(id: ConversationId, label: string): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#harness.commit(async (tx) => {
+        const branch = (await tx.doc(GameDoc)).branches.find((candidate) => candidate.id === id);
+        if (branch === undefined) {
+          throw new GameActionError("分支不存在。");
+        }
+        branch.label = label.trim() === "" ? null : label.trim();
+      }, context);
     });
   }
 
@@ -383,7 +411,7 @@ export class Game {
       return;
     }
     const agent = await this.#active.agent(context);
-    this.#active = await this.#harness.createConversation(
+    const blank = await this.#harness.createConversation(
       {
         ownership: { kind: "ownerless" },
         agent: { model: agent.model ?? this.#options.model, thinkingLevel: agent.thinkingLevel },
@@ -391,6 +419,7 @@ export class Game {
       },
       context,
     );
+    this.#activate(blank);
   }
 
   async #fork(
@@ -399,7 +428,7 @@ export class Game {
     context: Context,
     init?: (tx: Tx, id: ConversationId) => Promise<void>,
   ): Promise<void> {
-    this.#active = await this.#active.fork(
+    const forked = await this.#active.fork(
       at,
       {
         ownership: { kind: "ownerless" },
@@ -410,6 +439,28 @@ export class Game {
       },
       context,
     );
+    this.#activate(forked);
+  }
+
+  #activate(next: Conversation): void {
+    this.#branchProgress.delete(this.#active.id);
+    this.#branchProgress.delete(next.id);
+    this.#active = next;
+  }
+
+  #progressOf(id: ConversationId, context: Context): Promise<BranchProgress> {
+    const known = this.#branchProgress.get(id);
+    if (known !== undefined) {
+      return known;
+    }
+    const measuring = this.#harness.conversation(id, context).then(async (conversation) => {
+      if (conversation === undefined) {
+        throw new Error(`存档 ${this.id} 的分支不存在：${id}`);
+      }
+      return measureBranch(readTurns(await readBranch(conversation, context)));
+    });
+    this.#branchProgress.set(id, measuring);
+    return measuring;
   }
 
   async #startRender(
@@ -434,7 +485,7 @@ export class Game {
 
 async function activateBranch(tx: Tx, id: ConversationId, origin: BranchOrigin): Promise<void> {
   const game = await tx.doc(GameDoc);
-  game.branches.push({ id, origin, createdAt: Date.now() });
+  game.branches.push({ id, origin, createdAt: Date.now(), label: null });
   game.activeBranch = id;
 }
 
