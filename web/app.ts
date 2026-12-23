@@ -1,18 +1,15 @@
 import type { GameStatus, GameView, TurnView } from "../host/game-view.ts";
 import type { LobbyView } from "../host/web-server.ts";
 
+import { actionButton, element, node } from "./dom.ts";
 import { renderMarkdown } from "./markdown.ts";
+import { createOpeningForm } from "./opening-form.ts";
 
 type GameContent = Omit<GameView, "status">;
 type BranchView = GameContent["branches"][number];
 type SaveSummary = LobbyView["games"][number];
 
 const START_COMMAND = /^\/skill:start-game\s+/u;
-const CANON_RELATION_HINTS: Partial<Record<string, string>> = {
-  play: "身世和人际关系都照原作。",
-  replace: "这个世界没有原来那个人。别人来找你的理由照旧，具体经历按你的角色重写。",
-  seat: "原来那个人还在，只是没能参战；你不继承身世和恩怨。",
-};
 const BRANCH_LABELS = { opening: "开局", rewind: "回退", reroll: "重写" } as const;
 const BRANCH_TAB = "branches";
 
@@ -34,17 +31,6 @@ const togglePanels = element("toggle-panels", HTMLButtonElement);
 const tabs = element("tabs", HTMLElement);
 const panel = element("panel", HTMLElement);
 const opening = element("opening", HTMLFormElement);
-const presetSelect = element("preset", HTMLSelectElement);
-const stances = element("stances", HTMLElement);
-const canonRoleField = element("canon-role-field", HTMLElement);
-const canonRole = element("canon-role", HTMLSelectElement);
-const canonRelation = element("canon-relation", HTMLSelectElement);
-const canonRoleHint = element("canon-role-hint", HTMLElement);
-const gender = element("gender", HTMLSelectElement);
-const trueNameField = element("true-name-field", HTMLElement);
-const trueName = element("true-name", HTMLInputElement);
-const description = element("description", HTMLTextAreaElement);
-const newcomer = element("newcomer", HTMLInputElement);
 const turnList = element("turns", HTMLElement);
 const live = element("live", HTMLElement);
 const composer = element("composer", HTMLFormElement);
@@ -59,7 +45,8 @@ let content: GameContent | undefined;
 let status: GameStatus = { kind: "idle" };
 let events: EventSource | undefined;
 let models: readonly string[] = [];
-let canonRoles: LobbyView["opening"]["canonRoles"] = [];
+/** 表单只在打开存档后第一次出现时填入草稿；之后以页面上的内容为准。 */
+let openingLoaded = false;
 let selectedTab = "status";
 let noticeTimer: number | undefined;
 /** 新回合要等进行中的留白撑开后才能滚到顶部，而状态事件晚于正文事件。 */
@@ -67,7 +54,10 @@ let scrollPending = false;
 /** 已渲染的回合，按序号缓存；没变的回合不重建，保住选区与展开状态。 */
 let renderedTurns: string[] = [];
 
+const openingForm = createOpeningForm((sheet) => void act("save-opening", sheet));
+
 window.addEventListener("hashchange", () => void open());
+window.addEventListener("pagehide", () => openingForm.flush());
 createForm.addEventListener("submit", (event) => {
   event.preventDefault();
   void create();
@@ -76,10 +66,6 @@ opening.addEventListener("submit", (event) => {
   event.preventDefault();
   void start();
 });
-stances.addEventListener("change", renderCanonRoles);
-presetSelect.addEventListener("change", renderCanonRoles);
-canonRole.addEventListener("change", renderCanonRelation);
-canonRelation.addEventListener("change", renderCanonRelation);
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
   void submit(input.value);
@@ -116,6 +102,8 @@ window.setInterval(tickElapsed, 1000);
 void open();
 
 async function open(): Promise<void> {
+  openingForm.flush();
+  openingLoaded = false;
   events?.close();
   events = undefined;
   content = undefined;
@@ -136,7 +124,7 @@ async function open(): Promise<void> {
   }
   models = view.models;
   renderSaves(view);
-  renderOpeningOptions(view.opening);
+  openingForm.setOptions(view.opening);
   if (gameId === undefined) {
     document.title = "Fate Sandbox";
     createTitle.focus();
@@ -171,23 +159,8 @@ async function create(): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  const stance = selectedStance();
-  await act("start", {
-    presetId: presetSelect.value,
-    stance,
-    ...(canonRole.value === ""
-      ? {}
-      : { canonRole: { id: canonRole.value, relation: canonRelation.value } }),
-    gender: gender.value,
-    newcomer: newcomer.checked,
-    trueName: trueNameField.hidden ? "" : trueName.value,
-    description: description.value,
-  });
-}
-
-function selectedStance(): string {
-  const checked = stances.querySelector("input:checked");
-  return checked instanceof HTMLInputElement ? checked.value : "";
+  openingForm.cancelSave();
+  await act("start", openingForm.read());
 }
 
 async function submit(text: string): Promise<void> {
@@ -219,6 +192,8 @@ async function request<T>(path: string, body?: Record<string, unknown>): Promise
         ? {}
         : {
             method: "POST",
+            // 关闭页面时最后一次保存也要送到。
+            keepalive: true,
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
           },
@@ -347,58 +322,14 @@ async function changeSave(
   }
 }
 
-/** 可选的原作人物随世界线和立场变化。 */
-function renderCanonRoles(): void {
-  const roles = canonRoles.filter(
-    (role) => role.presetId === presetSelect.value && role.stance === selectedStance(),
-  );
-  canonRoleField.hidden = roles.length === 0;
-  canonRole.replaceChildren(
-    new Option("不指定", ""),
-    ...roles.map(({ id, label }) => new Option(label, id)),
-  );
-  renderCanonRelation();
-}
-
-function renderCanonRelation(): void {
-  const chosen = canonRole.value !== "";
-  canonRelation.hidden = !chosen;
-  canonRoleHint.textContent = chosen
-    ? (CANON_RELATION_HINTS[canonRelation.value] ?? "")
-    : "由 GM 安排一个牵动最小的参战位置，原作里的那个人还在。";
-  trueNameField.hidden =
-    selectedStance() !== "servant" || (chosen && canonRelation.value === "play");
-}
-
-/** 选项只建一次：回退到开局时，表单还留着上次的选择。 */
-function renderOpeningOptions(options: LobbyView["opening"]): void {
-  if (presetSelect.options.length > 0) {
-    return;
-  }
-  presetSelect.replaceChildren(...options.presets.map(({ id, label }) => new Option(label, id)));
-  canonRoles = options.canonRoles;
-  canonRelation.replaceChildren(
-    ...options.canonRelations.map(({ id, label }) => new Option(label, id)),
-  );
-  stances.replaceChildren(
-    ...options.stances.map(({ id, label }, index) => {
-      const radio = node("input");
-      radio.type = "radio";
-      radio.name = "stance";
-      radio.value = id;
-      radio.defaultChecked = index === 0;
-      const choice = node("label");
-      choice.append(radio, label);
-      return choice;
-    }),
-  );
-  renderCanonRoles();
-}
-
 function renderGame(view: GameContent): void {
   title.textContent = view.title;
   document.title = view.title;
   renderSettings(view);
+  if (view.openingDraft !== null && !openingLoaded) {
+    openingLoaded = true;
+    openingForm.load(view.openingDraft);
+  }
   openExport.disabled = !view.turns.some((turn) => turn.delivery !== null);
   renderTurns(view.turns);
   // 正在给分支起名时不重建面板，否则打到一半的字会丢。
@@ -699,27 +630,6 @@ function timeElement(timestamp: number): HTMLTimeElement {
   );
   time.dateTime = date.toISOString();
   return time;
-}
-
-function actionButton(label: string, onClick: () => void): HTMLButtonElement {
-  const button = node("button", label);
-  button.type = "button";
-  button.addEventListener("click", onClick);
-  return button;
-}
-
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = ""): HTMLElementTagNameMap[K] {
-  const created = document.createElement(tag);
-  created.textContent = text;
-  return created;
-}
-
-function element<T extends HTMLElement>(id: string, type: new () => T): T {
-  const found = document.getElementById(id);
-  if (!(found instanceof type)) {
-    throw new Error(`页面缺少 #${id}`);
-  }
-  return found;
 }
 
 /** 数据只来自同源的本机服务，形状由共享的类型约束。 */

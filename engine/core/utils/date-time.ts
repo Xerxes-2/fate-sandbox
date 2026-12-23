@@ -27,6 +27,26 @@ export function normalizeIsoInstant(value: string, fieldName: string): string {
   }
 }
 
+/** 当地时间（`YYYY-MM-DDTHH:mm`）换算成 ISO instant。 */
+export function localTimeToIso(local: string, timezone: TimeZoneId, fieldName: string): string {
+  try {
+    return Temporal.PlainDateTime.from(local)
+      .toZonedDateTime(timezone)
+      .toInstant()
+      .toString({ smallestUnit: "millisecond" });
+  } catch (error) {
+    throw new Error(`${fieldName}不是有效的日期时间：${local}`, { cause: error });
+  }
+}
+
+/** `localTimeToIso` 的逆运算，精确到分钟。 */
+export function isoToLocalTime(isoTime: string, timezone: TimeZoneId): string {
+  return parseInstant(isoTime, "当地时间")
+    .toZonedDateTimeISO(timezone)
+    .toPlainDateTime()
+    .toString({ smallestUnit: "minute" });
+}
+
 export function advanceIsoTime(isoTime: string, minutes: number): string {
   return parseInstant(isoTime, "推进时间")
     .add({ minutes })

@@ -1,27 +1,23 @@
-import type { CanonRole } from "../../world-data/canon-roles.ts";
 import type { SkillInvocation } from "./skill-invocation.ts";
 
 import { CAMPAIGN_PRESETS, type CampaignPreset } from "../../world-data/campaign-presets.ts";
-import { isProtagonistGender, type ProtagonistGender } from "../core/actor/protagonist-gender.ts";
 import {
   CANON_ROLE_RELATION_LABELS,
   CANON_ROLE_RELATIONS,
-  type CanonRoleRelation,
   canonRolesOf,
+  findCanonRole,
 } from "../core/campaign/canon-role.ts";
-import { isRecord } from "../core/utils/typebox-validation.ts";
+import {
+  describePerson,
+  isStance,
+  labelled,
+  type OpeningSheet,
+  sheetLines,
+  STANCES,
+} from "../core/campaign/opening-sheet.ts";
+import { SERVANT_CLASSES } from "../core/state/state-enum-schemas.ts";
+import { isoToLocalTime } from "../core/utils/date-time.ts";
 import { chosenCanonRoleBriefing, openSeatBriefing } from "./canon-role-briefing.ts";
-
-const CUSTOM_PRESET_ID = CAMPAIGN_PRESETS.custom_worldline.id;
-
-const STANCES = {
-  local: "本地人",
-  master: "御主",
-  traveller: "穿越者",
-  servant: "从者",
-} as const;
-
-type StanceId = keyof typeof STANCES;
 
 interface OpeningOption {
   id: string;
@@ -37,28 +33,19 @@ export interface CanonRoleOption extends OpeningOption {
 export interface OpeningOptions {
   canonRoles: CanonRoleOption[];
   canonRelations: OpeningOption[];
-  presets: OpeningOption[];
+  /** `startsAt` 是不填时间时的开局时刻（当地时间）。 */
+  presets: Array<OpeningOption & { startsAt: string }>;
   stances: OpeningOption[];
-}
-
-/** 玩家在开局表单里做出的选择。 */
-export interface OpeningRequest {
-  preset: CampaignPreset;
-  stance: StanceId;
-  /** 没选就是 undefined：正文避开带性别的称呼。 */
-  gender: ProtagonistGender | undefined;
-  /** 主角对应的原作人物，以及两者的关系；没指定就是 undefined。 */
-  canonRole: { role: CanonRole; relation: CanonRoleRelation } | undefined;
-  /** 玩家不熟悉 Fate：主角同样不懂魔术，术语随用随解释。 */
-  newcomer: boolean;
-  /** 只有从者有；剧情内未公开。空串表示交给 GM 决定。 */
-  trueName: string;
-  description: string;
+  servantClasses: string[];
 }
 
 export function openingOptions(): OpeningOptions {
   return {
-    presets: presets().map((preset) => ({ id: preset.id, label: presetLabel(preset) })),
+    presets: presets().map((preset) => ({
+      id: preset.id,
+      label: presetLabel(preset),
+      startsAt: isoToLocalTime(preset.startedAt, preset.timezone),
+    })),
     stances: Object.entries(STANCES).map(([id, label]) => ({ id, label })),
     canonRoles: presets().flatMap((preset) =>
       canonRolesOf(preset.id).map(({ id, label, stance }) => ({
@@ -72,102 +59,103 @@ export function openingOptions(): OpeningOptions {
       id,
       label: CANON_ROLE_RELATION_LABELS[id],
     })),
+    servantClasses: [...SERVANT_CLASSES],
   };
 }
 
-/** 校验表单；错误消息直接展示给玩家。 */
-export function parseOpeningRequest(value: unknown): OpeningRequest {
-  if (!isRecord(value)) {
-    throw new Error("开局设定必须是对象。");
-  }
-  const preset = presets().find((candidate) => candidate.id === value["presetId"]);
-  if (preset === undefined) {
-    throw new Error("请选择一条世界线。");
-  }
-  const stance = value["stance"];
-  if (!isStance(stance)) {
-    throw new Error("请选择一个立场。");
-  }
-  const gender = value["gender"];
-  if (gender !== undefined && gender !== "" && !isProtagonistGender(gender)) {
-    throw new Error("主角性别只能选女、男，或不填。");
-  }
-  const trueName = text(value["trueName"]);
-  if (trueName !== "" && stance !== "servant") {
-    throw new Error("只有从者需要填写真名。");
-  }
-  const canonRole = parseCanonRole(preset, stance, value["canonRole"]);
-  if (canonRole?.relation === "play" && trueName !== "") {
-    throw new Error("扮演原作从者时，真名已经定了，不用再填。");
-  }
-  const description = text(value["description"]);
-  if (preset.id === CUSTOM_PRESET_ID && description === "") {
-    throw new Error("自定义世界线需要在补充设定里写明时间、地点和背景。");
-  }
-  return {
-    preset,
-    stance,
-    gender: isProtagonistGender(gender)
-      ? gender
-      : canonRole?.relation === "play"
-        ? canonRole.role.gender
-        : undefined,
-    canonRole,
-    newcomer: value["newcomer"] === true,
-    trueName,
-    description,
-  };
-}
-
-export function openingInvocation(request: OpeningRequest): SkillInvocation {
-  const { preset, stance, gender, canonRole, newcomer, trueName, description } = request;
+/**
+ * 玩家输入的可见形式。渲染器也读它，所以不为人知的内容不写在这里，
+ * 只进 `openingBriefing`。
+ */
+export function openingInvocation(sheet: OpeningSheet): SkillInvocation {
+  const role =
+    sheet.canonRoleId === "" ? undefined : findCanonRole(sheet.presetId, sheet.canonRoleId);
+  const relation = CANON_ROLE_RELATIONS.find((candidate) => candidate === sheet.canonRelation);
   const lines = [
-    `世界线：${presetLabel(preset)}（${preset.id}）`,
-    `立场：${STANCES[stance]}`,
-    ...(canonRole === undefined
-      ? []
-      : [
-          `对应的原作人物：${canonRole.role.label}（${CANON_ROLE_RELATION_LABELS[canonRole.relation]}）`,
-        ]),
-    ...(gender === undefined ? [] : [`主角性别：${gender}`]),
-    ...(newcomer ? ["新手模式：开"] : []),
-    ...(trueName === "" ? [] : [`真名（剧情内未公开）：${trueName}`]),
-    ...(description === "" ? [] : [`补充设定：${description}`]),
-  ];
+    `世界线：${presets()
+      .filter(({ id }) => id === sheet.presetId)
+      .map(presetLabel)
+      .join("")}（${sheet.presetId}）`,
+    `立场：${isStance(sheet.stance) ? STANCES[sheet.stance] : sheet.stance}`,
+    labelled("开局时间", sheet.startsAt.replace("T", " ")),
+    role === undefined || relation === undefined
+      ? ""
+      : `对应的原作人物：${role.label}（${CANON_ROLE_RELATION_LABELS[relation]}）`,
+    labelled(sheet.stance === "servant" ? "公开称呼" : "主角姓名", sheet.name),
+    labelled("主角性别", sheet.gender),
+    labelled("年龄", sheet.age),
+    labelled("外貌", sheet.appearance),
+    labelled("衣着", sheet.outfit),
+    labelled("性格", sheet.personality),
+    // 从者的经历往往会暴露真名。
+    sheet.stance === "servant" ? "" : labelled("背景", sheet.background),
+    labelled("随身物品", sheetLines(sheet.items).join("、")),
+    labelled("能力", sheetLines(sheet.abilities).join("、")),
+    labelled("魔术回路", [sheet.circuits, sheet.circuitQuality].filter(Boolean).join("，质 ")),
+    labelled("魔术", sheet.disciplines.map(({ name, rank }) => name + rank).join("、")),
+    labelled("所属", sheet.affiliation),
+    labelled("职阶", sheet.className),
+    labelled("开场地点", sheet.place),
+    labelled("开场情形", sheet.situation),
+    labelled("基调", sheet.tone),
+    labelled("不要出现", sheet.avoid),
+    labelled("其他要求", sheet.other),
+    sheet.newcomer ? "新手模式：开" : "",
+  ].filter((line) => line !== "");
   return { name: "start-game", argumentsText: lines.join("\n") };
 }
 
 /** 随开局规则交给 GM 的材料；含剧透，不进玩家输入。 */
-export function openingBriefing({ preset, stance, canonRole }: OpeningRequest): string {
-  if (canonRole !== undefined) {
-    return chosenCanonRoleBriefing(canonRole.role, canonRole.relation);
-  }
-  const seats = canonRolesOf(preset.id).filter((role) => role.stance === stance);
-  return seats.length === 0 ? "" : openSeatBriefing(seats);
+export function openingBriefing(sheet: OpeningSheet): string {
+  return [privateSheetBriefing(sheet), canonBriefing(sheet)]
+    .filter((text) => text !== "")
+    .join("\n\n");
 }
 
-function parseCanonRole(
-  preset: CampaignPreset,
-  stance: StanceId,
-  value: unknown,
-): OpeningRequest["canonRole"] {
-  if (value === undefined) {
-    return undefined;
+function privateSheetBriefing(sheet: OpeningSheet): string {
+  const parameters = Object.entries(sheet.parameters)
+    .filter(([, rank]) => rank !== "")
+    .map(([key, rank]) => `${key} ${rank}`);
+  const lines = [
+    labelled("世界设定", sheet.premise),
+    labelled("真名（剧情内未公开）", sheet.trueName),
+    sheet.stance === "servant" ? labelled("经历", sheet.background) : "",
+    labelled("开局时主角知道的事", sheet.knowledge),
+    labelled("不为人知的事", sheet.secret),
+    COMMAND_SPELL_LINES[sheet.commandSpells] ?? "",
+    ...sheet.disciplines.map(({ name, notes }) =>
+      notes === "" ? "" : `魔术「${name}」：${notes}`,
+    ),
+    labelled("参数", parameters.join("、")),
+    ...sheet.skills.map(({ name, rank, summary }) => `技能「${name}」${rank}：${summary}`),
+    ...sheet.noblePhantasms.map(
+      ({ name, rank, kind, summary }) => `宝具「${name}」${rank} ${kind}：${summary}`,
+    ),
+    ...sheet.people.map(describePerson),
+  ].filter((line) => line !== "");
+  return lines.length === 0
+    ? ""
+    : [
+        "## 玩家填写的不公开内容（仅供 GM，不得写进 packet 的公开字段）",
+        "",
+        ...lines.map((line) => `- ${line}`),
+        "",
+        "真名、宝具、技能和参数由引擎写入，不用再登记。列出的人物要在阶段 4 的 C 步全部登记，写了「想要」的照此填 `agenda`；标明在场的，开场就在场。",
+      ].join("\n");
+}
+
+const COMMAND_SPELL_LINES: Partial<Record<string, string>> = {
+  yes: "令咒：开局时已经在手背上",
+  no: "令咒：开局时还没有",
+};
+
+function canonBriefing({ presetId, stance, canonRoleId, canonRelation }: OpeningSheet): string {
+  const relation = CANON_ROLE_RELATIONS.find((candidate) => candidate === canonRelation);
+  if (canonRoleId !== "" && relation !== undefined) {
+    return chosenCanonRoleBriefing(findCanonRole(presetId, canonRoleId), relation);
   }
-  if (!isRecord(value)) {
-    throw new Error("请重新选择对应的原作人物。");
-  }
-  const role = canonRolesOf(preset.id).find(
-    (candidate) => candidate.id === value["id"] && candidate.stance === stance,
-  );
-  if (role === undefined) {
-    throw new Error("这条世界线和立场下没有这位原作人物。");
-  }
-  const relation = CANON_ROLE_RELATIONS.find((candidate) => candidate === value["relation"]);
-  if (relation === undefined) {
-    throw new Error("请选择主角与原作人物的关系。");
-  }
-  return { role, relation };
+  const seats = canonRolesOf(presetId).filter((role) => role.stance === stance);
+  return seats.length === 0 ? "" : openSeatBriefing(seats);
 }
 
 function presets(): CampaignPreset[] {
@@ -176,12 +164,4 @@ function presets(): CampaignPreset[] {
 
 function presetLabel(preset: CampaignPreset): string {
   return preset.title.replace(/\s*叙事$/u, "");
-}
-
-function isStance(value: unknown): value is StanceId {
-  return typeof value === "string" && Object.hasOwn(STANCES, value);
-}
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
 }

@@ -74,6 +74,43 @@ void test("a turn settles through tools, renders prose, and exposes only player-
   await game.close();
 });
 
+void test("the opening sheet survives a failed start and stays off the renderer", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  await game.saveOpening({ stance: "servant", name: "黑衣的剑士", trueName: "半" });
+  assert.equal((await game.view()).openingDraft?.trueName, "半");
+  await assert.rejects(game.start({ stance: "servant", startsAt: "明天" }), /开局时间/u);
+
+  // 模型停下却没提交，催一次后仍不提交：这一轮失败。
+  faux.script.settlement.push(fauxAssistantMessage("……"), fauxAssistantMessage("……"));
+  await game.start({
+    presetId: "fsf_2008_snowfield",
+    stance: "servant",
+    name: "黑衣的剑士",
+    trueName: SECRET_TRUE_NAME,
+    secret: "记得上一场战争",
+  });
+  await game.waitForIdle();
+  assert.equal((await game.view()).status.kind, "failed");
+  assert.equal((await game.view()).openingDraft, null);
+  await game.saveOpening({ stance: "servant", name: "后来改的名字" });
+
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await game.retry();
+  await game.waitForIdle();
+  const view = await game.view();
+  assert.match(statusPanel(view), /黑衣的剑士/u);
+  assert.doesNotMatch(JSON.stringify(view), new RegExp(`${SECRET_TRUE_NAME}|上一场战争`, "u"));
+  const rendered = JSON.stringify(faux.requests.find((request) => request.pass === "render"));
+  assert.doesNotMatch(rendered, new RegExp(`${SECRET_TRUE_NAME}|上一场战争`, "u"));
+
+  const first = view.turns[0];
+  assert.ok(first);
+  await game.rewind(first.inputId);
+  assert.equal((await game.view()).openingDraft?.name, "后来改的名字");
+  await game.close();
+});
+
 void test("the opening thinks longer than later turns, including after rewinding to it", async () => {
   const faux = createFauxModels();
   const { game } = await openFauxGame(faux, new MemoryStorage(), {

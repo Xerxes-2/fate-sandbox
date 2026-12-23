@@ -251,10 +251,6 @@ header button {
   font-size: 0.9rem;
 }
 
-.menu .field {
-  margin: 0;
-}
-
 .menu select,
 .menu input[type="number"] {
   width: 100%;
@@ -307,27 +303,100 @@ header button {
 }
 
 #opening h2 {
-  margin: 0 0 1rem;
   font: 600 1.5rem/1.3 var(--prose);
 }
 
-#opening label,
-#opening legend {
+#opening details {
+  border-top: 1px solid var(--line);
+}
+
+#opening summary {
+  padding: 0.8rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.group {
+  display: grid;
+  gap: 1.1rem;
+  padding: 0.3rem 0 1.6rem;
+}
+
+.field,
+.list-row label:not(.check),
+.parameters label {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#opening label:not(.check),
+#opening legend,
+#opening .label {
   padding: 0;
   color: var(--muted);
   font-size: 0.9rem;
 }
 
-#opening select,
-#opening fieldset,
-#opening textarea,
-.field {
-  margin: 0 0 1rem;
+#opening :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  font-size: 1rem;
 }
 
-#opening fieldset {
-  padding: 0;
-  border: 0;
+#opening textarea {
+  resize: vertical;
+  field-sizing: content;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.1rem;
+}
+
+.parameters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  gap: 0.6rem;
+}
+
+[data-list] {
+  display: grid;
+  gap: 0.8rem;
+}
+
+[data-list]:empty {
+  display: none;
+}
+
+.list-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.list-row .wide {
+  grid-column: 1 / -1;
+}
+
+.list-row .quiet {
+  justify-self: end;
+  grid-column: -2 / -1;
+}
+
+.add-row {
+  justify-self: start;
 }
 
 #stances {
@@ -337,23 +406,10 @@ header button {
   margin-top: 0.5rem;
 }
 
-#opening #stances label,
-.menu .check,
-#opening .check {
+.check {
   display: flex;
   gap: 0.45rem;
   align-items: center;
-  color: var(--text);
-  font-size: 1rem;
-}
-
-.field {
-  display: grid;
-  gap: 0.5rem;
-}
-
-#opening .field select {
-  margin: 0;
 }
 
 .hint {
@@ -362,7 +418,7 @@ header button {
   font-size: 0.87rem;
 }
 
-#opening button {
+#opening button[type="submit"] {
   justify-self: start;
   margin-top: 1rem;
 }

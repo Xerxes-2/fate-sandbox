@@ -86,7 +86,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\start.ps1
 ```
 
-Then open <http://127.0.0.1:4317>, name a save, and choose a worldline, a stance, and any details you care about. The server only accepts connections from this machine.
+Then open <http://127.0.0.1:4317>, name a save, and choose a worldline and a stance. The form also takes the protagonist, abilities, characters, and opening scene; the GM decides whatever you leave blank. The server only accepts connections from this machine.
 
 | Variable           | Purpose                                                               |
 | ------------------ | --------------------------------------------------------------------- |

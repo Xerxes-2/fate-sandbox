@@ -42,7 +42,7 @@ export function openSeatBriefing(roles: readonly CanonRole[]): string {
   return [
     "## 参战位置（仅供 GM，不得写给玩家）",
     "",
-    "七个位置在原作里都有人。补充设定写明主角就是或顶替了某位原作人物时，照玩家写的办；写明是多出来的第八组、或没有参战时，不传 `canonRole`。其余情况，主角占一个位置，本人还在：挑与补充设定最合得来的，没有线索就挑牵动小的，用 `canonRole`（`relation` 填 `seat`）写进 `initialize_new_game`。",
+    "七个位置在原作里都有人。玩家写明主角就是或顶替了某位原作人物时，照玩家写的办；写明是多出来的第八组、或没有参战时，不传 `canonRole`。其余情况，主角占一个位置，本人还在：挑与玩家的开局表最合得来的，没有线索就挑牵动小的，用 `canonRole`（`relation` 填 `seat`）写进 `initialize_new_game`。",
     "",
     ...roles.flatMap((role) => [
       `- \`${role.id}\` ${canonRoleName(role)}（${WEIGHT_LABELS[role.weight]}）`,

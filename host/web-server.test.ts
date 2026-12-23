@@ -110,7 +110,7 @@ void test("the opening form starts the game in a single settlement", async () =>
     assert.match(await refused.text(), /世界线/u);
 
     faux.script.settlement.push(initializeServant(), submitPacket());
-    const choices = { presetId: "fsf_2008_snowfield", stance: "servant", description: "歌剧院" };
+    const choices = { presetId: "fsf_2008_snowfield", stance: "servant", place: "歌剧院" };
     assert.equal((await post(start, choices)).status, 200);
     const events = await fetch(`${origin}/api/games/${id}/events`);
     assert.ok(events.body);

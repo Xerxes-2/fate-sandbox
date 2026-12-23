@@ -6,6 +6,7 @@ import type {
   EntryId,
   EntryRecord,
   Harness,
+  JsonObject,
   ModelRef,
   Storage,
   Tx,
@@ -25,19 +26,24 @@ import {
   UserEntry,
 } from "@earendil-works/pi-durable";
 
+import { parseOpeningSheet, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import { beginTurnTrace } from "../engine/debug/api-trace.ts";
-import {
-  openingBriefing,
-  openingInvocation,
-  parseOpeningRequest,
-} from "../engine/prompt-assembly/opening-request.ts";
+import { openingBriefing, openingInvocation } from "../engine/prompt-assembly/opening-request.ts";
 import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
 import { expandSkillInvocation } from "../engine/prompt-assembly/skill-library.ts";
 import { type BookOptions, buildBook } from "./book.ts";
 import { readBranch, readTurns } from "./branch.ts";
-import { GameDoc, GameStateDoc, ProseEntry, RenderChoiceDoc } from "./documents.ts";
+import {
+  GameDoc,
+  GameStateDoc,
+  OpeningDraftDoc,
+  OpeningSheetDoc,
+  ProseEntry,
+  RenderChoiceDoc,
+} from "./documents.ts";
 import { createFateExtension } from "./fate-extension.ts";
 import { type BranchProgress, buildGameView, type GameView, measureBranch } from "./game-view.ts";
+import { toJsonObject } from "./json.ts";
 import { requireModel } from "./model-text.ts";
 import {
   findModel,
@@ -201,9 +207,10 @@ export class Game {
 
   async view(context: Context = BACKGROUND_CONTEXT): Promise<GameView> {
     const active = this.#active;
-    const [game, render, entries, live, state, agent, renderActive] = await Promise.all([
+    const [game, render, draft, entries, live, state, agent, renderActive] = await Promise.all([
       this.#harness.snapshot(GameDoc, context),
       this.#harness.snapshot(RenderChoiceDoc, context),
+      this.#harness.snapshot(OpeningDraftDoc, context),
       readBranch(active, context),
       this.#harness.snapshot(LiveDoc, active.id, context),
       this.#harness.snapshot(GameStateDoc, active.id, context),
@@ -237,6 +244,7 @@ export class Game {
       renderActive,
       progress: this.#progress.get(active.id),
       publicState: slot?.state.public,
+      openingDraft: parseOpeningSheet(draft?.sheet ?? {}),
     });
   }
 
@@ -253,18 +261,33 @@ export class Game {
     return book;
   }
 
-  /** 用开局表单的选择开始这一局；只在当前分支还没有任何回合时可用。 */
-  start(choices: unknown): Promise<void> {
+  /** 保存填到一半的开局表单；取值到开始时才核对。 */
+  saveOpening(draft: unknown): Promise<void> {
+    return this.#exclusive(async (context) => {
+      const sheet = toJsonObject(playerFacing(() => parseOpeningSheet(draft)));
+      await this.#harness.commit(async (tx) => {
+        (await tx.doc(OpeningDraftDoc)).sheet = sheet;
+      }, context);
+    });
+  }
+
+  /** 用开局表单开始这一局；只在当前分支还没有任何回合时可用。 */
+  start(draft: unknown): Promise<void> {
     return this.#exclusive(async (context) => {
       await this.#assertIdle(context);
       if (readTurns(await readBranch(this.#active, context)).length > 0) {
         throw new GameActionError("这一局已经开始了。");
       }
-      const content = playerFacing(() => {
-        const request = parseOpeningRequest(choices);
-        return expandSkillInvocation(openingInvocation(request), openingBriefing(request));
-      });
-      await this.#send(content, context);
+      const sheet = playerFacing(() => sealOpeningSheet(parseOpeningSheet(draft)));
+      const active = this.#active.id;
+      await this.#harness.commit(async (tx) => {
+        (await tx.doc(OpeningDraftDoc)).sheet = toJsonObject(parseOpeningSheet(draft));
+        (await tx.doc(OpeningSheetDoc, active)).sheet = toJsonObject(sheet);
+      }, context);
+      await this.#send(
+        expandSkillInvocation(openingInvocation(sheet), openingBriefing(sheet)),
+        context,
+      );
     });
   }
 
@@ -277,6 +300,10 @@ export class Game {
         throw new GameActionError(
           "这一局已经开始了。想重新开局，请回到第一次行动之前，或新建一个存档。",
         );
+      }
+      if (isOpeningInvocation(content)) {
+        // 手写的开局不经过表单，不能沿用这条分支上一次没开成的那份。
+        await this.#sealSheet(null, context);
       }
       await this.#send(content, context);
     });
@@ -303,7 +330,10 @@ export class Game {
       if (last === undefined) {
         throw new GameActionError("当前分支还没有玩家输入。");
       }
+      const opening = await this.#harness.snapshot(OpeningSheetDoc, this.#active.id, context);
       await this.#branchBefore(last.inputId, context);
+      // 重试第一轮会开一条空白分支，定稿的开局表要跟过去。
+      await this.#sealSheet(opening?.sheet ?? null, context);
       await this.#send(last.content, context);
     });
   }
@@ -416,6 +446,13 @@ export class Game {
     if (live?.run !== undefined || rendering) {
       throw new GameActionError("本轮还在进行，请等待完成或先中止。");
     }
+  }
+
+  async #sealSheet(sheet: JsonObject | null, context: Context): Promise<void> {
+    const id = this.#active.id;
+    await this.#harness.commit(async (tx) => {
+      (await tx.doc(OpeningSheetDoc, id)).sheet = sheet;
+    }, context);
   }
 
   async #send(content: UserInput, context: Context): Promise<void> {

@@ -25,6 +25,7 @@ import {
   section,
 } from "@earendil-works/pi-durable";
 
+import { parseOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import { runWithStateSlot } from "../engine/core/state/state-store.ts";
 import { buildSettlementSystemPrompt } from "../engine/prompt-assembly/injection.ts";
 import {
@@ -36,7 +37,7 @@ import { SUBMIT_DIRECTION_PACKET_TOOL } from "../engine/session-chronology/sessi
 import { DEBUG_TOOL_DEFINITIONS, TOOL_DEFINITIONS } from "../tools/registry.ts";
 import { type EntryReader, readBranch, readTurns } from "./branch.ts";
 import { createBackstageDirector, createDirectorTask } from "./director-task.ts";
-import { GameStateDoc, TurnEntry, writeGameState } from "./documents.ts";
+import { GameStateDoc, OpeningSheetDoc, TurnEntry, writeGameState } from "./documents.ts";
 import { toJsonObject } from "./json.ts";
 import { requireModel } from "./model-text.ts";
 import { createDigestTask, createRenderTask, type RenderTask } from "./render-task.ts";
@@ -90,9 +91,14 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     api: ToolExecutionApi,
     context: Context,
   ): Promise<ToolResult> => {
+    const opening = await api.snapshot(OpeningSheetDoc, api.conversationId, context);
     return definition.execute(args, {
       signal: context.abortSignal ?? new AbortController().signal,
       backstage: createBackstageDirector(directorTask, api, context),
+      openingSheet:
+        opening === undefined || opening.sheet === null
+          ? undefined
+          : parseOpeningSheet(opening.sheet),
     });
   };
 

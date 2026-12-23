@@ -25,6 +25,8 @@ const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
   "/": { file: "index.html", type: "text/html; charset=utf-8" },
   "/style.css": { file: "style.css", type: "text/css; charset=utf-8" },
   "/app.ts": { file: "app.ts", type: "text/javascript; charset=utf-8" },
+  "/dom.ts": { file: "dom.ts", type: "text/javascript; charset=utf-8" },
+  "/opening-form.ts": { file: "opening-form.ts", type: "text/javascript; charset=utf-8" },
   "/markdown.ts": { file: "markdown.ts", type: "text/javascript; charset=utf-8" },
 };
 
@@ -147,6 +149,8 @@ async function runAction(game: Game, action: string, body: Record<string, unknow
   switch (action) {
     case "start":
       return game.start(body);
+    case "save-opening":
+      return game.saveOpening(body);
     case "submit":
       return game.submit(stringField(body, "text"));
     case "abort":

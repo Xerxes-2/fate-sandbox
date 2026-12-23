@@ -225,7 +225,7 @@ function describeOpening(draft: State, input: NewGameInitializationInput): strin
     `开局地点：${[region, site, detail].join(" · ")}`,
     ...(usable.length === 0
       ? []
-      : ["openingHooks（开场骨架，与玩家的补充设定冲突时以玩家为准）：", ...usable]),
+      : ["openingHooks（开场骨架，与玩家的开局表冲突时以玩家为准）：", ...usable]),
   ];
 }
 

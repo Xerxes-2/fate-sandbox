@@ -46,6 +46,29 @@ export const BackstageResultDoc = defineDoc<{ results: Record<string, JsonObject
   checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
 });
 
+/** 整局共享：开局表单填到一半的内容；null 表示还没填过。 */
+export const OpeningDraftDoc = defineDoc<{ sheet: JsonObject | null }>({
+  kind: "fate.opening-draft",
+  version: 1,
+  scope: "session",
+  initial: () => ({ sheet: null }),
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
+});
+
+/**
+ * 玩家点「开始」时定稿的开局表，初始化工具据此写入。跟着分支走：草稿之后再改，
+ * 或别的分支另开一局，都不影响这条分支重试开局。
+ */
+export const OpeningSheetDoc = defineDoc<{ sheet: JsonObject | null }>({
+  kind: "fate.opening-sheet",
+  version: 1,
+  scope: "conversation",
+  history: "rewindable",
+  fork: "asOf",
+  initial: () => ({ sheet: null }),
+  checkpointWhen: () => true,
+});
+
 /** 整局共享：玩家在界面上选的渲染模型与温度；null 表示用默认值。 */
 export const RenderChoiceDoc = defineDoc<{ model: string | null; temperature: number | null }>({
   kind: "fate.render-choice",
