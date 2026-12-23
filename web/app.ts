@@ -592,10 +592,6 @@ function renderBranch(item: HTMLLIElement, branch: BranchView): void {
   const origin = node("small", `${BRANCH_LABELS[branch.origin]} · `);
   origin.append(timeElement(branch.createdAt));
   select.append(heading, origin);
-  const close = (): void => {
-    refreshPanels();
-    tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
-  };
   const rename = actionButton("改名", () => {
     const field = node("input");
     field.value = branch.label ?? "";
@@ -608,10 +604,10 @@ function renderBranch(item: HTMLLIElement, branch: BranchView): void {
       focus: field,
       run: async () => {
         if (await act("rename-branch", { branchId: branch.id, label: field.value })) {
-          close();
+          closeBranchForm();
         }
       },
-      close,
+      close: closeBranchForm,
     });
   });
   rename.className = "quiet";
@@ -629,10 +625,11 @@ function branchName(branch: BranchView): string {
   return `第 ${branch.turnCount} 轮：${branch.lastInput.replace(START_COMMAND, "")}`;
 }
 
-function refreshPanels(): void {
+function closeBranchForm(): void {
   if (content !== undefined) {
     renderPanels(content);
   }
+  tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
 }
 
 function isBusy(): boolean {
