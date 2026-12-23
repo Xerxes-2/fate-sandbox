@@ -1,8 +1,4 @@
-import type {
-  ActorRole,
-  PublicActorState,
-  PublicGameState,
-} from "../../engine/core/state/state.ts";
+import type { PublicActorState, PublicGameState } from "../../engine/core/state/state.ts";
 import type { FateToolDefinition } from "../runtime/tool-definition.ts";
 import type { ToolResult } from "../runtime/tool-result.ts";
 
@@ -12,6 +8,12 @@ import { parseActorRegistryInput } from "../../engine/core/actor/actor-schema.ts
 import { upsertActor } from "../../engine/core/actor/actor.ts";
 import { ACTOR_KINDS } from "../../engine/core/state/state-enum-schemas.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
+import {
+  type MasterRole,
+  normalizeMagecraft,
+  normalizeMasterRoles,
+  stripUndefinedRecord,
+} from "./actor-input-normalizer.ts";
 import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
 
 /**
@@ -93,36 +95,15 @@ function guardProtagonistTrueName(servant: Record<string, unknown>, playerActorI
   }
 }
 
-type MasterRole = Extract<ActorRole, { kind: "master" }>;
-
 function currentMasterRole(id: unknown, publicState: PublicGameState): MasterRole | undefined {
   const actor = typeof id === "string" ? publicState.actors[id.trim()] : undefined;
   return actor?.roles.find((role): role is MasterRole => role.kind === "master");
 }
 
-/** 没写的令咒与契约沿用当前登记；新御主从 3 划令咒、无契约开始。 */
-function normalizeMasterRoles(value: unknown, current?: MasterRole): unknown {
-  if (!Array.isArray(value)) {
-    return value;
-  }
-  return value.map((role) => {
-    const stripped = stripUndefined(role);
-    if (!isRecord(stripped) || stripped["kind"] !== "master") {
-      return stripped;
-    }
-    return {
-      ...stripped,
-      commandSpells: stripped["commandSpells"] ??
-        current?.commandSpells ?? { total: 3, remaining: 3 },
-      contractedServantIds: stripped["contractedServantIds"] ?? current?.contractedServantIds ?? [],
-    };
-  });
-}
-
 function normalizeSetupProtagonistActor(actor: unknown): PublicActorState {
   const normalized = stripUndefinedRecord(assertRecord(actor, "actor"));
   normalized["roles"] = normalizeMasterRoles(normalized["roles"]);
-  normalized["magecraft"] = normalizeSetupMagecraft(normalized["magecraft"]);
+  normalized["magecraft"] = normalizeMagecraft(normalized["magecraft"]);
   if (normalized["servantForm"] === undefined) {
     normalized["servantForm"] = null;
   }
@@ -139,72 +120,6 @@ function assertPublicActorStateCandidate(value: unknown): asserts value is Publi
   assertString(actor["id"], "actor.id");
   assertActorKind(actor["kind"], "actor.kind");
   // Full actor shape is intentionally validated by the Domain Event Tool Runner commit (assertState) after cleanup; this assertion only narrows the tool-boundary record type.
-}
-
-function normalizeSetupMagecraft(value: unknown): unknown {
-  if (value === undefined || value === null) {
-    return null;
-  }
-  const magecraft = stripUndefined(value);
-  if (!isRecord(magecraft)) {
-    return magecraft;
-  }
-
-  const circuits = normalizeSetupCircuits(magecraft["circuits"]);
-  const disciplines = magecraft["disciplines"];
-  const affiliation = magecraft["affiliation"];
-  const hasDisciplines = Array.isArray(disciplines) && disciplines.length > 0;
-  const hasAffiliation = typeof affiliation === "string" && affiliation.trim().length > 0;
-  if (circuits === undefined && !hasDisciplines && !hasAffiliation) {
-    return null;
-  }
-
-  return {
-    circuits: circuits ?? defaultUnknownCircuits(),
-    disciplines: disciplines ?? [],
-    affiliation: hasAffiliation ? affiliation.trim() : null,
-  };
-}
-
-function normalizeSetupCircuits(value: unknown): unknown {
-  if (value === undefined) {
-    return undefined;
-  }
-  const circuits = stripUndefined(value);
-  if (!isRecord(circuits)) {
-    return circuits;
-  }
-  return {
-    count: circuits["count"] ?? "未确认",
-    quality: circuits["quality"] ?? "none",
-    od: circuits["od"] ?? 100,
-    status: circuits["status"] ?? "normal",
-    traits: circuits["traits"] ?? [],
-  };
-}
-
-function defaultUnknownCircuits(): Record<string, unknown> {
-  return { count: "未确认", quality: "none", od: 100, status: "normal", traits: [] };
-}
-
-function stripUndefined(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(stripUndefined);
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  return stripUndefinedRecord(value);
-}
-
-function stripUndefinedRecord(record: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (value !== undefined) {
-      result[key] = stripUndefined(value);
-    }
-  }
-  return result;
 }
 
 function assertRecord(value: unknown, fieldName: string): Record<string, unknown> {

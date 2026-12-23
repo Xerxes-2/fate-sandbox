@@ -4,7 +4,12 @@ import type { NewGameInitializationInput } from "./new-game-initialization.ts";
 import { Type } from "typebox";
 import { Compile } from "typebox/compile";
 
-import { FATE_PARAMS_SCHEMA, OUTFIT_STATE_SCHEMA } from "../actor/actor-schema.ts";
+import {
+  ACTOR_ROLE_SCHEMA,
+  FATE_PARAMS_SCHEMA,
+  MAGECRAFT_CAPABILITY_SCHEMA,
+  OUTFIT_STATE_SCHEMA,
+} from "../actor/actor-schema.ts";
 import { OPTIONAL_PROTAGONIST_GENDER_SCHEMA } from "../actor/protagonist-gender.ts";
 import { SERVANT_SECRET_STRING_INPUT_SCHEMA } from "../secrets/secrets-schema.ts";
 import { SERVANT_CLASS_SCHEMA, stringEnumSchema } from "../state/state-enum-schemas.ts";
@@ -15,7 +20,7 @@ import { CANON_ROLE_RELATIONS } from "./canon-role.ts";
  * initialize_new_game 工具边界 schema。
  *
  * 注意：故意只声明旧工具边界放行的字段子集（引擎 NewGameInitializationInput
- * 还支持 roles/magecraft/master/knownFacts 等），多余字段由 Clean 剥除——
+ * 还支持 master/knownFacts 等），多余字段由 Clean 剥除——
  * 与旧手写 assert 重建对象的行为一致。开放新字段时在这里显式加。
  */
 const NEW_GAME_CAMPAIGN_INPUT_SCHEMA = Type.Object({
@@ -64,6 +69,8 @@ const HUMAN_PROTAGONIST_OPENING_SCHEMA = Type.Object({
   gender: OPTIONAL_PROTAGONIST_GENDER_SCHEMA,
   outfit: OUTFIT_STATE_SCHEMA,
   demeanor: Type.String({ minLength: 1 }),
+  roles: Type.Optional(Type.Array(ACTOR_ROLE_SCHEMA)),
+  magecraft: Type.Optional(Type.Union([MAGECRAFT_CAPABILITY_SCHEMA, Type.Null()])),
   abilities: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
   ordinaryItems: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
 });

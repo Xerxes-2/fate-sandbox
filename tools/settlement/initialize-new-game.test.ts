@@ -35,6 +35,50 @@ void test("initializeNewGameTool initializes human protagonist and persists deta
   );
 });
 
+const openMage = (extra: Record<string, unknown>): void => {
+  initializeNewGameTool({
+    kind: "human-protagonist",
+    campaign: { presetId: "fsn_2004_fuyuki" },
+    protagonist: {
+      actorId: "zhou-xu",
+      internalName: "周叙",
+      publicIdentity: "交换生",
+      background: "没落的小魔术师家系。",
+      apparentAge: "二十岁",
+      outfit: { label: "日常服装", details: "外套。" },
+      demeanor: "谨慎。",
+      ...extra,
+    },
+    reason: "御主开局",
+  });
+};
+
+void test("initializeNewGameTool registers command spells and circuits in one call", () => {
+  resetState();
+  const circuits = { count: "三条", quality: "E" };
+  // 回路字段少套一层时也不能丢。
+  for (const magecraft of [{ circuits }, circuits]) {
+    openMage({ roles: [{ kind: "master" }], magecraft });
+    const actor = getState().public.actors["zhou-xu"];
+    assert.deepEqual(actor?.roles, [
+      { kind: "master", commandSpells: { total: 3, remaining: 3 }, contractedServantIds: [] },
+    ]);
+    assert.deepEqual(actor?.magecraft, {
+      circuits: { count: "三条", quality: "E", od: 100, status: "normal", traits: [] },
+      disciplines: [],
+      affiliation: null,
+    });
+  }
+
+  openMage({});
+  assert.deepEqual(getState().public.actors["zhou-xu"]?.roles, []);
+  assert.equal(getState().public.actors["zhou-xu"]?.magecraft, null);
+  assert.throws(
+    () => openMage({ magecraft: { circuits: { count: "三条", quality: "很强" } } }),
+    /quality/u,
+  );
+});
+
 const open = (campaign: Record<string, unknown>): string => {
   resetState();
   return textOf(
