@@ -1,4 +1,5 @@
 import type { PublicNpcSkeletonInput, ServantInput } from "../actor/actor.ts";
+import type { ProtagonistGender } from "../actor/protagonist-gender.ts";
 import type { MemoryClaim } from "../memory/memory.ts";
 import type {
   ServantSecretNoblePhantasmInput,
@@ -67,6 +68,8 @@ export interface HumanProtagonistOpeningInput {
   publicIdentity: string;
   background: string;
   apparentAge: string;
+  /** 只在玩家说明过，或主角是性别有定论的原作角色时给出。 */
+  gender?: ProtagonistGender;
   outfit: OutfitState;
   demeanor: string;
   roles?: ActorRole[];
@@ -81,6 +84,8 @@ export interface ServantProtagonistOpeningInput {
   renderName?: string;
   publicIdentity: string;
   apparentAge: string;
+  /** 只在玩家说明过，或主角是性别有定论的原作角色时给出。 */
+  gender?: ProtagonistGender;
   outfit: OutfitState;
   demeanor: string;
   className: ServantClass;
@@ -137,6 +142,9 @@ export function initializeNewGame(
   const steps: string[] = [];
   const playerActorId = input.protagonist.actorId;
   Object.assign(draft, createInitialState(playerActorId));
+  if (input.protagonist.gender !== undefined) {
+    draft.public.protagonistGender = input.protagonist.gender;
+  }
   steps.push("reset-state");
 
   const { startOverride, ...campaign } = input.campaign;

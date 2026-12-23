@@ -42,7 +42,16 @@
             <legend>立场</legend>
             <div id="stances"></div>
           </fieldset>
-          <div id="true-name-field" hidden>
+          <div class="field">
+            <label for="gender">主角性别</label>
+            <select id="gender" aria-describedby="gender-hint">
+              <option value="">不填</option>
+              <option value="女">女</option>
+              <option value="男">男</option>
+            </select>
+            <p id="gender-hint" class="hint">不填时，正文会避开「他」和「她」。</p>
+          </div>
+          <div id="true-name-field" class="field" hidden>
             <label for="true-name">真名</label>
             <input id="true-name" maxlength="60" aria-describedby="true-name-hint" />
             <p id="true-name-hint" class="hint">

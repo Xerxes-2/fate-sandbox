@@ -18,6 +18,7 @@ void describe("initializeNewGame", () => {
         publicIdentity: "不了解魔术的本地学生",
         background: "在冬木的异常夜晚前仍过着普通生活。",
         apparentAge: "高中生",
+        gender: "女",
         outfit: PLAIN_OUTFIT,
         demeanor: "被异常逼到必须行动。",
         ordinaryItems: ["学生证", "手机"],
@@ -39,6 +40,7 @@ void describe("initializeNewGame", () => {
     ]);
     assert.equal(result.playerActorId, "fuyuki-student");
     assert.equal(state.public.protagonistActorId, "fuyuki-student");
+    assert.equal(state.public.protagonistGender, "女");
     assert.equal(state.public.campaign.timeline, "fsn");
     assert.equal(protagonist?.identity.publicIdentity, "不了解魔术的本地学生");
     assert.equal(protagonist?.servantForm, null);

@@ -122,13 +122,13 @@ void test("buildRendererMessages excludes direct replies between rendered turns"
 void test("buildRendererMessages injects actor render names", () => {
   const messages = buildRendererMessages([], "继续。", undefined, [
     { actorId: "manaka_sajyou_labyrinth", renderName: "沙条爱歌" },
-    { actorId: "saber", renderName: "Saber" },
+    { actorId: "saber", renderName: "Saber", note: "主角" },
   ]);
 
   const final = messages.at(-1)?.text ?? "";
   assert.match(final, /# Actor Render Names \(binding\)/);
   assert.match(final, /- manaka_sajyou_labyrinth: renderName=沙条爱歌/);
-  assert.match(final, /- saber: renderName=Saber/);
+  assert.match(final, /- saber: renderName=Saber \(主角\)/);
   assert.match(final, /Use each renderName exactly for every appearance in Chinese prose/);
 });
 

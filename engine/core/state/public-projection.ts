@@ -1,6 +1,7 @@
 import type { PublicGameState } from "./state.ts";
 
 import { actorDisplayName } from "../actor/actor-display.ts";
+import { protagonistPronounRule } from "../actor/protagonist-gender.ts";
 import { recentPlayerKnownRelationshipSignals } from "../actor/relationship-signal.ts";
 import { formatMoney } from "../economy/format-money.ts";
 import { formatHookLedger } from "../memory/hooks.ts";
@@ -20,6 +21,7 @@ export function buildGmBrief(publicState: PublicGameState): string {
     `态势：${publicState.scene.situation}`,
     `剧情窗口：${formatStoryWindow(publicState)}`,
     `玩家角色：${formatActorLine(protagonist)}`,
+    `玩家角色称呼：${protagonistPronounRule(publicState)}`,
     `Actor ID 索引（工具 actorId/targetActorId 必须逐字使用等号左侧 id）：${formatActorIdIndex(publicState)}`,
     `同行者：${formatAllies(publicState)}`,
     `资源：${formatGmBriefFunds(publicState)}`,

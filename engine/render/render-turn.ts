@@ -28,6 +28,8 @@ export interface RendererMessage {
 export interface RendererNameEntry {
   actorId: string;
   renderName: string;
+  /** 写在名字后面的称呼规则，例如主角的性别。 */
+  note?: string;
 }
 
 interface RenderedTurn {
@@ -147,7 +149,8 @@ function buildRendererNameSection(nameEntries: readonly RendererNameEntry[]): st
     "Use each renderName exactly for every appearance in Chinese prose. Never invent, vary, or re-transliterate these names into different Chinese homophones \u2014 reuse the spelling below verbatim each turn.",
   ];
   for (const entry of nameEntries) {
-    lines.push(`- ${entry.actorId}: renderName=${entry.renderName}`);
+    const note = entry.note === undefined ? "" : ` (${entry.note})`;
+    lines.push(`- ${entry.actorId}: renderName=${entry.renderName}${note}`);
   }
   lines.push("");
   return lines;

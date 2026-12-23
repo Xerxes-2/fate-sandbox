@@ -65,6 +65,8 @@ void test("a turn settles through tools, renders prose, and exposes only player-
   assert.deepEqual(view.turns[0]?.delivery?.suggestedActions, ["回头"]);
   assert.notEqual(statusPanel(view), "");
   assert.ok(!JSON.stringify(view).includes(SECRET_TRUE_NAME));
+  const rendered = faux.requests.find((request) => request.pass === "render");
+  assert.match(JSON.stringify(rendered?.messages), /renderName=Saber \(主角；玩家没有说明性别/u);
   await game.close();
 });
 

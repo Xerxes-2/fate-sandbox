@@ -2,7 +2,7 @@
  * 幕后定时事件：约定在未来某个游戏内时刻发生的事。
  *
  * 入口是 update_hook，但内容属于秘密，存在 secrets.scheduledEvents 里，不进公开的
- * 悬念账本。到期后由 canonical commit 的返回值和幕后简报提醒，GM 无需自行记忆。
+ * “未了的事”。到期后由 canonical commit 的返回值和幕后简报提醒，GM 无需自行记忆。
  */
 
 import type { ScheduledEvent, State } from "../state/state.ts";

@@ -132,3 +132,8 @@ void test("collectUnrevealedSecretStrings tolerates malformed input", () => {
   assert.deepEqual(collectUnrevealedSecretStrings("x"), []);
   assert.deepEqual(collectUnrevealedSecretStrings({ actorStates: 3 }), []);
 });
+
+void test("html-tag hits stray markup but not ordinary angle brackets", () => {
+  assert.ok(ruleIds("「先离开这条巷子。」</br>\n风停了。").includes("html-tag"));
+  assert.ok(!ruleIds("招牌上写着 <营业中>。").includes("html-tag"));
+});

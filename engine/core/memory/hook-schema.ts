@@ -10,7 +10,7 @@ import {
 import { stringEnumSchema } from "../state/state-enum-schemas.ts";
 
 /**
- * Hook（悬念账本）状态树 schema（自 state-schema.ts 分拆而来）。
+ * Hook（未了的事）状态树 schema（自 state-schema.ts 分拆而来）。
  * 状态类型直接从 schema 派生，schema 是唯一事实源。
  */
 

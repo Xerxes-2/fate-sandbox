@@ -53,7 +53,7 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     }),
     protagonist: Type.Unknown({
       description:
-        "human: actorId/internalName/renderName/publicIdentity/background/apparentAge/outfit/demeanor；servant additionally className/trueNameDisplay/trueNameStatus(hidden|suspected)。actorId 按公开角色身份生成至少两段 kebab-case（如 ayaka-sajyou / servant-saber），不得编码未公开真名；renderName 是正文固定用名，中文名优先。",
+        "human: actorId/internalName/renderName/publicIdentity/background/apparentAge/outfit/demeanor/gender；servant additionally className/trueNameDisplay/trueNameStatus(hidden|suspected)。actorId 按公开角色身份生成至少两段 kebab-case（如 ayaka-sajyou / servant-saber），不得编码未公开真名；renderName 是正文固定用名，中文名优先。gender（女|男）只在玩家说明过，或主角是性别有定论的原作角色时传；否则省略，不要猜。",
     }),
     presence: Type.Optional(
       Type.Object({

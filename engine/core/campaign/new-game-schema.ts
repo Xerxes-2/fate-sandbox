@@ -5,6 +5,7 @@ import { Type } from "typebox";
 import { Compile } from "typebox/compile";
 
 import { FATE_PARAMS_SCHEMA, OUTFIT_STATE_SCHEMA } from "../actor/actor-schema.ts";
+import { OPTIONAL_PROTAGONIST_GENDER_SCHEMA } from "../actor/protagonist-gender.ts";
 import { SERVANT_SECRET_STRING_INPUT_SCHEMA } from "../secrets/secrets-schema.ts";
 import { SERVANT_CLASS_SCHEMA, stringEnumSchema } from "../state/state-enum-schemas.ts";
 import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
@@ -46,6 +47,7 @@ const HUMAN_PROTAGONIST_OPENING_SCHEMA = Type.Object({
   publicIdentity: Type.String({ minLength: 1 }),
   background: Type.String({ minLength: 1 }),
   apparentAge: Type.String({ minLength: 1 }),
+  gender: OPTIONAL_PROTAGONIST_GENDER_SCHEMA,
   outfit: OUTFIT_STATE_SCHEMA,
   demeanor: Type.String({ minLength: 1 }),
   abilities: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
@@ -58,6 +60,7 @@ const SERVANT_PROTAGONIST_OPENING_SCHEMA = Type.Object({
   renderName: Type.Optional(Type.String({ minLength: 1 })),
   publicIdentity: Type.String({ minLength: 1 }),
   apparentAge: Type.String({ minLength: 1 }),
+  gender: OPTIONAL_PROTAGONIST_GENDER_SCHEMA,
   outfit: OUTFIT_STATE_SCHEMA,
   demeanor: Type.String({ minLength: 1 }),
   className: SERVANT_CLASS_SCHEMA,

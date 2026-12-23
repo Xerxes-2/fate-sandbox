@@ -7,6 +7,7 @@ import type { RenderedProse } from "./prose-delivery.ts";
 
 import { collectUnrevealedSecretStrings } from "../engine/audit/lint-rules.ts";
 import { formatNpcRenderCards } from "../engine/core/actor/actor-impression.ts";
+import { protagonistPronounRule } from "../engine/core/actor/protagonist-gender.ts";
 import { dumpPassB } from "../engine/debug/api-trace.ts";
 import { buildRendererSystemPrompt } from "../engine/prompt-assembly/injection.ts";
 import {
@@ -180,5 +181,8 @@ function rendererNameEntries(state: State): RendererNameEntry[] {
   return Object.values(state.public.actors).map((actor) => ({
     actorId: actor.id,
     renderName: actor.presentation.renderName,
+    ...(actor.id === state.public.protagonistActorId
+      ? { note: `主角；${protagonistPronounRule(state.public)}` }
+      : {}),
   }));
 }

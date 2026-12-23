@@ -71,6 +71,7 @@ const PROSE_RULES: readonly ProseRule[] = [
     scope: "anywhere",
     pattern: /<(?:thinking|think|thought)\b[^>]*>/gi,
   },
+  { id: "html-tag", scope: "anywhere", pattern: /<\/?(?:br|p|div|span|b|i|em|strong)\s*\/?>/gi },
   {
     id: "report-sentence",
     scope: "anywhere",

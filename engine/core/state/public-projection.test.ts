@@ -245,3 +245,10 @@ void test("public projection builders never mutate their input", () => {
   assert.equal(JSON.stringify(publicState), snapshot);
   assert.equal(JSON.stringify(draft.public), snapshot);
 });
+
+void test("GM brief states the protagonist's gender, or tells the GM not to guess it", () => {
+  const { public: publicState } = createInitialState();
+  assert.match(buildGmBrief(publicState), /玩家角色称呼：玩家没有说明性别：.*避免「他」「她」/);
+  publicState.protagonistGender = "女";
+  assert.match(buildGmBrief(publicState), /玩家角色称呼：性别女，第三人称用「她」/);
+});

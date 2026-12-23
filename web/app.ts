@@ -23,6 +23,7 @@ const panel = element("panel", HTMLElement);
 const opening = element("opening", HTMLFormElement);
 const presetSelect = element("preset", HTMLSelectElement);
 const stances = element("stances", HTMLElement);
+const gender = element("gender", HTMLSelectElement);
 const trueNameField = element("true-name-field", HTMLElement);
 const trueName = element("true-name", HTMLInputElement);
 const description = element("description", HTMLTextAreaElement);
@@ -137,6 +138,7 @@ async function start(): Promise<void> {
   await act("start", {
     presetId: presetSelect.value,
     stance,
+    gender: gender.value,
     newcomer: newcomer.checked,
     trueName: stance === "servant" ? trueName.value : "",
     description: description.value,

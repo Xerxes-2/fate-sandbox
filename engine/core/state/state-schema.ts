@@ -11,6 +11,7 @@ import {
   RELATIONSHIP_SIGNAL_SCHEMA,
   TRACKED_ITEM_STATE_SCHEMA,
 } from "../actor/actor-schema.ts";
+import { OPTIONAL_PROTAGONIST_GENDER_SCHEMA } from "../actor/protagonist-gender.ts";
 import {
   BACKSTAGE_OBLIGATION_SCHEMA,
   BACKSTAGE_RUN_SCHEMA,
@@ -131,13 +132,14 @@ export const PUBLIC_GAME_STATE_SCHEMA = Type.Object({
   actors: Type.Record(Type.String(), PUBLIC_ACTOR_STATE_SCHEMA),
   trackedItems: Type.Record(Type.String(), TRACKED_ITEM_STATE_SCHEMA),
   protagonistActorId: NON_EMPTY_STRING_SCHEMA,
+  protagonistGender: OPTIONAL_PROTAGONIST_GENDER_SCHEMA,
   allyActorIds: NON_EMPTY_STRING_ARRAY_SCHEMA,
   economy: ECONOMY_STATE_SCHEMA,
   memory: CAMPAIGN_MEMORY_SCHEMA,
   turnLog: Type.Array(TURN_LOG_ENTRY_SCHEMA),
   /** 裁决已出、尚未落地的强制状态变更；canonical commit 前必须清空 */
   obligations: Type.Array(TURN_OBLIGATION_SCHEMA),
-  /** Mystery hook 账本：hook budget 从 prompt 自觉变成领域对象（backlog #2） */
+  /** 未了的事：hook budget 从 prompt 自觉变成领域对象（backlog #2） */
   hooks: Type.Array(HOOK_STATE_SCHEMA),
   /** 玩家已知的关系信号证据链；只记录行为证据，不写隐藏内心判词 */
   relationshipSignals: Type.Array(RELATIONSHIP_SIGNAL_SCHEMA),
