@@ -88,7 +88,7 @@ interface ScheduledEvent {
 - `commit_turn` / `progress_scene_beat` 推进时间越过 `dueAt` 时，**工具返回值直接列出到期义务**：「以下幕后倒计时已到期，本轮必须处理或显式展期」。engine 直接返回提醒，GM 无需自行记忆
 - 时钟填满 = 强制格局变化事件
 - timeline-showrunner 审计「连续无代价」时有数字可查
-- 这是 `docs/parallel-line-subagents-plan.md` 的最后一公里：现在 subagent 产出候选，但没有任何东西保证候选的后续会发生；时钟就是那个保证
+- 这是后台平行线的最后一公里：现在导演产出候选，但没有任何东西保证候选的后续会发生；时钟就是那个保证
 
 ## 4. resolve_combat_exchange 裁决-落地缝隙（turn obligations ledger）
 
