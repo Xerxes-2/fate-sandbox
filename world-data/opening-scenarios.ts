@@ -69,25 +69,33 @@ export const OPENING_SCENARIOS: Readonly<Record<CampaignPresetId, OpeningScenari
     ],
   },
   extra_2032_seraph: {
-    roles: [{ ...LOCAL, label: "被卷入的普通人" }, MASTER, SERVANT, TRAVELLER],
+    // SE.RA.PH 里没有误入的普通人：不是参赛者，就是学园 NPC。
+    roles: [MASTER, SERVANT, { id: "npc", label: "学园 NPC", kind: "ordinary" }, TRAVELLER],
     fields: [
       {
-        id: "round",
+        id: "stage",
         type: "choice",
-        label: "从第几轮开始",
-        audience: "public",
-        kinds: COMBATANTS,
+        label: "从哪里开始",
+        // 写正文的模型知道这是预选，就会替主角说破。
+        audience: "gm",
         options: {
-          "1": "第一轮",
-          "2": "第二轮",
-          "3": "第三轮",
-          "4": "第四轮",
-          "5": "第五轮",
-          "6": "第六轮",
-          "7": "第七轮",
+          prelim: "预选",
+          "round-1": "第一轮",
+          "round-2": "第二轮",
+          "round-3": "第三轮",
+          "round-4": "第四轮",
+          "round-5": "第五轮",
+          "round-6": "第六轮",
+          "round-7": "第七轮",
         },
+        hint: "不选就从预选开始，和原作一样：先是普通的学园生活，看破之后才得到从者和令咒。",
       },
-      MEMORY,
+      {
+        ...MEMORY,
+        label: "通过预选后的记忆",
+        kinds: ["master"],
+        hint: "预选期间，所有御主都想不起自己是来参赛的。通过之后别人会恢复，原作主角没能恢复。",
+      },
     ],
   },
   extra_ccc_2032_far_side: {

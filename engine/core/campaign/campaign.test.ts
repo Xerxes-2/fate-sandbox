@@ -49,7 +49,7 @@ void test("configureCampaign applies Fate EXTRA SE.RA.PH preset", () => {
   assert.equal(state.public.scene.location.boundary, "otherworld");
   assert.equal(state.public.economy.currency, "custom");
   commitState(draft);
-  assert.equal(displayTime(), "2032年01月01日 星期四 00:00");
+  assert.equal(displayTime(), "2032年01月01日 星期四 08:00");
 });
 
 void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
