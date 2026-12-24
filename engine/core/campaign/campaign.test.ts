@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { CAMPAIGN_PRESETS } from "../../../world-data/campaign-presets.ts";
 import { commitState, createInitialState, getPublicState } from "../state/state-store.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
@@ -50,6 +51,10 @@ void test("configureCampaign applies Fate EXTRA SE.RA.PH preset", () => {
   assert.equal(state.public.economy.currency, "custom");
   commitState(draft);
   assert.equal(displayTime(), "2032年01月01日 星期四 08:00");
+});
+
+void test("the EXTRA premise keeps the preliminary round's truth out of the renderer", () => {
+  assert.doesNotMatch(CAMPAIGN_PRESETS.extra_2032_seraph.premise, /预选|记忆|虚假/u);
 });
 
 void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
