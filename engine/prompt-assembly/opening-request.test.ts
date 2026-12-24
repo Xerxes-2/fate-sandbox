@@ -112,15 +112,13 @@ void test("what nobody in the story knows goes to the GM and not into the visibl
   }
 });
 
-void test("a canon role reaches the player input by label and the GM by briefing", () => {
+void test("the canon character reaches only the GM", () => {
   const sheet = seal({
     roleId: "servant",
-    canonRoleId: "fifth-archer",
-    canonRelation: "play",
-    sets: { servant: { trueName: "两仪式" } },
+    sets: { canon: { person: "第五次的 Archer" }, servant: { trueName: "两仪式" } },
   });
   const invocation = openingInvocation(sheet);
-  assert.match(visible(sheet), /对应的原作人物：第五次的 Archer（就是这个人）/u);
+  assert.doesNotMatch(visible(sheet), /Archer/u);
   assert.match(visible(sheet), /性别：男/u);
   assert.doesNotMatch(visible(sheet), /英灵卫宫/u);
 
@@ -128,6 +126,19 @@ void test("a canon role reaches the player input by label and the GM by briefing
   assert.match(message, /真名：.*英灵卫宫/u);
   assert.doesNotMatch(openingBriefing(sheet), /两仪式/u);
   assert.deepEqual(parseSkillInvocation(message), invocation);
+});
+
+void test("a character outside the vetted list asks the GM to research the ties", () => {
+  const sheet = seal({
+    presetId: "fz_1994_fuyuki",
+    roleId: "servant",
+    sets: { canon: { person: "吉尔伽美什" } },
+  });
+  assert.doesNotMatch(visible(sheet), /吉尔伽美什/u);
+  const briefing = openingBriefing(sheet);
+  assert.match(briefing, /真名：吉尔伽美什/u);
+  assert.match(briefing, /`lookup` 查吉尔伽美什/u);
+  assert.doesNotMatch(briefing, /要写结果的事/u);
 });
 
 void test("a master without a chosen role gets the open seats; other worldlines get nothing", () => {

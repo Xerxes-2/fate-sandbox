@@ -6,7 +6,6 @@ import {
   type OpeningRoleOption,
 } from "../../../world-data/opening-scenarios.ts";
 import { isRecord } from "../utils/typebox-validation.ts";
-import { CANON_ROLE_RELATION_LABELS, CANON_ROLE_RELATIONS, canonRolesOf } from "./canon-role.ts";
 import {
   checkField,
   type ChoiceField,
@@ -50,13 +49,12 @@ export interface OpeningRevision {
   changes: OpeningChange[];
 }
 
-const SETUP_PATHS = ["presetId", "roleId", "canonRoleId", "canonRelation"] as const;
 /** 决定表单还有哪些字段的两项。 */
-const SHAPE_PATHS: readonly string[] = ["presetId", "roleId"];
+const SHAPE_PATHS = ["presetId", "roleId"] as const;
 
 export function openingValues(draft: OpeningDraft): OpeningValues {
   return Object.fromEntries([
-    ...SETUP_PATHS.map((path) => [path, draft[path]] as const),
+    ...SHAPE_PATHS.map((path) => [path, draft[path]] as const),
     ...presetIds().flatMap((presetId) =>
       OPENING_SCENARIOS[presetId].fields.map(
         ({ id }) => [scenarioPath(presetId, id), draft.scenarios[presetId]?.[id] ?? ""] as const,
@@ -81,7 +79,7 @@ export function applyOpeningEdits(draft: OpeningDraft, edits: unknown): OpeningD
   }
   const values: Record<string, unknown> = { ...current, ...edits };
   return parseOpeningDraft({
-    ...Object.fromEntries(SETUP_PATHS.map((path) => [path, values[path]])),
+    ...Object.fromEntries(SHAPE_PATHS.map((path) => [path, values[path]])),
     sets: Object.fromEntries(
       setIds().map((id) => [
         id,
@@ -115,11 +113,6 @@ export function activeOpeningFields(draft: OpeningDraft): Map<string, OpeningFie
   if (role === undefined) {
     return fields;
   }
-  const canonRoles = canonRolesOf(presetId).filter(({ stance }) => stance === role.kind);
-  if (canonRoles.length > 0) {
-    fields.set("canonRoleId", choice("对应的原作人物", canonRoles));
-    fields.set("canonRelation", RELATION_FIELD);
-  }
   for (const field of scenario) {
     if (field.kinds === undefined || field.kinds.includes(role.kind)) {
       fields.set(scenarioPath(presetId, field.id), field);
@@ -151,12 +144,12 @@ export function assistOpening(
   if (contested.length === 0) {
     return revision(draft, next, changes);
   }
-  if (contested.some(({ path }) => SHAPE_PATHS.includes(path))) {
+  if (contested.some(({ path }) => isShapePath(path))) {
     // 其余改动是照新的世界线或身份写的，玩家没同意之前放不进表里。
     return {
       draft,
       changes: changes
-        .filter(({ path }) => SHAPE_PATHS.includes(path) && Object.hasOwn(edits, path))
+        .filter(({ path }) => isShapePath(path) && Object.hasOwn(edits, path))
         .map(propose),
     };
   }
@@ -228,10 +221,6 @@ const PRESET_FIELD = choice(
   "世界线",
   presetIds().map((id) => ({ id, label: presetLabel(getCampaignPreset(id)) })),
 );
-const RELATION_FIELD = choice(
-  "与原作人物的关系",
-  CANON_ROLE_RELATIONS.map((id) => ({ id, label: CANON_ROLE_RELATION_LABELS[id] })),
-);
 
 function choice(label: string, options: ReadonlyArray<{ id: string; label: string }>): ChoiceField {
   return {
@@ -294,12 +283,11 @@ function settleRole(draft: OpeningDraft): OpeningDraft {
     roles.find(({ id }) => id === draft.roleId) ??
     roles.find(({ kind }) => kind === roleKind(draft.roleId)) ??
     roles[0];
-  const canon = canonRolesOf(presetId).find(({ id }) => id === draft.canonRoleId);
-  return {
-    ...draft,
-    roleId: role.id,
-    canonRoleId: canon?.stance === role.kind ? canon.id : "",
-  };
+  return { ...draft, roleId: role.id };
+}
+
+function isShapePath(path: string): boolean {
+  return SHAPE_PATHS.some((candidate) => candidate === path);
 }
 
 function roleKind(roleId: string): OpeningRoleOption["kind"] | undefined {
@@ -324,7 +312,7 @@ function diff(before: OpeningDraft, after: OpeningDraft): OpeningChange[] {
         label: field.label,
         before: old,
         after: value,
-        // 身份和原作人物的选项随世界线变，旧值要用旧的选项解释。
+        // 身份的选项随世界线变，旧值要用旧的选项解释。
         beforeText: fieldText(fieldsBefore.get(path) ?? field, old),
         afterText: fieldText(field, value),
         status: "applied" as const,

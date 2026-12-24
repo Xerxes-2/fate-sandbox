@@ -50,7 +50,7 @@ export interface AssembleParallelLineInput {
 const RECENT_OFFSCREEN_LIMIT = 6;
 const MAX_KNOWN_FACTS = 12;
 /** 要装得下开局定下的全部原作人物着落。 */
-const MAX_PRIVATE_FACTS = 12;
+const MAX_PRIVATE_FACTS = 30;
 
 export function assembleParallelLineInput(
   state: State,

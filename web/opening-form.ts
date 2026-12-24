@@ -5,11 +5,8 @@ import type { OpeningOptions, PresetOption } from "../engine/prompt-assembly/ope
 import { actionButton, element, node } from "./dom.ts";
 
 const SAVE_DELAY_MS = 600;
-const RELATION_HINTS: Partial<Record<string, string>> = {
-  play: "身世、人际关系和真名都照原作。",
-  replace: "这个世界没有原来那个人。别人来找你的理由照旧，具体经历按你的角色重写。",
-  seat: "原来那个人还在，只是没能参战；你不继承身世和恩怨。",
-};
+/** 原作人物的候选名单，随世界线和身份变。 */
+const CANON_ROLES_LIST = "canon-roles";
 
 export interface OpeningForm {
   /** 控件按选项生成，只建一次。 */
@@ -244,7 +241,7 @@ interface Setup {
   load(values: OpeningValues): void;
 }
 
-/** 剧本、身份、对应的原作人物，以及剧本自己的选项。 */
+/** 剧本、身份，以及剧本自己的选项。 */
 function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   const [firstPreset] = options.presets;
   if (firstPreset === undefined) {
@@ -266,12 +263,8 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   const roleField = node("fieldset");
   roleField.className = "field";
   roleField.append(node("legend", "身份"), roles);
-  const canonSelect = node("select");
-  const relationSelect = selectOf(options.canonRelations);
-  relationSelect.ariaLabel = "主角与原作人物的关系";
-  const canonHint = node("p");
-  canonHint.className = "hint";
-  const canonField = labelledField("对应的原作人物", canonSelect, relationSelect, canonHint);
+  const canonRoles = node("datalist");
+  canonRoles.id = CANON_ROLES_LIST;
   const scenarioFields = node("div");
   scenarioFields.className = "group";
   const startsAtHint = node("p");
@@ -279,7 +272,7 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   const root = node("div");
   root.className = "setup";
   const presetField = labelledField("世界线", presetSelect, startsAtHint);
-  root.append(presetField, roleField, canonField, scenarioFields);
+  root.append(presetField, roleField, scenarioFields, canonRoles);
 
   const keepScenario = (): void => {
     scenarios = {
@@ -287,31 +280,21 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
       ...Object.fromEntries([...scenario].map(([path, control]) => [path, control.read()])),
     };
   };
-  const showRelation = (): void => {
-    const chosen = canonSelect.value !== "";
-    relationSelect.hidden = !chosen;
-    canonHint.textContent = chosen
-      ? (RELATION_HINTS[relationSelect.value] ?? "")
-      : "由 GM 安排一个牵动最小的参战位置，原作里的那个人还在。";
-  };
-  const showRole = (canonRoleId: string): void => {
+  const showRole = (): void => {
     for (const { id, kinds } of preset.fields) {
       const control = scenario.get(scenarioPath(preset.id, id));
       if (control !== undefined) {
         control.root.hidden = kinds !== undefined && !kinds.includes(role.kind);
       }
     }
-    const available = preset.canonRoles.filter(({ kind }) => kind === role.kind);
-    canonField.hidden = available.length === 0;
-    canonSelect.replaceChildren(
-      new Option("不指定", ""),
-      ...available.map(({ id, label }) => new Option(label, id)),
+    canonRoles.replaceChildren(
+      ...preset.canonRoles
+        .filter(({ kind }) => kind === role.kind)
+        .map(({ label }) => new Option(label)),
     );
-    canonSelect.value = available.some(({ id }) => id === canonRoleId) ? canonRoleId : "";
-    showRelation();
     roleChanged();
   };
-  const showPreset = (next: PresetOption, roleId: string, canonRoleId: string): void => {
+  const showPreset = (next: PresetOption, roleId: string): void => {
     // 换剧本时尽量保留身份：先找同一个，再找要填的内容相同的。
     const { kind } = role;
     preset = next;
@@ -324,7 +307,7 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
       ...next.roles.map((option) =>
         roleChoice(option.label, option === role, () => {
           role = option;
-          showRole(canonSelect.value);
+          showRole();
         }),
       ),
     );
@@ -339,24 +322,20 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
     }
     scenarioFields.replaceChildren(...[...scenario.values()].map((control) => control.root));
     scenarioFields.hidden = scenario.size === 0;
-    showRole(canonRoleId);
+    showRole();
   };
 
   presetSelect.addEventListener("input", () => {
     keepScenario();
     const next = options.presets.find(({ id }) => id === presetSelect.value);
     if (next !== undefined) {
-      showPreset(next, role.id, canonSelect.value);
+      showPreset(next, role.id);
     }
   });
-  canonSelect.addEventListener("input", showRelation);
-  relationSelect.addEventListener("input", showRelation);
 
   const fieldRoots: Readonly<Record<string, HTMLElement>> = {
     presetId: presetField,
     roleId: roleField,
-    canonRoleId: canonField,
-    canonRelation: canonField,
   };
   return {
     root,
@@ -367,8 +346,6 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
       return {
         presetId: preset.id,
         roleId: role.id,
-        canonRoleId: canonSelect.value,
-        canonRelation: relationSelect.value,
         ...scenarios,
       };
     },
@@ -376,11 +353,10 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
       scenarios = Object.fromEntries(
         Object.keys(scenarios).map((path) => [path, values[path] ?? ""]),
       );
-      relationSelect.value = textAt(values, "canonRelation");
       const presetId = textAt(values, "presetId");
       const next = options.presets.find(({ id }) => id === presetId) ?? firstPreset;
       presetSelect.value = next.id;
-      showPreset(next, textAt(values, "roleId"), textAt(values, "canonRoleId"));
+      showPreset(next, textAt(values, "roleId"));
     },
   };
 }
@@ -469,6 +445,9 @@ function inputFor(
   const isLong = field.type === "lines" || (field.type === "text" && field.long === true);
   const input = isLong ? node("textarea") : node("input");
   input.placeholder = field.placeholder ?? "";
+  if (field.type === "text" && field.suggest !== undefined) {
+    input.setAttribute("list", CANON_ROLES_LIST);
+  }
   if (input instanceof HTMLTextAreaElement) {
     input.rows = 2;
   } else if (field.type === "datetime") {

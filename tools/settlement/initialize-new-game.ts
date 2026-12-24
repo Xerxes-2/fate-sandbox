@@ -99,21 +99,27 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     canonRole: Type.Optional(
       Type.Object(
         {
-          roleId: Type.String({ description: "开局材料给出的原作人物编号" }),
-          relation: Type.String({
-            description:
-              "play=主角就是本人 / replace=本人不存在，由主角顶替 / seat=本人还在，主角只占参战位置",
-          }),
+          roleId: Type.Optional(
+            Type.String({ description: "由你挑参战位置时填开局材料给出的编号；玩家已选定时省略" }),
+          ),
+          relation: Type.Optional(
+            Type.String({
+              description:
+                "play=主角就是本人 / replace=本人不存在，由主角顶替 / seat=本人还在，主角只占参战位置；玩家已选定时省略",
+            }),
+          ),
           outcomes: Type.Optional(
             Type.Array(
               Type.Object({
-                threadId: Type.String({ description: "开局材料列出的事项编号" }),
+                threadId: Type.String({
+                  description: "开局材料列出的事项编号；材料要你自己补的事，起一个 kebab-case 编号",
+                }),
                 outcome: Type.String({ description: "这件事在本局的结果；写清人名和去向" }),
               }),
             ),
           ),
         },
-        { description: "主角与原作人物的关系；开局材料给出参战位置时才传" },
+        { description: "主角与原作人物的关系；开局材料提到原作人物或参战位置时才传" },
       ),
     ),
     presence: Type.Optional(

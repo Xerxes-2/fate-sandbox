@@ -24,7 +24,12 @@ import { isProtagonistGender } from "../actor/protagonist-gender.ts";
 import { SERVANT_CLASS_SCHEMA } from "../state/state-enum-schemas.ts";
 import { localTimeToIso } from "../utils/date-time.ts";
 import { isRecord } from "../utils/typebox-validation.ts";
-import { CANON_ROLE_RELATIONS, type CanonRoleRelation, canonRolesOf } from "./canon-role.ts";
+import {
+  CANON_ROLE_RELATIONS,
+  type CanonPlacement,
+  canonRoleName,
+  matchCanonRole,
+} from "./canon-role.ts";
 import {
   COMMON_SETS,
   describeField,
@@ -50,8 +55,6 @@ import {
 export interface OpeningDraft {
   presetId: string;
   roleId: string;
-  canonRoleId: string;
-  canonRelation: string;
   sets: FieldSetValues;
   /** 各剧本的专属选项，按 preset 分开存。 */
   scenarios: Record<string, Record<string, string>>;
@@ -73,7 +76,7 @@ export interface OpeningSheet {
   common: Pick<FieldSetValues, (typeof COMMON_SETS)[number]>;
   role: OpeningRole;
   scenario: Array<{ field: ScenarioField; value: string }>;
-  canonRole: { id: string; relation: CanonRoleRelation } | null;
+  canonRole: CanonPlacement | null;
 }
 
 /** 玩家写了的一项。 */
@@ -98,10 +101,9 @@ export function parseOpeningDraft(value: unknown): OpeningDraft {
   return {
     presetId: textOf(value, "presetId", CAMPAIGN_PRESETS.fsn_2004_fuyuki.id),
     roleId: textOf(value, "roleId", OPENING_SCENARIOS.fsn_2004_fuyuki.roles[0].id),
-    canonRoleId: textOf(value, "canonRoleId", ""),
-    canonRelation: textOf(value, "canonRelation", CANON_ROLE_RELATIONS[0]),
     sets: {
       world: parse("world"),
+      canon: parse("canon"),
       protagonist: parse("protagonist"),
       human: parse("human"),
       magecraft: parse("magecraft"),
@@ -132,6 +134,7 @@ export function sealOpeningSheet(draft: OpeningDraft): OpeningSheet {
   const seal = <K extends FieldSetId>(id: K): FieldSetValues[K] => sealFieldSet(id, draft.sets[id]);
   const common = {
     world: seal("world"),
+    canon: seal("canon"),
     protagonist: seal("protagonist"),
     people: seal("people"),
     scene: seal("scene"),
@@ -139,16 +142,13 @@ export function sealOpeningSheet(draft: OpeningDraft): OpeningSheet {
   if (presetId === CAMPAIGN_PRESETS.custom_worldline.id && common.world.premise === "") {
     throw new Error("自定义世界线需要写明世界设定：时间、地点和背景。");
   }
-  const sheet = withCanonRole(
-    {
-      presetId,
-      common,
-      role: sealRole(option, seal),
-      scenario: sealScenario(presetId, option.kind, draft.scenarios[presetId] ?? {}),
-      canonRole: null,
-    },
-    draft,
-  );
+  const sheet = withCanonRole({
+    presetId,
+    common,
+    role: sealRole(option, seal),
+    scenario: sealScenario(presetId, option.kind, draft.scenarios[presetId] ?? {}),
+    canonRole: null,
+  });
   if (sheet.role.kind === "servant") {
     const { trueName } = sheet.role.servant;
     if (trueName !== "" && sheet.common.protagonist.name.includes(trueName)) {
@@ -197,17 +197,9 @@ export function applyOpeningSheet(
   sheet: OpeningSheet,
 ): NewGameInitializationInput {
   const { role } = sheet;
-  const canonRole =
-    sheet.canonRole === null
-      ? input.canonRole
-      : {
-          ...input.canonRole,
-          roleId: sheet.canonRole.id,
-          relation: sheet.canonRole.relation,
-        };
   const shared = {
     campaign: applyCampaign(input.campaign, sheet),
-    ...(canonRole === undefined ? {} : { canonRole }),
+    ...(sheet.canonRole === null ? {} : { canonPlacement: sheet.canonRole }),
   };
   if (role.kind === "servant") {
     if (input.kind !== "servant-protagonist") {
@@ -333,22 +325,39 @@ function sealRole(
   };
 }
 
-function withCanonRole(sheet: OpeningSheet, draft: OpeningDraft): OpeningSheet {
-  const available = canonRolesOf(sheet.presetId).filter(({ stance }) => stance === sheet.role.kind);
-  if (draft.canonRoleId === "" || available.length === 0) {
+function withCanonRole(sheet: OpeningSheet): OpeningSheet {
+  const { person, ties } = sheet.common.canon;
+  if (person === "") {
     return sheet;
   }
-  const canon = available.find(({ id }) => id === draft.canonRoleId);
-  if (canon === undefined) {
-    throw new Error("这条世界线和身份下没有这位原作人物，请重新选择。");
+  // 核对过的取值只会是这几个之一；没选就当是本人。
+  const relation =
+    CANON_ROLE_RELATIONS.find((candidate) => candidate === sheet.common.canon.relation) ?? "play";
+  const { kind } = sheet.role;
+  if (relation === "seat" && kind !== "master" && kind !== "servant") {
+    throw new Error("只有御主和从者才能只占原作人物的参战位置，请换一种关系。");
   }
-  const relation = CANON_ROLE_RELATIONS.find((candidate) => candidate === draft.canonRelation);
-  if (relation === undefined) {
-    throw new Error("请选择主角与原作人物的关系。");
-  }
-  const chosen = { ...sheet, canonRole: { id: canon.id, relation } };
+  const canon = matchCanonRole(sheet.presetId, kind, person);
+  const chosen: OpeningSheet = {
+    ...sheet,
+    canonRole: {
+      name: canon === undefined ? person : canonRoleName(canon),
+      relation,
+      listed: canon ?? null,
+      ties,
+    },
+  };
   if (relation !== "play") {
     return chosen;
+  }
+  if (canon === undefined) {
+    // 从者的名字就是真名；玩家另外写了真名时以那个为准。
+    return sheet.role.kind === "servant" && sheet.role.servant.trueName === ""
+      ? {
+          ...chosen,
+          role: { ...sheet.role, servant: { ...sheet.role.servant, trueName: person } },
+        }
+      : chosen;
   }
   // 扮演本人时，真名和性别都由原作决定。
   const { protagonist } = sheet.common;

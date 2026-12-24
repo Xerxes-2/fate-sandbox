@@ -95,7 +95,7 @@ function section(title: string, lines: readonly string[]): string[] {
 
 /** 只写可选项和标签；原作人物的来龙去脉不在这里，免得助手说漏嘴。 */
 function fieldCatalog(): string {
-  const { presets, canonRelations } = openingOptions();
+  const { presets } = openingOptions();
   const worlds = presets.flatMap(({ id, label, startsAt, roles, fields, canonRoles }) => [
     `- ${id}：${label}；默认从 ${startsAt} 开始`,
     `  - roleId：${roles.map((role) => `${role.id}（${role.label}，${role.kind}）`).join("、")}`,
@@ -108,7 +108,7 @@ function fieldCatalog(): string {
     ...(canonRoles.length === 0
       ? []
       : [
-          `  - canonRoleId：${canonRoles.map((role) => `${role.id}（${role.label}，${role.kind}）`).join("、")}`,
+          `  - 资料齐全的原作人物：${canonRoles.map((role) => `${role.label}（${role.kind}）`).join("、")}`,
         ]),
   ]);
   const roleSets = Object.entries(ROLE_SETS).map(([kind, ids]) => `- ${kind}：${ids.join("、")}`);
@@ -119,8 +119,6 @@ function fieldCatalog(): string {
     "## 世界线（presetId）与各自的身份、选项",
     "",
     ...worlds,
-    "",
-    `选了 canonRoleId 时用 canonRelation 说明关系：${canonRelations.map(({ id, label }) => `${id}（${label}）`).join("、")}。`,
     "",
     "## 哪些组可以填",
     "",

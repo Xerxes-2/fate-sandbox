@@ -47,8 +47,16 @@ void test("contradictory or impossible choices are refused with a readable reaso
       },
       /宝具「剑」没写等级/u,
     ],
-    [{ roleId: "master", canonRoleId: "fifth-saber" }, /原作人物/u],
-    [{ roleId: "master", canonRoleId: "shirou-emiya", canonRelation: "x" }, /关系/u],
+    [{ sets: { canon: { person: "远坂凛", relation: "x" } } }, /关系/u],
+    [{ sets: { canon: { person: "远坂凛", relation: "seat" } } }, /参战位置/u],
+    [
+      {
+        roleId: "servant",
+        presetId: "fz_1994_fuyuki",
+        sets: { canon: { person: "吉尔伽美什" }, protagonist: { name: "吉尔伽美什" } },
+      },
+      /真名/u,
+    ],
     [{ scenarios: { fsn_2004_fuyuki: { route: "toString" } } }, /路线/u],
   ];
   for (const [value, message] of cases) {
@@ -59,7 +67,6 @@ void test("contradictory or impossible choices are refused with a readable reaso
 void test("a sealed sheet carries only what its worldline and role ask for", () => {
   const draft = parse({
     presetId: "fsf_2008_snowfield",
-    canonRoleId: "fifth-saber",
     scenarios: { fsf_2008_snowfield: { war: "true" }, fsn_2004_fuyuki: { route: "hf" } },
     sets: {
       servant: { trueName: "两仪式" },
@@ -265,8 +272,31 @@ void test("the chosen role and canon character cannot be dropped by the GM", () 
   );
   const draft = parse({
     roleId: "master",
-    canonRoleId: "shirou-emiya",
-    canonRelation: "replace",
+    sets: { canon: { person: "卫宫士郎", relation: "replace" } },
   });
   assert.throws(() => initializeNewGameTool(HUMAN, draft), /outcomes 还缺/u);
+});
+
+void test("a canon character of the player's own choosing is recorded for the GM", () => {
+  resetState();
+  const draft = parse({
+    presetId: "tsukihime_2000_misaki",
+    roleId: "gifted",
+    sets: {
+      canon: {
+        person: "远野志贵",
+        relation: "replace",
+        ties: [{ text: "秋叶把他从有间家叫回来", fate: "秋叶叫回来的是主角" }],
+      },
+    },
+  });
+  assert.throws(
+    () => initializeNewGameTool({ ...HUMAN, canonRole: { roleId: "nobody" } }, parse({})),
+    /roleId 和 relation/u,
+  );
+  initializeNewGameTool(HUMAN, draft);
+  const brief = buildBackstageGmBrief(getState(), new Map());
+  assert.match(brief, /这个世界没有远野志贵/u);
+  assert.match(brief, /这一局：秋叶叫回来的是主角/u);
+  assert.doesNotMatch(JSON.stringify(getState().public), /远野志贵/u);
 });

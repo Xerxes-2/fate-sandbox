@@ -19,7 +19,7 @@ import type {
   State,
 } from "../state/state.ts";
 import type { ConfigureCampaignInput } from "./campaign.ts";
-import type { CanonRoleInput } from "./canon-role.ts";
+import type { CanonPlacement, CanonRoleInput } from "./canon-role.ts";
 
 import { getCampaignPreset } from "../../../world-data/campaign-presets.ts";
 import { setScenePresence, upsertActor } from "../actor/actor.ts";
@@ -29,7 +29,7 @@ import { configureServantSecrets } from "../secrets/secrets.ts";
 import { createInitialState, IDENTITY_UNFIXED_FACT_ID } from "../state/state-store.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
-import { settleCanonRole } from "./canon-role.ts";
+import { findCanonRole, listedPlacement, settleCanonRole } from "./canon-role.ts";
 
 export type NewGameInitializationInput = HumanNewGameInput | ServantNewGameInput;
 
@@ -47,6 +47,8 @@ export interface HumanNewGameInput {
   campaign: NewGameCampaignInput;
   protagonist: HumanProtagonistOpeningInput;
   canonRole?: CanonRoleInput;
+  /** 玩家在开局表里选定的人物，由引擎写入；GM 不能改。 */
+  canonPlacement?: CanonPlacement;
   presence?: NewGamePresenceInput;
   knownFacts?: NewGameKnownFactInput[];
   reason: string;
@@ -57,6 +59,8 @@ export interface ServantNewGameInput {
   campaign: NewGameCampaignInput;
   protagonist: ServantProtagonistOpeningInput;
   canonRole?: CanonRoleInput;
+  /** 玩家在开局表里选定的人物，由引擎写入；GM 不能改。 */
+  canonPlacement?: CanonPlacement;
   master?: PublicNpcSkeletonInput;
   presence?: NewGamePresenceInput;
   knownFacts?: NewGameKnownFactInput[];
@@ -139,6 +143,20 @@ const DEFAULT_FATE_PARAMS: FateParams = {
   noblePhantasm: "E",
 };
 
+/** 玩家没有选定人物时，GM 从资料里挑的参战位置。 */
+function requestedPlacement(
+  presetId: string,
+  input: CanonRoleInput | undefined,
+): CanonPlacement | undefined {
+  if (input === undefined) {
+    return undefined;
+  }
+  if (input.roleId === undefined || input.relation === undefined) {
+    throw new Error("canonRole 要同时写明 roleId 和 relation。");
+  }
+  return listedPlacement(findCanonRole(presetId, input.roleId), input.relation);
+}
+
 export function initializeNewGame(
   draft: State,
   input: NewGameInitializationInput,
@@ -169,8 +187,10 @@ export function initializeNewGame(
   } else {
     initializeServantProtagonist(draft, input, steps);
   }
-  if (input.canonRole !== undefined) {
-    settleCanonRole(draft, input.campaign.presetId, playerActorId, input.canonRole);
+  const placement =
+    input.canonPlacement ?? requestedPlacement(input.campaign.presetId, input.canonRole);
+  if (placement !== undefined) {
+    settleCanonRole(draft, playerActorId, placement, input.canonRole?.outcomes);
     steps.push("settle-canon-role");
   }
   const { memory } = draft.public;

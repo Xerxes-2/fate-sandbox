@@ -272,16 +272,7 @@ export const OPENING_SCENARIOS: Readonly<Record<CampaignPresetId, OpeningScenari
       SERVANT,
       TRAVELLER,
     ],
-    fields: [
-      {
-        id: "cast",
-        type: "choice",
-        label: "扮演的原作人物",
-        audience: "public",
-        kinds: ["master"],
-        options: { norma: "诺玛·古德费洛", manaka: "占据诺玛身体的沙条爱歌" },
-      },
-    ],
+    fields: [],
   },
   custom_worldline: {
     roles: [LOCAL, MAGUS, MASTER, SERVANT, GIFTED, VAMPIRE, EXECUTOR, TRAVELLER],

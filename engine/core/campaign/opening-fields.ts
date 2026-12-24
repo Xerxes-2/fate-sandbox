@@ -9,6 +9,7 @@ import {
 import { SERVANT_CLASSES } from "../state/state-enum-schemas.ts";
 import { DEFAULT_TIME_ZONE, localTimeToIso } from "../utils/date-time.ts";
 import { isRecord } from "../utils/typebox-validation.ts";
+import { CANON_ROLE_RELATION_LABELS } from "./canon-role.ts";
 
 const MAX_TEXT = 4000;
 const MAX_ROWS = 12;
@@ -26,7 +27,8 @@ interface FieldBase {
 }
 export type ChoiceField = FieldBase & { type: "choice"; options: Readonly<Record<string, string>> };
 type CellField =
-  | (FieldBase & { type: "text"; long?: true })
+  /** `suggest`：输入时列出当前世界线和身份下资料齐全的原作人物。 */
+  | (FieldBase & { type: "text"; long?: true; suggest?: "canon-roles" })
   | (FieldBase & { type: "rank"; scale: RankScale })
   | (FieldBase & { type: "check" })
   | ChoiceField;
@@ -105,6 +107,47 @@ export const FIELD_SETS = {
       label: "新手模式",
       audience: "public",
       hint: "不熟悉 Fate 时勾选，遇到术语会顺便解释。",
+    },
+  },
+  canon: {
+    person: {
+      type: "text",
+      label: "对应的原作人物",
+      audience: "gm",
+      suggest: "canon-roles",
+      placeholder: "例如：远坂凛、远野志贵",
+      hint: "想扮演或顶替谁，写名字就行；留空就是原创角色。在 Fate/stay night 里当御主或从者又留空时，GM 会挑一个牵动最小的参战位置，原来的人还在。",
+    },
+    relation: {
+      type: "choice",
+      label: "与这个人的关系",
+      audience: "gm",
+      options: CANON_ROLE_RELATION_LABELS,
+      hint: "代替：这个世界没有原来那个人，别人照旧会找上你。只占位置：原来那个人还在，只是没能参战；只有御主和从者能选。不选就当是本人。",
+    },
+    ties: {
+      type: "rows",
+      label: "牵着这个人的事",
+      noun: "牵连",
+      audience: "gm",
+      hint: "原作里谁会因为什么找上来。可以让助手查了替你写；没写到的由 GM 补。",
+      columns: {
+        text: {
+          type: "text",
+          long: true,
+          label: "原作里的事",
+          audience: "gm",
+          required: true,
+          placeholder: "例如：父亲死后由言峰绮礼监护",
+        },
+        fate: {
+          type: "text",
+          long: true,
+          label: "这一局里怎样",
+          audience: "gm",
+          placeholder: "留空由 GM 决定；本人照旧",
+        },
+      },
     },
   },
   protagonist: {
@@ -375,6 +418,7 @@ export type FieldSetValues = { [K in FieldSetId]: ValuesOf<(typeof FIELD_SETS)[K
 /** 每个剧本、每种身份都要填的部分。 */
 export const COMMON_SETS = [
   "world",
+  "canon",
   "protagonist",
   "people",
   "scene",
@@ -401,6 +445,7 @@ export const OPENING_SECTIONS: ReadonlyArray<{
   sets: readonly FieldSetId[];
 }> = [
   { title: "世界", open: true, sets: ["world"] },
+  { title: "原作人物", open: true, sets: ["canon"] },
   { title: "主角", open: true, sets: ["servant", "protagonist", "human"] },
   { title: "主角的技能、宝具与参数", open: true, sets: ["spirit", "parameters"] },
   { title: "你的御主", open: true, sets: ["contract"] },

@@ -42,8 +42,8 @@ const NEW_GAME_PRESENCE_INPUT_SCHEMA = Type.Object({
 });
 
 const CANON_ROLE_INPUT_SCHEMA = Type.Object({
-  roleId: Type.String({ minLength: 1 }),
-  relation: stringEnumSchema(CANON_ROLE_RELATIONS),
+  roleId: Type.Optional(Type.String({ minLength: 1 })),
+  relation: Type.Optional(stringEnumSchema(CANON_ROLE_RELATIONS)),
   outcomes: Type.Optional(
     Type.Array(
       Type.Object({

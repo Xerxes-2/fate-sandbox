@@ -2,12 +2,7 @@ import type { SkillInvocation } from "./skill-invocation.ts";
 
 import { CAMPAIGN_PRESETS, getCampaignPreset } from "../../world-data/campaign-presets.ts";
 import { OPENING_SCENARIOS, type OpeningScenario } from "../../world-data/opening-scenarios.ts";
-import {
-  CANON_ROLE_RELATION_LABELS,
-  CANON_ROLE_RELATIONS,
-  canonRolesOf,
-  findCanonRole,
-} from "../core/campaign/canon-role.ts";
+import { canonRolesOf } from "../core/campaign/canon-role.ts";
 import {
   FIELD_SETS,
   type FieldSetId,
@@ -34,13 +29,13 @@ interface OpeningOption {
 export interface PresetOption extends OpeningOption, OpeningScenario {
   /** 不填时间时的开局时刻（当地时间）。 */
   startsAt: string;
+  /** 资料齐全的原作人物，供输入时挑选；写别的名字也行。 */
   canonRoles: Array<OpeningOption & { kind: RoleKind }>;
 }
 
 /** 画出开局表单所需的一切。 */
 export interface OpeningOptions {
   presets: PresetOption[];
-  canonRelations: OpeningOption[];
   sections: Array<{
     title: string;
     open: boolean;
@@ -67,10 +62,6 @@ export function openingOptions(): OpeningOptions {
           })),
         };
       }),
-    canonRelations: CANON_ROLE_RELATIONS.map((id) => ({
-      id,
-      label: CANON_ROLE_RELATION_LABELS[id],
-    })),
     sections: OPENING_SECTIONS.map(({ title, open, sets }) => ({
       title,
       open,
@@ -85,15 +76,10 @@ export function openingOptions(): OpeningOptions {
  * 只进 `openingBriefing`。
  */
 export function openingInvocation(sheet: OpeningSheet): SkillInvocation {
-  const { presetId, canonRole } = sheet;
+  const { presetId } = sheet;
   const lines = [
     `世界线：${presetLabel(getCampaignPreset(presetId))}（${presetId}）`,
     `身份：${sheet.role.label}`,
-    ...(canonRole === null
-      ? []
-      : [
-          `对应的原作人物：${findCanonRole(presetId, canonRole.id).label}（${CANON_ROLE_RELATION_LABELS[canonRole.relation]}）`,
-        ]),
     ...linesFor(sheet, "public"),
   ];
   return { name: "start-game", argumentsText: lines.join("\n") };
@@ -127,7 +113,7 @@ function privateSheetBriefing(sheet: OpeningSheet): string {
 
 function canonBriefing({ presetId, role, canonRole }: OpeningSheet): string {
   if (canonRole !== null) {
-    return chosenCanonRoleBriefing(findCanonRole(presetId, canonRole.id), canonRole.relation);
+    return chosenCanonRoleBriefing(canonRole);
   }
   const seats = canonRolesOf(presetId).filter(({ stance }) => stance === role.kind);
   return seats.length === 0 ? "" : openSeatBriefing(seats);
