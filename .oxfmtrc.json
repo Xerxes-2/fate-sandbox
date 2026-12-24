@@ -18,7 +18,6 @@
     "/runtime",
     ".pi/agent",
     ".pi/npm",
-    ".pi-lens",
-    "spikes/pi-actors/*.md"
+    ".pi-lens"
   ]
 }
