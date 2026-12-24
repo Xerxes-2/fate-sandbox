@@ -11,6 +11,7 @@ import type {
   Tx,
 } from "@earendil-works/pi-durable";
 
+import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
 import type { FateToolDefinition } from "../tools/runtime/tool-definition.ts";
 import type { ToolResult } from "../tools/runtime/tool-result.ts";
 import type { RenderProgress } from "./prose-renderer.ts";
@@ -73,6 +74,7 @@ const ToolOutcomeDoc = defineDoc<{ outcome: JsonValue }>({
 export interface FateExtensionHost {
   /** 未加结算闸门的原始模型集合；渲染、导演与摘要使用。 */
   models: Models;
+  wiki: CanonWiki;
   /** 注册能绕过领域规则的修档工具；默认关闭。 */
   debugTools: boolean;
   onProgress: (conversationId: ConversationId, progress: RenderProgress | undefined) => void;
@@ -104,6 +106,7 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     return definition.execute(args, {
       signal: context.abortSignal ?? new AbortController().signal,
       backstage: createBackstageDirector(directorTask, api, context),
+      wiki: host.wiki,
       openingDraft:
         opening === undefined || opening.sheet === null
           ? undefined

@@ -9,6 +9,8 @@ import type {
 } from "@earendil-works/pi-ai";
 
 import type { OpeningValues } from "../engine/core/campaign/opening-edits.ts";
+import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
+import type { ToolResult } from "../tools/runtime/tool-result.ts";
 
 import { validateToolCall } from "@earendil-works/pi-ai";
 import { type Static, Type } from "typebox";
@@ -16,6 +18,12 @@ import { Compile } from "typebox/compile";
 
 import { buildOpeningAssistantPrompt } from "../engine/prompt-assembly/opening-assistant.ts";
 import { hideThinking, stripThinkingResidue } from "../engine/render/strip-thinking.ts";
+import {
+  readCanonWikiTool,
+  readCanonWikiToolDefinition,
+  searchCanonWikiTool,
+  searchCanonWikiToolDefinition,
+} from "../tools/lookup/canon-wiki.ts";
 import { lookupTool, lookupToolDefinition } from "../tools/lookup/lookup.ts";
 import { modelMessage, textMessage } from "./model-text.ts";
 
@@ -49,16 +57,32 @@ const EDIT_TOOL: Tool = {
     "有一项不合格时整次都不写入，按错误说明改好后重发。",
   parameters: EDITS_SCHEMA,
 };
-const LOOKUP_TOOL: Tool = {
-  name: lookupToolDefinition.name,
-  description: lookupToolDefinition.description,
-  parameters: lookupToolDefinition.parameters,
-};
-/** 助手只有这两样：查设定、改表。碰不到 Game State，也不能开始游戏。 */
-const TOOLS = [LOOKUP_TOOL, EDIT_TOOL];
+type Research = (
+  args: unknown,
+  input: Pick<OpeningAssistantInput, "wiki" | "signal">,
+) => ToolResult | Promise<ToolResult>;
+const RESEARCH: ReadonlyMap<string, Research> = new Map<string, Research>([
+  [lookupToolDefinition.name, (args) => lookupTool(args)],
+  [
+    searchCanonWikiToolDefinition.name,
+    (args, { wiki, signal }) => searchCanonWikiTool(args, wiki, signal),
+  ],
+  [
+    readCanonWikiToolDefinition.name,
+    (args, { wiki, signal }) => readCanonWikiTool(args, wiki, signal),
+  ],
+]);
+/** 助手只能查设定和改表：碰不到 Game State，也不能开始游戏。 */
+const TOOLS: Tool[] = [
+  ...[lookupToolDefinition, searchCanonWikiToolDefinition, readCanonWikiToolDefinition].map(
+    ({ name, description, parameters }) => ({ name, description, parameters }),
+  ),
+  EDIT_TOOL,
+];
 
 export interface OpeningAssistantInput {
   models: Models;
+  wiki: CanonWiki;
   model: Model<string>;
   reasoning: ThinkingLevel | undefined;
   sessionId: string;
@@ -135,13 +159,10 @@ async function runTool(call: ToolCall, input: OpeningAssistantInput): Promise<Me
   });
   try {
     const args: unknown = validateToolCall(TOOLS, call);
-    if (call.name === LOOKUP_TOOL.name) {
-      return reply(
-        lookupTool(args)
-          .content.map((part) => part.text)
-          .join("\n"),
-        false,
-      );
+    const research = RESEARCH.get(call.name);
+    if (research !== undefined) {
+      const { content } = await research(args, input);
+      return reply(content.map((part) => part.text).join("\n"), false);
     }
     if (!EDITS_VALIDATOR.Check(args)) {
       throw new Error("edits 应为 [{ path, value }] 列表。");

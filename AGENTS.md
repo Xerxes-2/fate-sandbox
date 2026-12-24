@@ -490,12 +490,13 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 
 - **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进原则在 `principles.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`。不要把所有规则塞进 system 层。
 - **改 `/skill:start-game`** → 它只处理新游戏/重新开始/创建角色，一轮内完成初始化和开场。选项由 Web 表单收集，字段只在 `engine/core/campaign/opening-fields.ts` 声明（类型、可见范围、是否记进幕后账本），各世界线的身份与专属选项在 `world-data/opening-scenarios.ts`；校验、网页控件和 GM 材料都由声明得出，不要另写。写入 state 的规则在 `engine/core/campaign/opening-sheet.ts`，原作人物的着落由 `engine/core/campaign/canon-role.ts` 逐条核对：`world-data/canon-roles.ts` 里的人照清单，玩家另写的人由玩家或 GM 列出，缺一条都不能开局。改字段时同步 skill 阶段 2 的表格。必须保持public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
-- **改开局助手** → 它只有查设定和改表两个工具，碰不到 Game State，也不能开始游戏；对话存在 `OpeningChatDoc`，结算、渲染和导演都不得读取。网页和助手都按字段路径提交改动，规则在 `engine/core/campaign/opening-edits.ts`：玩家写过的字段只能变成建议，不合格的取值退回给模型。对话流程在 `host/opening-desk.ts`，规则文本在 `prompts/setup/system.md`，字段说明由声明生成。
+- **改开局助手** → 它只能查设定（本地和资料站）和改表，碰不到 Game State，也不能开始游戏；对话存在 `OpeningChatDoc`，结算、渲染和导演都不得读取。网页和助手都按字段路径提交改动，规则在 `engine/core/campaign/opening-edits.ts`：玩家写过的字段只能变成建议，不合格的取值退回给模型。对话流程在 `host/opening-desk.ts`，规则文本在 `prompts/setup/system.md`，字段说明由声明生成。
 - **新增工具** → 在 `tools/registry.ts` 注册；description 写成紧凑的「一行用途 + 使用边界 bullet + 禁区 bullet」，避免「必须调用场景/严禁行为」长清单诱导模型过度推理。工具应是领域事件，不是状态栏 setter。不要在当前工具契约里提旧字段、旧 kind 或旧入口。
 - **模型常犯错** → 先写回归测试或 JSONL 统计复现，再加工具拒绝/领域 invariant/schema 约束/迁移。不要只补 prompt。
 - **改 state 结构** → 同步 initial state + schema；有已发布存档时 bump `GameStateDoc.version` 并新增相邻版本迁移和测试。只允许经迁移后访问新字段，不做运行时 fallback。
 - **查 state 的代码** → 必须处理 `noUncheckedIndexedAccess` 带来的 `| undefined`——每个索引访问都有判空路径。
 - **改 lookup/data** → 保留 canonical fact skeleton，避免复制 wiki prose；不要引入非 TYPE-MOON 材料污染目标世界。
+- **改联网资料站** → 站点只在 `world-data/canon-sources.ts` 声明，先确认该站允许程序读取再加；请求由 `host/wiki-client.ts` 发出，解析在 `engine/world-data/wiki-page.ts`。请求里只能有原作名词，不带玩家设定或剧情。不接通用搜索引擎：会混进同人设定。
 - **改后台导演** → 上下文隔离（零工具）、bare JSON + engine schema 验收、输入输出只落 gitignored 存档、失败不静默这四条必须保留；persona 只在 engine 内的 persona 模块里改。
 - **改宿主（`host/`）** → 守住 ADR 0009 的不变量：未注入的结算请求在模型出口被拒；state 与工具结果同一次提交；回合只从 `fate.turn` 记录读（`host/branch.ts`），不从工具调用反推；浏览器只收 `GameView`；宿主测试不得使用 `node --test` 的默认状态槽。
 - **改 release 包** → 跑打包检查，确认不含 `games/`、`runtime/`、`prompts/user/`、`docs/`、`*.test.ts`。

@@ -1,6 +1,8 @@
 import type { Models } from "@earendil-works/pi-ai";
 import type { ModelRef } from "@earendil-works/pi-durable";
 
+import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
+
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,6 +26,7 @@ export interface GameSummary {
 export interface GameLibraryOptions {
   directory: string;
   models: Models;
+  wiki: CanonWiki;
   model: ModelRef;
   thinking: ThinkingPlan;
   debugTools: boolean;
@@ -136,13 +139,14 @@ export class GameLibrary {
     if (existing !== undefined) {
       return existing;
     }
-    const { directory, models, model, thinking, debugTools, warn } = this.#options;
+    const { directory, models, wiki, model, thinking, debugTools, warn } = this.#options;
     const opening = openNodeSqliteStorage(join(directory, `${id}${SAVE_SUFFIX}`)).then((storage) =>
       Game.open({
         id,
         title,
         storage,
         models,
+        wiki,
         model,
         thinking,
         debugTools,

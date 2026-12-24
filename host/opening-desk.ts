@@ -4,6 +4,7 @@ import type { Harness, ModelRef, Tx } from "@earendil-works/pi-durable";
 
 import type { OpeningChange, OpeningValues } from "../engine/core/campaign/opening-edits.ts";
 import type { OpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
+import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
 import type { ChatMessage } from "./documents.ts";
 
 import {
@@ -58,6 +59,7 @@ export interface OpeningView {
 export interface OpeningDeskOptions {
   harness: Harness;
   models: Models;
+  wiki: CanonWiki;
   gameId: string;
   reasoning: ThinkingLevel | undefined;
   settlementModel: (context: Context) => Promise<ModelRef | undefined>;
@@ -241,6 +243,7 @@ export class OpeningDesk {
       chat === undefined || chat.model === null ? undefined : findModel(models, chat.model);
     return answerOpening({
       models,
+      wiki: this.#options.wiki,
       model: chosen ?? requireModel(models, await this.#options.settlementModel(context)),
       reasoning,
       sessionId: gameId,

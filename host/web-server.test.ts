@@ -10,6 +10,7 @@ import test from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
+import { createOfflineWiki } from "../tools/runtime/tool-context.test-helper.ts";
 import {
   createFauxModels,
   FAUX_MODEL,
@@ -32,6 +33,7 @@ async function withServer(run: (server: TestServer) => Promise<void>): Promise<v
   const directory = await mkdtemp(join(tmpdir(), "fate-web-"));
   const faux = createFauxModels();
   const library = new GameLibrary({
+    wiki: createOfflineWiki(),
     directory,
     models: faux.models,
     model: FAUX_MODEL,

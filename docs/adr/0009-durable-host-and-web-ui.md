@@ -21,7 +21,7 @@ The two passes, the secret firewall, and the settlement projection (ADR 0002, 00
 ## Consequences
 
 - Rendering is a durable task. Closing the game mid-render resumes rendering, not settlement.
-- pi packages no longer load, so `web_search` and `fetch_content` are gone. Prompts now treat `lookup` as the only canon source.
+- pi packages no longer load, so `web_search` and `fetch_content` are gone. `search_canon_wiki` and `read_canon_wiki` replace them for canon only: the host client (`host/wiki-client.ts`) reaches just the sites in `world-data/canon-sources.ts`, needs no key, and sends only a title or keyword. General web search stays out, because it mixes fan fiction with canon.
 - Old `sessions/*.jsonl` saves are not imported.
 - pi-durable is experimental, so the `@earendil-works/*` packages are pinned to exact versions and upgraded together.
 - Compaction is a pure function of the branch (`engine/prompt-assembly/settlement-history.ts`): the oldest turns fold into the deterministic digest when history exceeds its budget, and the fold point moves in large steps to preserve prompt caching.

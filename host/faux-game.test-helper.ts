@@ -1,6 +1,8 @@
 import type { AssistantMessage, Message, Models } from "@earendil-works/pi-ai";
 import type { JsonObject, Storage } from "@earendil-works/pi-durable";
 
+import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
+
 import {
   createModels,
   fauxAssistantMessage,
@@ -12,6 +14,7 @@ import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 import { BACKSTAGE_DIRECTOR_PERSONA } from "../engine/core/backstage/backstage-director-persona.ts";
 import { endsWithSettlementContract } from "../engine/prompt-assembly/injection.ts";
 import { SUBMIT_DIRECTION_PACKET_TOOL } from "../engine/session-chronology/session-chronology.ts";
+import { createOfflineWiki } from "../tools/runtime/tool-context.test-helper.ts";
 import { Game, type ThinkingPlan } from "./game.ts";
 
 // 状态仓在 node --test 下会提供默认槽，让引擎单测不必绑定作用域。宿主测试要的正是
@@ -99,7 +102,7 @@ export function createFauxModels(options: { tokensPerSecond?: number } = {}): Fa
 export async function openFauxGame(
   faux: FauxModels,
   storage: Storage = new MemoryStorage(),
-  options: { debugTools?: boolean; thinking?: ThinkingPlan } = {},
+  options: { debugTools?: boolean; wiki?: CanonWiki; thinking?: ThinkingPlan } = {},
 ): Promise<{ game: Game; warnings: string[] }> {
   const warnings: string[] = [];
   const game = await Game.open({
@@ -107,6 +110,7 @@ export async function openFauxGame(
     title: "测试局",
     storage,
     models: faux.models,
+    wiki: options.wiki ?? createOfflineWiki(),
     model: FAUX_MODEL,
     thinking: options.thinking ?? { opening: "off", play: "off" },
     debugTools: options.debugTools ?? false,

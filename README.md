@@ -86,7 +86,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\start.ps1
 ```
 
-Then open <http://127.0.0.1:4317>, name a save, and choose a worldline and a role. The form also takes the protagonist, abilities, characters, and opening scene; the GM decides whatever you leave blank. You can also talk to the assistant beside the form: it looks up canon and fills fields for you, only suggests changes to what you wrote yourself, and every change can be undone. The chat never reaches the game. The server only accepts connections from this machine.
+Then open <http://127.0.0.1:4317>, name a save, and choose a worldline and a role. The form also takes the protagonist, abilities, characters, and opening scene; the GM decides whatever you leave blank. You can also talk to the assistant beside the form: it looks up canon, on the reference sites too, and fills fields for you, only suggests changes to what you wrote yourself, and every change can be undone. The chat never reaches the game. The server only accepts connections from this machine.
 
 | Variable           | Purpose                                                               |
 | ------------------ | --------------------------------------------------------------------- |
@@ -96,6 +96,18 @@ Then open <http://127.0.0.1:4317>, name a save, and choose a worldline and a rol
 | `FATE_DEBUG_TOOLS` | `1` lets the model use the state-repair tools. Default: off           |
 
 The opening runs at `high` thinking and later turns at `low`. Models without those levels use the nearest one they support.
+
+### Canon sources
+
+The bundled canon data is an outline. For details, the GM and the opening assistant read these reference sites, which need no key:
+
+| Site                                                      | Used for                                                        |
+| --------------------------------------------------------- | --------------------------------------------------------------- |
+| [TYPE-MOON Wiki (English)](https://typemoon.fandom.com)   | All works, split by work and route, with citations              |
+| [TYPE-MOON Wiki (Japanese)](https://typemoon.wiki.cre.jp) | Relationships, terms, quotes, and original names                |
+| [Mooncell (Chinese)](https://fgo.wiki)                    | Official FGO servant profiles, Noble Phantasms, and voice lines |
+
+Requests contain only an article title or a search term. The model is told to send canon names only, never your setup or story. Without a connection, the game runs on the bundled data.
 
 ## Playing
 

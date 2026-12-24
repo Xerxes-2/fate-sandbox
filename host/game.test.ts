@@ -22,6 +22,7 @@ import {
   buildRenderHistory,
   deliveredNarrativeTurns,
 } from "../engine/session-chronology/session-chronology.ts";
+import { createOfflineWiki } from "../tools/runtime/tool-context.test-helper.ts";
 import { settledTurns } from "./branch.ts";
 import {
   callTool,
@@ -148,6 +149,30 @@ void test("the GM can search prose the player has read, but not prose from a rew
   assert.match(lastSettlement(faux), /已搜索 1 轮正文/u);
   assert.match(lastSettlement(faux), /老板娘的左眼是灰色的/u);
   assert.doesNotMatch(lastSettlement(faux), /柜台上放着一只怀表/u);
+  await game.close();
+});
+
+void test("the GM can read a reference wiki, and the page never reaches the browser", async () => {
+  const faux = createFauxModels();
+  const wiki = createOfflineWiki({
+    read: async (_source, title) => ({
+      title,
+      url: "https://example.test/rin",
+      sections: [{ number: "0", title: "导言", level: 1, text: "左右两侧扎着黑色缎带。" }],
+    }),
+  });
+  const { game } = await openFauxGame(faux, new MemoryStorage(), { wiki });
+  faux.script.settlement.push(
+    callTool("read_canon_wiki", { source: "typemoon", title: "Rin Tohsaka" }),
+    callTool("search_canon_wiki", { source: "typemoon", query: "Rin" }),
+    initializeServant(),
+    submitPacket(),
+  );
+  const view = await play(game, "/skill:start-game 从者开局");
+  assert.equal(view.status.kind, "idle");
+  assert.match(lastSettlement(faux), /左右两侧扎着黑色缎带/u);
+  assert.match(lastSettlement(faux), /测试没有提供资料站/u);
+  assert.doesNotMatch(JSON.stringify(view), /黑色缎带/u);
   await game.close();
 });
 

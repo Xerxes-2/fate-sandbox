@@ -38,7 +38,7 @@ description: 开始/重新开始 fate-sandbox。读取玩家选定的世界线�
 
 - 必须调用 `initialize_new_game`；不要手动拼 `configure_campaign` / `upsert_actor` / `reveal_secret` 初始化链。
 - 如果 `initialize_new_game` 的简化输入不足以表达特殊开局，先用它建立最小可运行 state，再用窄领域工具补充明确缺口；不要回退到裸 patch。
-- 如果开局涉及冷门作品、憑依/伪装/身份分裂、外观错位、召唤例外、真名/公开名分离、跨世界角色、路线时点或 NPC 知识边界，必须先做 canon-sensitive research：用 `lookup` 逐项核对身份层、外观层、知识边界和时点；查不到的部分保持未定，不要凭记忆补成 canon。
+- 如果开局涉及冷门作品、憑依/伪装/身份分裂、外观错位、召唤例外、真名/公开名分离、跨世界角色、路线时点或 NPC 知识边界，必须先做 canon-sensitive research：用 `lookup` 和资料站逐项核对身份层、外观层、知识边界和时点；查不到的部分保持未定，不要凭记忆补成 canon。
 
 ---
 
@@ -355,7 +355,7 @@ Fate/Labyrinth 注意：
 
 这些信息应进入 `playerAction`、`canonFacts`、`npcStances` 和 `sensoryAnchors` 中与各自职责相符的位置。只提供玩家视角可用的事实；不得为了方便 renderer 而把 hidden-canonical 身份、动机或能力真相塞入 `canonFacts`。不要假定读者看过开局表单，也不要假定读者认识 Fate 人名或术语。
 
-如果 `lookup` 返回的本地数据不足（只有索引或边界），换别名或更窄的关键词再查一次；仍查不到版本特定的外貌/性格/关系时，只写已确认的部分，不要凭记忆补全。
+`lookup` 的本地数据只是轮廓。外貌、性格、口吻或关系不够具体时，用 `search_canon_wiki` 找到条目，再用 `read_canon_wiki` 读本局作品和路线对应的那一节；连不上或仍查不到版本特定的外貌/性格/关系时，只写已确认的部分，不要凭记忆补全。
 
 **禁止跳过此步骤。** 即使你“觉得记得”这个角色，也必须调用 lookup 确认。训练数据的记忆不是 canon。
 

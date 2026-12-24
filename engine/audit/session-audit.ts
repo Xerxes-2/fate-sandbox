@@ -53,6 +53,8 @@ const CANONICAL_COMMIT_TOOLS = new Set(["commit_turn"]);
 const READ_ONLY_TOOLS = new Set([
   "get_status",
   "lookup",
+  "search_canon_wiki",
+  "read_canon_wiki",
   "read_skill",
   "search_prose",
   "get_state_schema",

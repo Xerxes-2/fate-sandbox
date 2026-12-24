@@ -5,6 +5,7 @@ import { GameLibrary } from "./game-library.ts";
 import { DEFAULT_THINKING } from "./game.ts";
 import { loadModelSelection } from "./model-selection.ts";
 import { createWebServer } from "./web-server.ts";
+import { createWikiClient } from "./wiki-client.ts";
 
 const DEFAULT_PORT = 4317;
 const PROJECT_ROOT = join(import.meta.dirname, "..");
@@ -18,6 +19,7 @@ const selection = await loadModelSelection(PROJECT_ROOT);
 const library = new GameLibrary({
   directory: process.env["FATE_GAMES_DIR"] ?? join(PROJECT_ROOT, "games"),
   models: selection.models,
+  wiki: createWikiClient(fetch),
   model: selection.model,
   thinking: DEFAULT_THINKING,
   debugTools,

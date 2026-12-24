@@ -13,6 +13,7 @@ import type {
   UserInput,
 } from "@earendil-works/pi-durable";
 
+import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
 import type { BranchOrigin } from "./documents.ts";
 import type { RenderProgress } from "./prose-renderer.ts";
 import type { RenderTask } from "./render-task.ts";
@@ -59,6 +60,7 @@ export interface GameOptions {
   id: string;
   storage: Storage;
   models: Models;
+  wiki: CanonWiki;
   /** 新存档使用的结算模型；已有存档沿用自己记录的模型。 */
   model: ModelRef;
   thinking: ThinkingPlan;
@@ -119,6 +121,7 @@ export class Game {
     this.#desk = new OpeningDesk({
       harness: parts.harness,
       models: parts.options.models,
+      wiki: parts.options.wiki,
       gameId: parts.options.id,
       reasoning: play === "off" ? undefined : play,
       settlementModel: async (context) => (await this.#active.agent(context)).model,
@@ -136,6 +139,7 @@ export class Game {
     };
     const fate = createFateExtension({
       models: options.models,
+      wiki: options.wiki,
       debugTools: options.debugTools,
       warn: options.warn,
       onProgress: (conversationId, value) => {

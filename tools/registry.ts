@@ -3,6 +3,7 @@ import type { FateToolDefinition } from "./runtime/tool-definition.ts";
 import { getStateSchemaToolDefinition } from "./debug/get-state-schema.ts";
 import { overrideLockedFactToolDefinition } from "./debug/override-locked-fact.ts";
 import { resetStateToolDefinition } from "./debug/reset-state.ts";
+import { readCanonWikiToolDefinition, searchCanonWikiToolDefinition } from "./lookup/canon-wiki.ts";
 import { lookupToolDefinition } from "./lookup/lookup.ts";
 import { readSkillToolDefinition } from "./lookup/read-skill.ts";
 import { searchProseToolDefinition } from "./lookup/search-prose.ts";
@@ -54,6 +55,8 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   submitDirectionPacketToolDefinition,
   updateHookToolDefinition,
   lookupToolDefinition,
+  searchCanonWikiToolDefinition,
+  readCanonWikiToolDefinition,
   searchProseToolDefinition,
   readSkillToolDefinition,
 ];

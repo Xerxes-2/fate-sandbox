@@ -49,7 +49,12 @@ void test("the assistant looks things up, fills the form and answers", async () 
   assert.ok(answer?.role === "assistant");
   assert.equal(answer.text, "背景写好了，名字想改成满月。");
   assert.equal(answer.failure, null);
-  assert.deepEqual(faux.requests[0]?.tools, ["lookup", "edit_opening"]);
+  assert.deepEqual(faux.requests[0]?.tools, [
+    "lookup",
+    "search_canon_wiki",
+    "read_canon_wiki",
+    "edit_opening",
+  ]);
   assert.match(JSON.stringify(faux.requests[0]?.messages), /玩家写的）：小满/u);
 
   const suggested = answer.changes.findIndex(({ status }) => status === "proposed");
