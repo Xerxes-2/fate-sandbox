@@ -95,7 +95,7 @@ export const OPENING_SCENARIOS: Readonly<Record<CampaignPresetId, OpeningScenari
           "round-6": "第六轮",
           "round-7": "第七轮",
         },
-        hint: "不选就从预选开始，和原作一样：先是普通的学园生活，看破之后才得到从者和令咒。",
+        hint: "不选就从预选开始，和原作一样：从四天期限的最后一天写起，先是普通的学园生活；看破之后，在人偶战败的那一刻召唤从者、得到令咒。",
       },
       {
         ...MEMORY,

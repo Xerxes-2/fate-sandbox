@@ -179,6 +179,28 @@ void test("what the player left blank stays with the GM", () => {
   );
 });
 
+void test("an EXTRA master has no command spells until the preliminary's contract", () => {
+  const cases: Array<[string, string[]]> = [
+    ["", []],
+    ["prelim", []],
+    ["round-1", ["master"]],
+  ];
+  for (const [stage, expected] of cases) {
+    resetState();
+    initializeNewGameTool(
+      { ...HUMAN, protagonist: { ...HUMAN.protagonist, roles: [{ kind: "master" }] } },
+      parse({
+        presetId: "extra_2032_seraph",
+        roleId: "master",
+        scenarios: { extra_2032_seraph: { stage } },
+        sets: { master: { commandSpells: "yes" } },
+      }),
+    );
+    const roles = getState().public.actors["zhou-xu"]?.roles.map(({ kind }) => kind);
+    assert.deepEqual(roles, expected, stage);
+  }
+});
+
 void test("powers and class cards land on the protagonist", () => {
   resetState();
   initializeNewGameTool(

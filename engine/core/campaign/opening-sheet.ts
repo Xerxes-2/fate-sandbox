@@ -439,7 +439,12 @@ function applyHuman(
       ),
       ordinaryItems: withAdded(protagonist.ordinaryItems, cardsOf(role)),
       ...("master" in role
-        ? { roles: applyCommandSpells(protagonist.roles ?? [], role.master.commandSpells) }
+        ? {
+            roles: applyCommandSpells(
+              protagonist.roles ?? [],
+              startsBeforeContract(sheet) ? "no" : role.master.commandSpells,
+            ),
+          }
         : {}),
       ...("magecraft" in role
         ? { magecraft: applyMagecraft(protagonist.magecraft ?? null, role.magecraft) }
@@ -469,6 +474,12 @@ function cardsOf(role: HumanRole): string[] {
   return role.kind === "kaleido"
     ? role.kaleido.cards.map(({ className }) => `职阶卡「${className}」`)
     : [];
+}
+
+/** EXTRA 的令咒随契约出现：从预选开始时，玩家和 GM 写了有令咒，也要等到契约成立。 */
+function startsBeforeContract({ presetId, scenario }: OpeningSheet): boolean {
+  const stage = scenario.find(({ field }) => field.id === "stage")?.value ?? "prelim";
+  return presetId === CAMPAIGN_PRESETS.extra_2032_seraph.id && stage === "prelim";
 }
 
 function applyCommandSpells(roles: ActorRole[], choice: string): ActorRole[] {
