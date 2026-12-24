@@ -8,7 +8,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 
 ## 0. 项目定位
 
-这是一个运行在 pi agent 上的 Fate/stay night 跑团引擎。项目遵循 `AGENTS.md` 中的「Prompt 不是防线」原则：能机械验证的规则应落在 TypeScript schema、账本或 lint 中。Prompt 负责笔触、声音、节奏和临场判断等无法稳定机械验证的部分。
+这是一个在本机运行的 Fate 互动叙事 runtime：Node 进程跑在 pi-durable 上，浏览器是界面，每局一个 SQLite 存档（ADR 0009）。项目遵循 `AGENTS.md` 中的「Prompt 不是防线」原则：能机械验证的规则应落在 TypeScript schema、账本或 lint 中。Prompt 负责笔触、声音、节奏和临场判断等无法稳定机械验证的部分。
 
 审查 prompt 时，请标出可以改为正则、schema 或 engine invariant 的规则，并说明适合的落点。
 
@@ -19,96 +19,111 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 ```
 玩家输入
   → [Settlement pass] GM 作为"结算器"：跑领域工具改 state，
-     最后 submit_direction_packet（结构化、简体中文事实陈述、防火墙过滤秘密）
-  → [Render pass] 洁净室渲染器：只接收 packet，产出中文第二人称散文
-     → 机械 lint（style + 未揭示秘密扫描）不过则重试一次 → 仍泄密则遮蔽
+     最后 submit_direction_packet（简体中文事实陈述，过秘密防火墙）
+  → [Render pass] 洁净室渲染器：一次无工具的模型调用，产出中文正文
+     → 机械 lint 与未揭示秘密扫描不过则返工 → 仍泄密则遮蔽
 ```
 
-- 结算器**不写散文**，渲染器**看不到 state / 工具 / 秘密真名**，只看到 packet。
-- packet 的字段分 `binding`（必须到达成品场景）/ `free`（建议）/ `player-safe`（已过秘密防火墙）。
-- 关键文件：`prompts/settlement/direction-contract.md`（packet 契约）、`prompts/render/protocol.md`（渲染协议）、`prompts/render/system.md`（渲染器身份）、`prompts/render/style-rules.md`（23KB 笔触圣经）、`extensions/two-pass-render/`（接线）、`engine/audit/lint-rules.ts`（机械 lint，审计与渲染复用同一份）。
+- 结算器**不写散文**，渲染器**看不到结算过程、工具和 secrets**。它只拿到：本轮玩家输入、packet、近期正文与更早回合的摘要、角色固定译名、在场 NPC 的印象卡和故事前提。
+- packet 的字段分 `binding`（必须到达成品场景）/ `free`（建议）/ `player-safe`（玩家可见的 NPC 表面）。
+- 渲染器不可用时，玩家看到本轮的结算摘要；渲染是 durable 任务，中途退出后重跑渲染，不重跑结算。
+
+关键文件：
+
+| 文件                                                                           | 作用                                         |
+| ------------------------------------------------------------------------------ | -------------------------------------------- |
+| `prompts/preset-settlement.json`、`prompts/preset-render.json`                 | 两个 pass 各装配哪些 prompt 模块、按什么顺序 |
+| `prompts/settlement/direction-contract.md`                                     | packet 的填写契约                            |
+| `prompts/render/`                                                              | 渲染器身份、渲染协议、文风和输出格式         |
+| `engine/render/packet-schema.ts`、`packet-validation.ts`、`packet-firewall.ts` | packet 的 schema、校验和秘密防火墙           |
+| `engine/render/render-turn.ts`                                                 | 渲染输入装配与历史分层                       |
+| `host/settlement-request.ts`                                                   | 结算请求装配                                 |
+| `host/render-task.ts`、`host/prose-renderer.ts`                                | 渲染任务、返工与遮蔽                         |
+| `engine/audit/lint-rules.ts`                                                   | 机械 lint，审计与渲染复用同一份              |
+
+`prompts/user/` 是不进 git 的本地覆盖层：放一份同路径的文件，就替换 `prompts/` 里的那份。
 
 ## 2. 建议阅读顺序
 
-1. `AGENTS.md` 宪章段：Prompt 不是防线 / public-secrets-knowledge 三层 / 真名防线 / 硬切优先。
-2. `prompts/settlement/direction-contract.md` + `prompts/render/protocol.md`：确认 direction 与 render 的职责切分，§3 的多数问题来自这条边界。
-3. 跑一遍 `docs/render-bench/`：看现有渲染水准的盲样对比，建立 baseline 体感。
-4. `docs/system-potential-backlog.md`：19 项里大部分已 `[x]`。优先阅读 `[ ]` 项和每节末尾的「后续 / 进阶（未做）」。
+1. `AGENTS.md` 宪章段：Prompt 不是防线 / public-secrets-knowledge 分层 / 真名防线 / 硬切优先。
+2. `prompts/settlement/direction-contract.md` + `prompts/render/system.md`：确认 direction 与 render 的职责切分，§3 的 T1 来自这条边界。
+3. 实际玩几轮，再对照 `runtime/debug/` 里每次结算与渲染调用的完整上下文。
+4. 用 `scripts/render-bench.ts` 对这局存档跑一次盲样对比，建立 baseline 体感。
+5. `docs/system-potential-backlog.md` 的「未完成」部分。
 
-完成以上步骤后，再按具体问题查看 `engine/core/*`。
+完成以上步骤后，再按具体问题查看 `engine/core/*` 和 `host/*`。
 
 ---
 
 ## 3. 未决问题
 
-以下问题按预期影响排序，并分别列出 prompt 侧和 code 侧的约束。
+以下问题按预期影响排序。
 
 ### T1: direction 与 render 的职责边界
 
-这是当前影响范围最大、验证最不充分的边界。`direction-contract.md` 规定结算器把 NPC 行为压成 `npcStances[].move`（一句话的"主动行为"），`render/protocol.md` 再把它展开成有声音的场景。问题：
+结算器把 NPC 的主动行为写成 `npcStances[].move`（一句具体的行动），渲染器再把它展开成有声音的场景。
 
-- **哪些决策该在 direction（可被审计/账本约束），哪些该留给 render 自由发挥？** 现在 `move` 是结算器写死的，渲染器只许"演出不许改写"。这条线划在这里对吗？放太多到 direction → 渲染僵硬；放太多到 render → 失去机械可验证性，违反第一性原则。
-- `npcStances` / `npcOmissions` 的"在场重要 NPC 必须二选一覆盖"是 tool 硬执法的。这个 coverage 模型会不会逼出"为了填字段而填"的假 move？（`direction-contract.md` 自己列了一堆 Bad 例子在防这个——说明这是活的痛点。）
-- packet 用简体中文写平实的事实陈述，不预写正文。早期版本要求英文，实测会把外文人名和反向翻译的地名带进正文，已改；代价是渲染器更容易照抄 packet 措辞，试读时请留意这一点。
+- **哪些决策该在 direction（可被审计和账本约束），哪些该留给 render 自由发挥？** 现在 `move` 由结算器写定，渲染器可以演出，不可以改写。放太多到 direction，渲染僵硬；放太多到 render，失去机械可验证性。
+- 只有本轮主动行动的 NPC 才写 `npcStances`，其余在场者可以留在背景里。这样避免了为填字段而编造行动，代价是结算器可能漏掉本该开口的人。
+- packet 用简体中文写平实的事实陈述，不预写正文。渲染器可能照抄 packet 措辞，试读时请留意。
 
 **建议输出**：拆解几个真实 turn 的 packet 和成品，分别标出 direction 过度规约与 render 自由度不足造成的问题，并设计调整边界的对照实验。
 
-### T2 — `style-rules.md` 23KB 的下沉率
+### T2: 文风规则里还有什么能机械化
 
-这是最大的静态 prompt block。backlog #1 进阶里已经点名一个例子：**"同一意象簇 3 轮内不得重复"可以机械化**——对最近 3 轮正文做意象关键词计数，超限就在下一轮 pre-response 动态注入"本轮禁用意象：X、Y"，把静态黑名单变成带违规上下文的动态注入。
+`prompts/render/style-rules.md` 现在只留下需要模型判断的部分，「出现即错误」的模式在 `lint-rules.ts`。仍靠自觉的例子是「不要连续几轮依赖同一意象」：可以统计近期正文的意象用词，超限时在下一轮渲染输入里点名本轮应避开的意象。请判断误报率是否可接受，以及还有哪些规则适合这样处理。
 
-请将这 23KB 规则分为「可机械检测或动态注入」与「只能由模型判断」两类。前者应下沉到 `lint-rules.ts` 或动态注入，后者保留在 prompt 中并精简重复内容。
+### T3: packet 是否只含主角能感知的事实
 
-### T3 — 真名防线 / secrets 在 render 侧的 prompt 冗余
-
-秘密泄漏已经是**三重防御**：packet 防火墙（结算器侧过滤）+ render lint 扫描真名串 + 账本（`secrets.revealState`）。那么 render 侧 prompt 里关于"别说真名"的文字还需要多少？prompt 和 code 在这里是否有冗余执法（违反"Prompt 不是防线"。既然 code 已经保证该约束，prompt 不应再承担防线职责，最多提示写作语气）。判断：哪些 prompt 句子是 code 已经保证的，可以删。
+未揭示的真名和宝具名由 packet 防火墙与正文扫描拦截，幕后事件登记过的人名和短语也不能写进 packet。但这些检查只认得登记过的字符串。用别的说法写出的幕后事实仍可能进入 `resolvedChanges`，目前只靠 `direction-contract.md` 约束。请从真实存档里找出这类 packet，判断能否用 schema 或账本表达「谁感知到了什么」。
 
 ### T4: backlog 中尚未完成的项目
 
-- **#14 heavy 轮并行渲染选优**（`[ ]`）：对 `eventWeight: heavy` 的 turn 并行采样多份渲染，再由 judge 选择结果。该方案需要结果回传机制，并应先验证额外延迟和成本。
-- **#7 canon 研究缓存**（`[ ]`）：casting 子代理的研究结果缓存，未开始。
-- **#19 actor id opaque 化 + name-to-id resolver**（`[ ]`）：消除 firewall key 泄露真名的路径，并支持更换主角。主要涉及 TypeScript 和 schema。
-- 各节末尾的「后续 / 进阶（未做）」：如 #6 的"brief 按当前 location 自动关联注入 2-3 条旧记忆"、#13 的 arc-summary 层（>32 轮摘要滑出后的长程记忆）、#17 的 audit 统计 pressureType 连续重复率。
+- **#14 heavy 轮并行渲染选优**：需要先验证延迟与费用。
+- **#19 actor id 不透明化**：消除 actor id 带出真名的路径，主要涉及 TypeScript 和 schema。
+- **#7 canon 资料缺口**，以及几个已落地条目的后续。
 
-### T5 — 双 pass 的延迟/成本与 UX
+### T5: 双 pass 的延迟与成本
 
-backlog #12 自己记了：双 pass 延迟靠"结算器上下文缩水"对冲，等待期用 `setWorkingMessage`/`setStatus`/`setWidget` 流式显示结算状态行。你判断这个对冲够不够、render 模型选型（`FATE_RENDER_MODEL`）有没有更优解。
+结算阶段在网页上显示当前步骤和已用时间，正文以流式预览显示。文笔模型和温度可以在网页「设置」里按存档选择，也可以用 `FATE_RENDER_MODEL` 和 `FATE_RENDER_TEMPERATURE` 设默认值。请判断等待体验是否可接受，以及两个 pass 怎样搭配模型更划算。
 
 ---
 
 ## 4. 评测工具
 
-不要只用「更沉浸」等无法复现的判断说明改动。仓库已有以下 A/B harness：
+不要只用「更沉浸」等无法复现的判断说明改动。仓库已有以下工具：
 
-- `scripts/render-bench.ts`（用法见文件头，例如 `node scripts/render-bench.ts --turns 1 --rounds 3`）：多模型 × 多轮 × 盲样渲染对比。
-- `docs/render-bench/<timestamp>/turn-NN/`：每个 turn 有 `baseline.md`、各模型 `round-N.md`、`blind/sample-NN.md` + `key.json`（盲评对照）。
-- `docs/spikes/two-pass/`：双 pass 的早期实测样本（turn-52/55/57 的 input/baseline/rendered）。
-- `scripts/audit-session.ts`（`pnpm audit:session`）：对真实 session 跑叙事纪律回归——时间推进覆盖率、无代价连续段、output 契约机械子集、**未揭示秘密泄漏**。你的 prompt 改动可以用它做回归，证明没把纪律改坏。
+- `scripts/render-bench.ts`（用法见文件头，例如 `node scripts/render-bench.ts --turns 1 --rounds 3`）：从存档取历史回合，做多模型 × 多轮 × 盲样渲染对比。会产生模型费用。
+- 它的结果写到本地的 `docs/render-bench/<timestamp>/turn-NN/`（不进 git）：`baseline.md` 是当时交付的正文，各模型目录下是 `round-N.md`，`blind/` 里是匿名样本和揭盲用的 `key.json`。
+- `docs/spikes/two-pass/`：双 pass 的早期实测样本（turn-52/55/57 的 input/baseline/rendered），早于现在的 packet 契约，只作参考。
+- `pnpm audit:session`：对存档做叙事纪律回归，包括时间推进覆盖率、工具调用与错误、正文 lint、**未揭示秘密泄漏**和后台义务的处理情况。
 
-可以扩展 harness，加入 NPC 声音区分度、意象重复率或节奏曲线等指标，也可以调整 judge 模型和盲样集。新增指标应能在 CI 或本地脚本中复现。
+可以扩展评测，加入 NPC 声音区分度、意象重复率或节奏曲线等指标，也可以给盲样加评审模型。新增指标应能在本地脚本中复现。
 
 ---
 
 ## 5. 工作纪律（提交前必过）
 
-`AGENTS.md` 「提交」段要求通过 typecheck、lint、format check 和 test。一个 commit 只处理一件事，commit message 使用英文祈使句。若 prompt 规则可以机械检测，应优先把它下沉到 `lint-rules.ts` 或其它合适的 engine 边界，并补测试。
+`AGENTS.md`「提交」段要求通过 typecheck、lint、format check 和 test。一个 commit 只处理一件事，commit message 使用英文祈使句。若 prompt 规则可以机械检测，应优先把它下沉到 `lint-rules.ts` 或其它合适的 engine 边界，并补测试。
 
 ---
 
-## 附录 A — SillyTavern → fsn 概念映射
+## 附录 A — SillyTavern → 本项目概念映射
 
-| ST 概念                  | fsn 对应                                                                                      | 备注                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| System prompt / 角色卡   | `prompts/system-*.md` + `prompts/gm-*.md` 分模块                                              | 按 pass 分组（settlement/render/both）       |
-| Jailbreak / prefill      | 两段式 render（洁净室渲染器）                                                                 | 我们用结构隔离代替越狱，不喂 prefill         |
-| World Info / Lorebook    | `world-data/*.json`（characters/servants/locations/timelines/world）+ engine 按 presence 注入 | 注入是 engine 算的，不是关键词触发           |
-| Regex 后处理             | `engine/audit/lint-rules.ts`（纯函数 + 测试）                                                 | 审计与渲染复用同一份                         |
-| Author's Note / 深度注入 | engine 装配的 turn context（mechanical_state / turn_reminder / direction_contract）           | 见 backlog #11 的 KV-cache 注入顺序          |
-| 变量 / MVU 状态栏        | `engine/core/state/state.ts` 的 public/secrets 分层 + 领域工具                                | 工具是领域事件，不是状态栏（AGENTS.md 戒律） |
-| 楼层记忆 / 摘要          | `prose-digest-store.ts` 双层滑窗 + packet 机械摘要（#13）                                     | >32 轮仍会丢，arc-summary 层未做             |
-| 抽卡 / 骰子              | `engine/core/utils/seeded-rng.ts`（确定性，rewind 安全）                                      |                                              |
+| ST 概念                  | 本项目对应                                                     | 备注                                                            |
+| ------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------- |
+| System prompt / 角色卡   | `prompts/settlement/`、`prompts/render/`                       | 按 pass 分目录，装配顺序在 `prompts/preset-*.json`              |
+| Preset 的本地修改        | `prompts/user/`                                                | 本地覆盖层，不进 git，不进发布包                                |
+| Jailbreak                | 洁净室渲染器                                                   | 用结构隔离代替越狱                                              |
+| World Info / Lorebook    | `world-data/` + `lookup` 工具                                  | GM 按需查询，不靠关键词触发                                     |
+| Regex 后处理             | `engine/audit/lint-rules.ts`                                   | 审计与渲染复用同一份；本地规则放 `prompts/user/prose-lint.json` |
+| Author's Note / 深度注入 | 每次结算请求末尾的动态块                                       | state brief、后台账本、在场 NPC 印象卡和 packet 契约            |
+| 变量 / MVU 状态栏        | `engine/core/state/state.ts` 的 public/secrets 分层 + 领域工具 | 工具是领域事件，不是状态栏                                      |
+| 楼层记忆 / 摘要          | 渲染侧的全文层与摘要层；结算侧折叠旧回合                       | 见 backlog #13 与 ADR 0008                                      |
+| Swipe / 分支             | 重写与回退都开新分支                                           | 旧分支连同状态保留（ADR 0009）                                  |
+| 抽卡 / 骰子              | `engine/core/utils/seeded-rng.ts`                              | 确定性，回退后重放结果一致                                      |
 
-附录 B（按需）：`docs/adr/` 记录双 pass、public/secret 拆分、engine 账本执法、slim settlement 和 spawn seam 等架构决策。审查相关设计前，请先查看对应 ADR 的证据与取舍。
+附录 B（按需）：`docs/adr/` 记录双 pass、public/secret 拆分、engine 账本执法和 durable 宿主等架构决策。标有 Superseded 的只作历史参考。
 
 ---
 
