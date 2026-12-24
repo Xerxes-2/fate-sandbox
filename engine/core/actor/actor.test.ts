@@ -60,10 +60,30 @@ void test("ensurePublicNpc creates a minimal public skeleton", () => {
   const actor = publicState.actors["tohsaka-rin"];
   assert.equal(result.message, "public npc skeleton 已写入：tohsaka-rin。");
   assert.equal(actor?.presentation.internalName, "远坂凛");
+  assert.equal(actor?.presentation.renderName, "远坂凛");
   assert.equal(actor?.presentation.apparentAge, "玩家可见年龄未确认");
   assert.deepEqual(actor?.inventory.ordinaryItems, []);
   assert.equal(actor?.relationshipToProtagonist.stance, "neutral");
   assert.equal(publicState.scene.presentActorIds.includes("tohsaka-rin"), false);
+});
+
+void test("ensurePublicNpc preserves a distinct player-facing render name", () => {
+  const draft = createInitialState();
+
+  upsertActor(draft, {
+    kind: "ensure-public-npc",
+    npc: {
+      id: "homurahara-duty-teacher",
+      internalName: "Homurahara duty teacher",
+      renderName: "值班老师",
+      publicIdentity: "放学后仍在校内值班的穗群原学园教师。",
+    },
+    reason: "确保内部标识不会泄漏到玩家正文",
+  });
+
+  const actor = draft.public.actors["homurahara-duty-teacher"];
+  assert.equal(actor?.presentation.internalName, "Homurahara duty teacher");
+  assert.equal(actor?.presentation.renderName, "值班老师");
 });
 
 void test("ensurePublicNpc does not overwrite an existing actor", () => {
