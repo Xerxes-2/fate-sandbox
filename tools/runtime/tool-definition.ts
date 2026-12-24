@@ -2,6 +2,7 @@ import type { TSchema } from "typebox";
 
 import type { BackstageDirector } from "../../engine/core/backstage/backstage-director.ts";
 import type { OpeningDraft } from "../../engine/core/campaign/opening-sheet.ts";
+import type { DeliveredNarrativeTurn } from "../../engine/session-chronology/session-chronology.ts";
 import type { ToolResult } from "./tool-result.ts";
 
 /** 工具可用的宿主能力。Game State 不在这里：它由宿主绑定的状态槽提供。 */
@@ -10,6 +11,8 @@ export interface FateToolContext {
   backstage: BackstageDirector;
   /** 玩家点「开始」时定稿的开局表；不是从表单开局时缺省。 */
   openingDraft: OpeningDraft | undefined;
+  /** 当前分支上玩家已经读到的正文，按时间顺序。 */
+  deliveredTurns(): Promise<readonly DeliveredNarrativeTurn[]>;
 }
 
 /**

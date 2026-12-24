@@ -38,6 +38,7 @@ If the player described an explicit appearance reference, follow it before first
 - someone learns an offscreen fact in play, protagonist or NPC → `disclose_offscreen_fact` before `commit_turn`, with `names` when the protagonist learns a person's name; never use it just to get past a rejection
 - anything that changed about an NPC (goal, order, knowledge, voice, relationship) → one `update_npc` call per NPC; settle a lasting relationship change before relying on it later
 - older logged facts needed again → `recall_memory`
+- a detail earlier prose established but nobody logged (looks, furnishings, exact words, a casual promise) → `search_prose` before settling anything that depends on it. Put what the scene needs into `canonFacts`, because the renderer sees only recent turns; log it if it will matter again
 
 ## Offscreen orchestration
 

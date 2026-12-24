@@ -33,9 +33,18 @@ import {
   SETTLEMENT_REMINDER,
 } from "../engine/prompt-assembly/settlement-reminder.ts";
 import { parseDirectionPacket } from "../engine/render/packet-schema.ts";
-import { SUBMIT_DIRECTION_PACKET_TOOL } from "../engine/session-chronology/session-chronology.ts";
+import {
+  deliveredNarrativeTurns,
+  SUBMIT_DIRECTION_PACKET_TOOL,
+} from "../engine/session-chronology/session-chronology.ts";
 import { DEBUG_TOOL_DEFINITIONS, TOOL_DEFINITIONS } from "../tools/registry.ts";
-import { type EntryReader, readBranch, readTurns } from "./branch.ts";
+import {
+  type EntryReader,
+  type PlayerTurn,
+  readBranch,
+  readTurns,
+  settledTurns,
+} from "./branch.ts";
 import { createBackstageDirector, createDirectorTask } from "./director-task.ts";
 import { GameStateDoc, OpeningSheetDoc, TurnEntry, writeGameState } from "./documents.ts";
 import { toJsonObject } from "./json.ts";
@@ -99,6 +108,14 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
         opening === undefined || opening.sheet === null
           ? undefined
           : parseOpeningDraft(opening.sheet),
+      deliveredTurns: async () =>
+        api.commit(
+          async (tx) =>
+            deliveredNarrativeTurns(
+              settledTurns(await turnsInTransaction(tx, api.conversationId, context)),
+            ),
+          context,
+        ),
     });
   };
 
@@ -201,16 +218,25 @@ function bindTool(
   });
 }
 
+/** 工具只能在事务里读历史；须在该事务的首次写入前调用。 */
+async function turnsInTransaction(
+  tx: Tx,
+  conversationId: ConversationId,
+  context: Context,
+): Promise<PlayerTurn[]> {
+  const reader: EntryReader = {
+    entries: (query, limit, cursor) => tx.scanEntries({ ...query, conversationId }, limit, cursor),
+  };
+  return readTurns(await readBranch(reader, context));
+}
+
 /** 本轮玩家输入的 id；一轮只能有一份被接受的 packet。须在本次提交的首次写入前调用。 */
 async function unsettledInput(
   tx: Tx,
   conversationId: ConversationId,
   context: Context,
 ): Promise<EntryId> {
-  const reader: EntryReader = {
-    entries: (query, limit, cursor) => tx.scanEntries({ ...query, conversationId }, limit, cursor),
-  };
-  const current = readTurns(await readBranch(reader, context)).at(-1);
+  const current = (await turnsInTransaction(tx, conversationId, context)).at(-1);
   if (current === undefined) {
     throw new Error("没有玩家输入，不能提交 direction packet。");
   }

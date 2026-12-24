@@ -5,6 +5,7 @@ import { overrideLockedFactToolDefinition } from "./debug/override-locked-fact.t
 import { resetStateToolDefinition } from "./debug/reset-state.ts";
 import { lookupToolDefinition } from "./lookup/lookup.ts";
 import { readSkillToolDefinition } from "./lookup/read-skill.ts";
+import { searchProseToolDefinition } from "./lookup/search-prose.ts";
 import { commitTurnToolDefinition } from "./settlement/commit-turn.ts";
 import { configureCampaignToolDefinition } from "./settlement/configure-campaign.ts";
 import { discloseOffscreenFactToolDefinition } from "./settlement/disclose-offscreen-fact.ts";
@@ -53,6 +54,7 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   submitDirectionPacketToolDefinition,
   updateHookToolDefinition,
   lookupToolDefinition,
+  searchProseToolDefinition,
   readSkillToolDefinition,
 ];
 

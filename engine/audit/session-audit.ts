@@ -50,7 +50,13 @@ export interface AuditInput {
 const CANONICAL_COMMIT_TOOLS = new Set(["commit_turn"]);
 
 /** 不改变 state 的只读工具；get_status 冗余判定用 */
-const READ_ONLY_TOOLS = new Set(["get_status", "lookup", "read_skill", "get_state_schema"]);
+const READ_ONLY_TOOLS = new Set([
+  "get_status",
+  "lookup",
+  "read_skill",
+  "search_prose",
+  "get_state_schema",
+]);
 
 function topLevelTime(args: unknown): { present: boolean; elapsedMinutes: number } {
   if (!isRecord(args)) return { present: false, elapsedMinutes: 0 };

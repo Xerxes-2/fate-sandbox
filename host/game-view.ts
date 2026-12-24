@@ -168,6 +168,7 @@ function buildStatus(snapshot: GameSnapshot, last: PlayerTurn | undefined): Game
 /** 浏览器会看到这些文案，所以只列本来就公开的步骤；其余工具一律显示缺省文案。 */
 const STEP_LABELS: ReadonlyMap<string, string> = new Map([
   ["lookup", "查阅设定"],
+  ["search_prose", "翻阅前文"],
   ["initialize_new_game", "布置开局"],
   ["resolve_combat_exchange", "裁定行动"],
   ["commit_turn", "记录本轮结果"],

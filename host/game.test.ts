@@ -121,6 +121,36 @@ void test("the opening sheet survives a failed start and stays off the renderer"
   await game.close();
 });
 
+void test("the GM can search prose the player has read, but not prose from a rewound turn", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  const filler = "雨一直下。".repeat(120);
+  const search = callTool("search_prose", { keywords: ["左眼", "怀表"] });
+
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  faux.script.render.push(fauxAssistantMessage(`老板娘的左眼是灰色的。${filler}`));
+  await play(game, "/skill:start-game 从者开局");
+  faux.script.settlement.push(submitPacket());
+  faux.script.render.push(fauxAssistantMessage(`柜台上放着一只怀表。${filler}`));
+  const second = (await play(game, "看柜台")).turns[1];
+  assert.ok(second);
+
+  faux.script.settlement.push(search, submitPacket());
+  await play(game, "回想刚才看到的");
+  assert.match(
+    lastSettlement(faux),
+    /【第 1 轮】\\n老板娘的左眼是灰色的。[\s\S]*柜台上放着一只怀表/u,
+  );
+
+  await game.rewind(second.inputId);
+  faux.script.settlement.push(search, submitPacket());
+  await play(game, "回想老板娘");
+  assert.match(lastSettlement(faux), /已搜索 1 轮正文/u);
+  assert.match(lastSettlement(faux), /老板娘的左眼是灰色的/u);
+  assert.doesNotMatch(lastSettlement(faux), /柜台上放着一只怀表/u);
+  await game.close();
+});
+
 void test("the opening thinks longer than later turns, including after rewinding to it", async () => {
   const faux = createFauxModels();
   const { game } = await openFauxGame(faux, new MemoryStorage(), {

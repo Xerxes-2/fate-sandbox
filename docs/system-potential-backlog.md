@@ -65,6 +65,7 @@
 | 16  | 关系信号账本         | `engine/core/actor/relationship-signal.ts`、`update_npc`                                                                                                        |
 | 17  | 各世界线的后台压力表 | `world-data/timeline-pressure-palettes.ts`，由后台导演的输入装配读取                                                                                            |
 | 18  | Windows 启动脚本     | `start.ps1` 与 `start.sh` 都只启动 `host/main.ts`                                                                                                               |
+| 20  | 旧正文搜索           | `engine/session-chronology/prose-search.ts`、`search_prose`。GM 按关键词查当前分支的正文原文，补上没有记账的细节                                                |
 
 ## 实施提醒
 

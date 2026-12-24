@@ -11,6 +11,7 @@ export function createFakeToolHost(): FakeToolHost {
     directorRuns,
     signal: new AbortController().signal,
     openingDraft: undefined,
+    deliveredTurns: async () => [],
     backstage: {
       start: async (prompt, lineId) => {
         const runId = `bl-${lineId}-${directorRuns.length + 1}`;
