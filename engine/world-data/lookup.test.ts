@@ -44,7 +44,7 @@ void test("lookupWorldData finds Fate EXTRA timeline contract", () => {
 void test("lookupWorldData finds Fate EXTRA character indexes", () => {
   const hakuno = lookupWorldData({ query: "Fate EXTRA 岸波白野 主人公 记忆缺损" });
   assert.match(hakuno.text, /\[角色\] 岸波白野/);
-  assert.match(hakuno.text, /不要默认玩家就是岸波白野/);
+  assert.match(hakuno.text, /主角就叫岸波白野/);
 
   const rin = lookupWorldData({ query: "远坂凛 EXTRA 霊子黑客 不是 Fate stay night" });
   assert.match(rin.text, /\[角色\] 远坂凛（EXTRA）/);

@@ -6,6 +6,8 @@ export interface OpeningRoleOption {
   id: string;
   label: string;
   kind: RoleKind;
+  /** 玩家没写姓名时主角就叫这个；没有时由 GM 起名。 */
+  defaultName?: string;
 }
 
 /** 只有这个剧本才有的选项。 */
@@ -43,7 +45,7 @@ const MEMORY: ScenarioField = {
 
 /** SE.RA.PH 里没有误入的普通人：不是参赛者，就是学园 NPC。 */
 const SERAPH_ROLES: OpeningScenario["roles"] = [
-  MASTER,
+  { ...MASTER, defaultName: "岸波白野" },
   SERVANT,
   { id: "npc", label: "学园 NPC", kind: "ordinary" },
   TRAVELLER,

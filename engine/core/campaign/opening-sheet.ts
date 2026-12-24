@@ -135,7 +135,7 @@ export function sealOpeningSheet(draft: OpeningDraft): OpeningSheet {
   const common = {
     world: seal("world"),
     canon: seal("canon"),
-    protagonist: seal("protagonist"),
+    protagonist: withDefaultName(seal("protagonist"), option, draft.sets.canon),
     people: seal("people"),
     scene: seal("scene"),
   };
@@ -323,6 +323,20 @@ function sealRole(
     spirit: seal("spirit"),
     parameters: seal("parameters"),
   };
+}
+
+/** 对应了别的原作人物、或岸波白野已被顶替时，不能再套用默认姓名。 */
+function withDefaultName(
+  protagonist: FieldSetValues["protagonist"],
+  { defaultName }: OpeningRoleOption,
+  { person, relation }: FieldSetValues["canon"],
+): FieldSetValues["protagonist"] {
+  const fits =
+    person.trim() === "" ||
+    (person.trim() === defaultName && (relation === "" || relation === "play"));
+  return protagonist.name === "" && fits && defaultName !== undefined
+    ? { ...protagonist, name: defaultName }
+    : protagonist;
 }
 
 function withCanonRole(sheet: OpeningSheet): OpeningSheet {

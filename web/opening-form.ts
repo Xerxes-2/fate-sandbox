@@ -186,7 +186,7 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
   }
 
   function showSections(): void {
-    const { kind, label } = setup.role();
+    const { kind, label, defaultName } = setup.role();
     const active = new Set([...common, ...options.roleSets[kind]]);
     for (const section of sections) {
       for (const { id, root } of section.groups) {
@@ -194,6 +194,10 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
       }
       section.showTitle(label);
       section.root.hidden = section.groups.every(({ root }) => root.hidden);
+    }
+    const name = controls.get("protagonist.name")?.control.root.querySelector("input");
+    if (name) {
+      name.placeholder = defaultName === undefined ? "" : `留空就叫${defaultName}`;
     }
   }
 

@@ -98,7 +98,7 @@ function fieldCatalog(): string {
   const { presets } = openingOptions();
   const worlds = presets.flatMap(({ id, label, startsAt, roles, fields, canonRoles }) => [
     `- ${id}：${label}；默认从 ${startsAt} 开始`,
-    `  - roleId：${roles.map((role) => `${role.id}（${role.label}，${role.kind}）`).join("、")}`,
+    `  - roleId：${roles.map((role) => `${role.id}（${role.label}，${role.kind}${role.defaultName === undefined ? "" : `，姓名留空就叫${role.defaultName}`}）`).join("、")}`,
     ...fields.map(
       (field) =>
         `  - scenario.${id}.${field.id}：${field.label}；${choiceList(field)}${

@@ -221,7 +221,7 @@
   },
   "岸波白野": {
     "类型": "角色",
-    "原文": "<岸波白野character>\n名字:岸波白野\n别名:主人公 (EXTRA);Hakuno Kishinami;岸浪白野;月之Master;ザビ\n作品:Fate/EXTRA\n时期:Fate/EXTRA\n定位:月之圣杯战争的玩家主角；可为男性或女性，名字可由玩家指定。\n\n事实边界:\n- 在 Fate/EXTRA 本篇中，主角姓名可输入；“岸波白野”是漫画版、ドラマCD版等采用的名字。\n- 主角原因不明地失去记忆，被投入 SE.RA.PH 的月之圣杯战争。\n- 可与 Saber、Archer 或 Caster 三名候选从者之一契约。\n\n行为边界:\n- 不要默认玩家就是岸波白野；只有开局明确选择时才使用。\n- 记忆缺损、性别、从者和参赛动机都必须以 campaign premise / start-game 结果为准。\n- 不要把 CCC、EXTELLA 或 FGO 的后续身份自动套进 EXTRA 本篇。\n\n戏剧用途:\n- 用作 Extra 开局模板时，围绕「弱小 Master 在规则不明的电子淘汰赛中求生」展开。\n- 玩家不知道的对手真名、Moon Cell 深层真相和后期路线事实不能公开。\n</岸波白野character>",
+    "原文": "<岸波白野character>\n名字:岸波白野\n别名:主人公 (EXTRA);Hakuno Kishinami;岸浪白野;月之Master;ザビ\n作品:Fate/EXTRA\n时期:Fate/EXTRA\n定位:月之圣杯战争的玩家主角；可为男性或女性，名字可由玩家指定。\n\n事实边界:\n- 在 Fate/EXTRA 本篇中，主角姓名可输入；“岸波白野”是漫画版、ドラマCD版等采用的名字。\n- 主角原因不明地失去记忆，被投入 SE.RA.PH 的月之圣杯战争。\n- 可与 Saber、Archer 或 Caster 三名候选从者之一契约。\n\n行为边界:\n- 玩家以御主开局又没写姓名时，主角就叫岸波白野；写了别的姓名时，不要再让另一个岸波白野登场。\n- 记忆缺损、性别、从者和参赛动机都必须以 campaign premise / start-game 结果为准。\n- 不要把 CCC、EXTELLA 或 FGO 的后续身份自动套进 EXTRA 本篇。\n\n戏剧用途:\n- 用作 Extra 开局模板时，围绕「弱小 Master 在规则不明的电子淘汰赛中求生」展开。\n- 玩家不知道的对手真名、Moon Cell 深层真相和后期路线事实不能公开。\n</岸波白野character>",
     "时期": "Fate/EXTRA"
   },
   "远坂凛（EXTRA）": {

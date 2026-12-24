@@ -14,6 +14,7 @@ import {
 
 const parse = (draft: object): OpeningDraft => parseOpeningDraft(draft);
 const seal = (draft: object): OpeningSheet => sealOpeningSheet(parse(draft));
+const nameOf = (draft: object): string => seal(draft).common.protagonist.name;
 
 void test("a half-filled draft is kept as is, and only starting checks its values", () => {
   const draft = { roleId: "servant", sets: { parameters: { mana: "很强" } } };
@@ -199,6 +200,23 @@ void test("an EXTRA master has no command spells until the preliminary's contrac
     const roles = getState().public.actors["zhou-xu"]?.roles.map(({ kind }) => kind);
     assert.deepEqual(roles, expected, stage);
   }
+});
+
+void test("an unnamed EXTRA master is Hakuno Kishinami unless another canon character is chosen", () => {
+  for (const presetId of ["extra_2032_seraph", "extra_ccc_2032_far_side"]) {
+    const master = { presetId, roleId: "master" };
+    assert.equal(nameOf(master), "岸波白野");
+    assert.equal(nameOf({ ...master, sets: { protagonist: { name: "周叙" } } }), "周叙");
+    assert.equal(nameOf({ ...master, sets: { canon: { person: "远坂凛" } } }), "");
+    const hakuno = (relation: string): object => ({
+      ...master,
+      sets: { canon: { person: "岸波白野", relation } },
+    });
+    assert.equal(nameOf(hakuno("play")), "岸波白野");
+    assert.equal(nameOf(hakuno("replace")), "");
+    assert.equal(nameOf({ presetId, roleId: "npc" }), "");
+  }
+  assert.equal(nameOf({ roleId: "master" }), "");
 });
 
 void test("powers and class cards land on the protagonist", () => {

@@ -267,13 +267,13 @@ FSF 注意：
 Fate/EXTRA 注意：
 
 - EXTRA preset 只是提供 Moon Cell / SE.RA.PH 月之圣杯战争结构。
-- 不要默认玩家就是岸波白野；主角身份、Servant、记忆缺损程度和回合位置由玩家的选择决定。
+- 玩家选御主又没写姓名时，主角就叫岸波白野，引擎会写进参数；玩家选从者又没写御主是谁时，御主就是岸波白野。Servant、记忆缺损程度和回合位置仍由玩家的选择决定。
 - 不要把冬木七骑规则、Fate/EXTRA CCC、FGO SE.RA.PH 或 EXTELLA 后续设定自动混入。
 
 Fate/EXTRA CCC 注意：
 
 - CCC preset 是 Moon Cell 月之裏側 / 旧校舍 / Sakura Labyrinth 异常结构，不是普通 128 人 tournament。
-- 不要默认玩家就是岸波白野，也不要默认已选择尼禄、无铭、玉藻前或吉尔伽美什。
+- 主角与御主的姓名同 EXTRA，默认岸波白野；不要默认已选择尼禄、无铭、玉藻前或吉尔伽美什。
 - 不要把 CCC FoxTail、FGO SE.RA.PH、EXTELLA 或后续 Sakura Five 设定自动混入。
 - eros / 情念主题必须服务隐私、记忆、欲望、控制和选择代价；不要写成无意义卖肉。
 
