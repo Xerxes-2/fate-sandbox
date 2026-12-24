@@ -10,7 +10,7 @@
 
 核心组成：
 
-- `prompts/`：GM prompt 模块，按 pass 分目录：`settlement/`（system、principles、world-context、input-guide、tool-policy、hard-rules、direction-contract）、`render/`（system、protocol、style-rules、output-contract）、`user/`（本地覆盖层，镜像同构）。
+- `prompts/`：GM prompt 模块，按 pass 分目录：`settlement/`（system、principles、world-context、input-guide、tool-policy、hard-rules、direction-contract）、`render/`（system、protocol、style-rules、output-contract）、`setup/`（开局助手的 system）、`user/`（本地覆盖层，镜像同构）。
 - `skills/start-game/`：新游戏初始化流程机。只负责新游戏/重新开始/创建角色，不负责续局或修档。
 - `engine/core/`：确定性领域引擎。state、scene、actor、servant、economy、memory、secret、offscreen 等逻辑在这里落地。
 - `tools/`：GM 领域事件工具。工具不是状态栏更新器，而是 GM 改变世界的接口。
@@ -490,6 +490,7 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 
 - **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进原则在 `principles.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`。不要把所有规则塞进 system 层。
 - **改 `/skill:start-game`** → 它只处理新游戏/重新开始/创建角色，一轮内完成初始化和开场。选项由 Web 表单收集，字段只在 `engine/core/campaign/opening-fields.ts` 声明（类型、可见范围、是否记进幕后账本），各世界线的身份与专属选项在 `world-data/opening-scenarios.ts`；校验、网页控件和 GM 材料都由声明得出，不要另写。写入 state 的规则在 `engine/core/campaign/opening-sheet.ts`，改字段时同步 skill 阶段 2 的表格。必须保持public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
+- **改开局助手** → 它只有查设定和改表两个工具，碰不到 Game State，也不能开始游戏；对话存在 `OpeningChatDoc`，结算、渲染和导演都不得读取。网页和助手都按字段路径提交改动，规则在 `engine/core/campaign/opening-edits.ts`：玩家写过的字段只能变成建议，不合格的取值退回给模型。对话流程在 `host/opening-desk.ts`，规则文本在 `prompts/setup/system.md`，字段说明由声明生成。
 - **新增工具** → 在 `tools/registry.ts` 注册；description 写成紧凑的「一行用途 + 使用边界 bullet + 禁区 bullet」，避免「必须调用场景/严禁行为」长清单诱导模型过度推理。工具应是领域事件，不是状态栏 setter。不要在当前工具契约里提旧字段、旧 kind 或旧入口。
 - **模型常犯错** → 先写回归测试或 JSONL 统计复现，再加工具拒绝/领域 invariant/schema 约束/迁移。不要只补 prompt。
 - **改 state 结构** → 同步 initial state + schema；有已发布存档时 bump `GameStateDoc.version` 并新增相邻版本迁移和测试。只允许经迁移后访问新字段，不做运行时 fallback。

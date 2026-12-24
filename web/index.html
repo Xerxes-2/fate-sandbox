@@ -40,6 +40,11 @@
           <select id="model" aria-describedby="model-hint"></select>
           <p id="model-hint" class="hint">裁定行动和推进剧情，只对当前分支生效。</p>
         </div>
+        <div class="field" id="chat-model-field" hidden>
+          <label for="chat-model">开局助手模型</label>
+          <select id="chat-model" aria-describedby="chat-model-hint"></select>
+          <p id="chat-model-hint" class="hint">只用来陪你填表，不影响开局之后。</p>
+        </div>
         <div class="field">
           <label for="render-model">正文模型</label>
           <select id="render-model" aria-describedby="render-model-hint"></select>
@@ -74,7 +79,10 @@
       <main id="reader">
         <form id="opening" hidden>
           <h2>这一局从哪里开始</h2>
-          <p class="hint">除了世界线和身份，都可以留空，留空的由 GM 决定。写下的内容会自动保存。</p>
+          <p class="hint">
+            除了世界线和身份，都可以留空，留空的由 GM
+            决定。不想自己填，就跟助手聊，让它替你写。内容会自动保存。
+          </p>
           <div id="opening-fields"></div>
           <button type="submit">开始这一局</button>
         </form>
@@ -84,6 +92,20 @@
       <aside id="panels">
         <nav id="tabs" role="tablist" aria-label="档案"></nav>
         <div id="panel" role="tabpanel"></div>
+        <section id="chat" role="tabpanel" aria-label="开局助手" hidden>
+          <div id="chat-log"></div>
+          <form id="chat-form">
+            <textarea
+              id="chat-input"
+              rows="2"
+              maxlength="8000"
+              aria-label="对开局助手说"
+              placeholder="想玩什么样的故事？"
+            ></textarea>
+            <button type="submit" id="chat-send">发送</button>
+            <button type="button" id="chat-abort" hidden>中止</button>
+          </form>
+        </section>
       </aside>
       <form id="composer">
         <div id="choices"></div>

@@ -139,9 +139,6 @@ export function sealOpeningSheet(draft: OpeningDraft): OpeningSheet {
   if (presetId === CAMPAIGN_PRESETS.custom_worldline.id && common.world.premise === "") {
     throw new Error("自定义世界线需要写明世界设定：时间、地点和背景。");
   }
-  if (common.world.startsAt !== "") {
-    startInstant(common.world.startsAt, getCampaignPreset(presetId));
-  }
   const sheet = withCanonRole(
     {
       presetId,
@@ -245,6 +242,10 @@ export function recordOpeningFacts(draft: State, sheet: OpeningSheet): void {
       revealState: "hidden" as const,
     })),
   );
+}
+
+export function presetLabel(preset: CampaignPreset): string {
+  return preset.title.replace(/\s*叙事$/u, "");
 }
 
 export function isPresetId(value: string): value is CampaignPresetId {

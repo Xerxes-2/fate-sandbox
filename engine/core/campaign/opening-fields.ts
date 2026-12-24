@@ -7,6 +7,7 @@ import {
   NOBLE_PHANTASM_RANK_SCHEMA,
 } from "../actor/actor-schema.ts";
 import { SERVANT_CLASSES } from "../state/state-enum-schemas.ts";
+import { DEFAULT_TIME_ZONE, localTimeToIso } from "../utils/date-time.ts";
 import { isRecord } from "../utils/typebox-validation.ts";
 
 const MAX_TEXT = 4000;
@@ -437,6 +438,19 @@ export function describeField(field: OpeningField, value: FieldValue | undefined
   return [`${field.label}：${describeValue(field, value)}`];
 }
 
+/** 只写内容、不带字段名；没写时为空串。 */
+export function fieldText(field: OpeningField, value: FieldValue): string {
+  if (Array.isArray(value)) {
+    return describeField(field, value).join("\n");
+  }
+  return value === "" || value === false ? "" : describeValue(field, value);
+}
+
+/** 核对单个字段的取值；错误消息直接展示给玩家。 */
+export function checkField(field: OpeningField, value: FieldValue): void {
+  sealValue(field, value, "");
+}
+
 /** 多行文本框里的一行一项。 */
 export function sheetLines(text: string): string[] {
   return text
@@ -459,6 +473,8 @@ export function noblePhantasmRankOf(
   return RANK_VALIDATORS.noblePhantasm.Check(rank) ? rank : undefined;
 }
 
+/** 日期控件只接受这一种写法，别的写法会显示成空白。 */
+const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u;
 const TEXT_VALIDATOR = Compile(Type.String({ maxLength: MAX_TEXT }));
 
 function parseFields(fields: OpeningFields, value: unknown): Record<string, FieldValue> {
@@ -536,6 +552,13 @@ function sealValue(field: OpeningField, value: FieldValue | undefined, within: s
   }
   if (field.type === "choice" && !Object.hasOwn(field.options, text)) {
     throw new Error(`${within}请重新选择「${field.label}」。`);
+  }
+  if (field.type === "datetime") {
+    if (!LOCAL_TIME.test(text)) {
+      throw new Error(`「${field.label}」应写成 2004-02-01T19:30 这样的格式。`);
+    }
+    // 时区不影响日期本身是否存在。
+    localTimeToIso(text, DEFAULT_TIME_ZONE, field.label);
   }
   if (field.type === "rank" && !RANK_VALIDATORS[field.scale].Check(text)) {
     throw new Error(

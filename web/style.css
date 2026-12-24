@@ -228,6 +228,11 @@ header button {
   padding-block: 0.25em;
 }
 
+/* 填表时助手要写整句的话，比档案宽。 */
+#game.with-chat {
+  grid-template-columns: minmax(0, 1fr) 26rem;
+}
+
 /* 顶栏按钮打开的小面板 */
 
 .menu {
@@ -395,6 +400,13 @@ header button {
 #opening textarea {
   resize: vertical;
   field-sizing: content;
+}
+
+/* 助手写的、玩家还没动过的字段 */
+.assisted {
+  box-shadow:
+    -0.7rem 0 0 var(--ground),
+    calc(-0.7rem - 2px) 0 0 var(--seal);
 }
 
 .rows {
@@ -635,6 +647,95 @@ header button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 开局助手 */
+
+#chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#chat-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+#chat-log > * {
+  margin: 0 0 1.4rem;
+}
+
+#chat-log .player {
+  margin-bottom: 0.8rem;
+}
+
+.answer p {
+  margin: 0 0 0.6rem;
+}
+
+.changes {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.8rem;
+  align-items: baseline;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+
+.changes .path {
+  justify-self: start;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.changes .actions {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.changes p {
+  grid-column: 1 / -1;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.changes .old {
+  color: var(--muted);
+}
+
+.changes .undone p {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+#chat-form {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-end;
+  padding: 0.8rem 1.1rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+#chat-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 30vh;
+  resize: none;
+  field-sizing: content;
+}
+
 #composer {
   grid-area: composer;
   padding: 0.8rem 1.5rem 1.1rem;
@@ -677,7 +778,8 @@ header button {
 }
 
 @media (max-width: 60rem) {
-  #game {
+  #game,
+  #game.with-chat {
     grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     grid-template-areas: "header" "reader" "composer";
   }

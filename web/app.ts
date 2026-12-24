@@ -3,15 +3,17 @@ import type { LobbyView } from "../host/web-server.ts";
 
 import { actionButton, element, node } from "./dom.ts";
 import { renderMarkdown } from "./markdown.ts";
+import { createOpeningChat } from "./opening-chat.ts";
 import { createOpeningForm } from "./opening-form.ts";
 
-type GameContent = Omit<GameView, "status">;
+type GameContent = Omit<GameView, "status" | "opening">;
 type BranchView = GameContent["branches"][number];
 type SaveSummary = LobbyView["games"][number];
 
 const START_COMMAND = /^\/skill:start-game\s+/u;
 const BRANCH_LABELS = { opening: "开局", rewind: "回退", reroll: "重写" } as const;
 const BRANCH_TAB = "branches";
+const CHAT_TAB = "chat";
 
 const lobby = element("lobby", HTMLElement);
 const saves = element("saves", HTMLUListElement);
@@ -30,6 +32,9 @@ const panels = element("panels", HTMLElement);
 const togglePanels = element("toggle-panels", HTMLButtonElement);
 const tabs = element("tabs", HTMLElement);
 const panel = element("panel", HTMLElement);
+const chatPanel = element("chat", HTMLElement);
+const chatModel = element("chat-model", HTMLSelectElement);
+const chatModelField = element("chat-model-field", HTMLElement);
 const opening = element("opening", HTMLFormElement);
 const turnList = element("turns", HTMLElement);
 const live = element("live", HTMLElement);
@@ -45,8 +50,7 @@ let content: GameContent | undefined;
 let status: GameStatus = { kind: "idle" };
 let events: EventSource | undefined;
 let models: readonly string[] = [];
-/** 表单只在打开存档后第一次出现时填入草稿；之后以页面上的内容为准。 */
-let openingLoaded = false;
+let openingView: GameView["opening"] = null;
 let selectedTab = "status";
 let noticeTimer: number | undefined;
 /** 新回合要等进行中的留白撑开后才能滚到顶部，而状态事件晚于正文事件。 */
@@ -54,10 +58,22 @@ let scrollPending = false;
 /** 已渲染的回合，按序号缓存；没变的回合不重建，保住选区与展开状态。 */
 let renderedTurns: string[] = [];
 
-const openingForm = createOpeningForm((sheet) => void act("save-opening", sheet));
+const openingForm = createOpeningForm((edits) => act("save-opening", edits));
+const openingChat = createOpeningChat({
+  // 助手要看到玩家刚写的字，所以先存表再发话。
+  send: async (text) => (await openingForm.flush()) && act("chat", { text }),
+  retry: async () => (await openingForm.flush()) && act("chat-retry"),
+  abort: () => act("chat-abort"),
+  decide: async (target) => (await openingForm.flush()) && act("decide-change", { ...target }),
+  reveal: (path) => {
+    panels.classList.remove("open");
+    togglePanels.setAttribute("aria-expanded", "false");
+    openingForm.reveal(path);
+  },
+});
 
 window.addEventListener("hashchange", () => void open());
-window.addEventListener("pagehide", () => openingForm.flush());
+window.addEventListener("pagehide", () => void openingForm.flush());
 createForm.addEventListener("submit", (event) => {
   event.preventDefault();
   void create();
@@ -86,6 +102,11 @@ renderModel.addEventListener(
   "change",
   () => void changeRender({ model: renderModel.value === "" ? null : renderModel.value }),
 );
+chatModel.addEventListener(
+  "change",
+  () =>
+    void changeSetting("chat-model", { model: chatModel.value === "" ? null : chatModel.value }),
+);
 temperature.addEventListener("change", () => {
   if (temperature.reportValidity()) {
     void changeRender({
@@ -102,8 +123,13 @@ window.setInterval(tickElapsed, 1000);
 void open();
 
 async function open(): Promise<void> {
-  openingForm.flush();
-  openingLoaded = false;
+  const id = location.hash.slice(1);
+  if (gameId !== undefined) {
+    void openingForm.flush();
+  }
+  openingForm.reset();
+  openingChat.reset();
+  openingView = null;
   events?.close();
   events = undefined;
   content = undefined;
@@ -111,7 +137,6 @@ async function open(): Promise<void> {
   renderedTurns = [];
   turnList.replaceChildren();
   panel.replaceChildren();
-  const id = location.hash.slice(1);
   gameId = id === "" ? undefined : id;
   lobby.hidden = gameId !== undefined;
   gamePage.hidden = gameId === undefined;
@@ -136,6 +161,9 @@ async function open(): Promise<void> {
     content = parse<GameContent>(event.data);
     renderGame(content);
   });
+  source.addEventListener("opening", (event: MessageEvent<string>) => {
+    renderOpening(parse<GameView["opening"]>(event.data));
+  });
   source.addEventListener("status", (event: MessageEvent<string>) => {
     status = parse<GameStatus>(event.data);
     renderStatus();
@@ -159,8 +187,9 @@ async function create(): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  openingForm.cancelSave();
-  await act("start", openingForm.read());
+  if (await openingForm.flush()) {
+    await act("start");
+  }
 }
 
 async function submit(text: string): Promise<void> {
@@ -326,10 +355,6 @@ function renderGame(view: GameContent): void {
   title.textContent = view.title;
   document.title = view.title;
   renderSettings(view);
-  if (view.openingDraft !== null && !openingLoaded) {
-    openingLoaded = true;
-    openingForm.load(view.openingDraft);
-  }
   openExport.disabled = !view.turns.some((turn) => turn.delivery !== null);
   renderTurns(view.turns);
   // 正在给分支起名时不重建面板，否则打到一半的字会丢。
@@ -337,6 +362,26 @@ function renderGame(view: GameContent): void {
     renderPanels(view);
   }
   renderStatus();
+}
+
+function renderOpening(view: GameView["opening"]): void {
+  const switched = (view === null) !== (openingView === null);
+  openingView = view;
+  gamePage.classList.toggle("with-chat", view !== null);
+  chatModelField.hidden = view === null;
+  togglePanels.textContent = view === null ? "档案" : "助手";
+  if (view !== null) {
+    openingForm.sync(view.values, view.assisted);
+    openingChat.render(view.chat);
+    renderChatModel(view.chat.model);
+  }
+  if (switched && content !== undefined) {
+    renderPanels(content);
+  }
+}
+
+function renderChatModel(model: string | null): void {
+  fillModels(chatModel, model ?? "", [new Option("跟随结算模型", "")]);
 }
 
 function renderSettings(view: GameContent): void {
@@ -368,6 +413,7 @@ async function changeRender(change: Partial<GameContent["render"]["choice"]>): P
 async function changeSetting(action: string, body: Record<string, unknown>): Promise<void> {
   if (!(await act(action, body)) && content !== undefined) {
     renderSettings(content);
+    renderChatModel(openingView?.chat.model ?? null);
   }
 }
 
@@ -523,6 +569,7 @@ function recovery(message: string, label: string, action: string): HTMLElement {
 
 function renderPanels(view: GameContent): void {
   const entries = [
+    ...(openingView === null ? [] : [{ id: CHAT_TAB, label: "助手" }]),
     ...view.panels.map(({ id, title: label }) => ({ id, label })),
     { id: BRANCH_TAB, label: "分支" },
   ];
@@ -540,6 +587,8 @@ function renderPanels(view: GameContent): void {
       return tab;
     }),
   );
+  chatPanel.hidden = current !== CHAT_TAB;
+  panel.hidden = !chatPanel.hidden;
   const selected = view.panels.find((entry) => entry.id === current);
   panel.replaceChildren(
     selected === undefined ? branchList(view.branches) : renderMarkdown(selected.markdown),

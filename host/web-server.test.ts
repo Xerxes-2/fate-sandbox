@@ -105,7 +105,9 @@ void test("the opening form starts the game in a single settlement", async () =>
     assert.ok(isRecord(lobby) && isRecord(lobby["opening"]));
     const id = await createGame(origin);
     const start = `${origin}/api/games/${id}/start`;
-    const refused = await post(start, { presetId: "nope" });
+    const save = `${origin}/api/games/${id}/save-opening`;
+    assert.equal((await post(save, { presetId: "nope" })).status, 200);
+    const refused = await post(start, {});
     assert.equal(refused.status, 409);
     assert.match(await refused.text(), /世界线/u);
 
@@ -113,9 +115,10 @@ void test("the opening form starts the game in a single settlement", async () =>
     const choices = {
       presetId: "fsf_2008_snowfield",
       roleId: "servant",
-      sets: { scene: { place: "歌剧院" } },
+      "scene.place": "歌剧院",
     };
-    assert.equal((await post(start, choices)).status, 200);
+    assert.equal((await post(save, choices)).status, 200);
+    assert.equal((await post(start, {})).status, 200);
     const events = await fetch(`${origin}/api/games/${id}/events`);
     assert.ok(events.body);
     const decoder = new TextDecoder();
@@ -127,7 +130,7 @@ void test("the opening form starts the game in a single settlement", async () =>
       }
     }
     assert.match(JSON.stringify(faux.requests[0]?.messages), /（fsf_2008_snowfield）/u);
-    assert.equal((await post(start, choices)).status, 409);
+    assert.equal((await post(start, {})).status, 409);
   });
 });
 

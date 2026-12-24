@@ -184,7 +184,8 @@ function resolvePromptModuleBody(module: PromptPresetModule): string {
   return buildStatePressureText();
 }
 
-function readPromptFile(path: string): string {
+/** 玩家在 `prompts/user/` 放了同名文件时用玩家的。 */
+export function readPromptFile(path: string): string {
   return readFileSync(resolvePromptFilePath(path), "utf-8");
 }
 

@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
 import { openingOptions, type OpeningOptions } from "../engine/prompt-assembly/opening-request.ts";
-import { GameActionError } from "./game.ts";
+import { GameActionError } from "./game-action-error.ts";
 
 const WEB_DIRECTORY = join(import.meta.dirname, "..", "web");
 const MAX_BODY_BYTES = 256 * 1024;
@@ -27,6 +27,7 @@ const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
   "/app.ts": { file: "app.ts", type: "text/javascript; charset=utf-8" },
   "/dom.ts": { file: "dom.ts", type: "text/javascript; charset=utf-8" },
   "/opening-form.ts": { file: "opening-form.ts", type: "text/javascript; charset=utf-8" },
+  "/opening-chat.ts": { file: "opening-chat.ts", type: "text/javascript; charset=utf-8" },
   "/markdown.ts": { file: "markdown.ts", type: "text/javascript; charset=utf-8" },
 };
 
@@ -148,9 +149,23 @@ async function runSaveAction(
 async function runAction(game: Game, action: string, body: Record<string, unknown>): Promise<void> {
   switch (action) {
     case "start":
-      return game.start(body);
+      return game.start();
     case "save-opening":
       return game.saveOpening(body);
+    case "chat":
+      return game.chat(stringField(body, "text"));
+    case "chat-retry":
+      return game.retryChat();
+    case "chat-abort":
+      return game.abortChat();
+    case "chat-model":
+      return game.setChatModel(body["model"] === null ? null : stringField(body, "model"));
+    case "decide-change":
+      return game.decideOpeningChange({
+        message: numberField(body, "message"),
+        change: numberField(body, "change"),
+        accept: body["accept"] === true,
+      });
     case "submit":
       return game.submit(stringField(body, "text"));
     case "abort":
@@ -220,7 +235,7 @@ async function sendBook(
   response.end(book);
 }
 
-/** 推送 `game`（正文与面板）和 `status`（进度与预览）；各自只在变化时发送。 */
+/** 推送 `game`（正文与面板）、`opening`（开局表与助手）和 `status`（进度与预览）；各自只在变化时发送。 */
 async function streamGame(
   options: WebServerOptions,
   game: Game,
@@ -230,15 +245,16 @@ async function streamGame(
     "content-type": "text/event-stream; charset=utf-8",
     "cache-control": "no-store",
   });
-  const sent = { game: "", status: "" };
+  const sent = { game: "", opening: "", status: "" };
   let closed = false;
   const push = async (): Promise<void> => {
-    const { status, ...rest } = await game.view();
+    const { status, opening, ...rest } = await game.view();
     if (closed) {
       return;
     }
     for (const [event, value] of [
       ["game", rest],
+      ["opening", opening],
       ["status", status],
     ] as const) {
       const data = JSON.stringify(value);

@@ -1,5 +1,6 @@
 import type { ConversationId, EntryId, JsonObject, Tx } from "@earendil-works/pi-durable";
 
+import type { OpeningChange } from "../engine/core/campaign/opening-edits.ts";
 import type { State } from "../engine/core/state/state.ts";
 import type { ProseDelivery } from "./prose-delivery.ts";
 
@@ -67,6 +68,28 @@ export const OpeningSheetDoc = defineDoc<{ sheet: JsonObject | null }>({
   fork: "asOf",
   initial: () => ({ sheet: null }),
   checkpointWhen: () => true,
+});
+
+export type ChatMessage =
+  | { role: "player"; text: string }
+  | {
+      role: "assistant";
+      text: string;
+      changes: OpeningChange[];
+      /** 没有说完的原因，说完后为 null。开始回答时先写成中断，进程中途退出也不会留下悬空的回答。 */
+      failure: string | null;
+    };
+
+/**
+ * 开局助手的对话。只服务于填表：结算、渲染和后台导演都不读它，
+ * 进入游戏的只有玩家点「开始」那一刻的表。
+ */
+export const OpeningChatDoc = defineDoc<{ model: string | null; messages: ChatMessage[] }>({
+  kind: "fate.opening-chat",
+  version: 1,
+  scope: "session",
+  initial: () => ({ model: null, messages: [] }),
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
 });
 
 /** 整局共享：玩家在界面上选的渲染模型与温度；null 表示用默认值。 */

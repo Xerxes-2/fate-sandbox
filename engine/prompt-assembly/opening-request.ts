@@ -1,10 +1,6 @@
 import type { SkillInvocation } from "./skill-invocation.ts";
 
-import {
-  CAMPAIGN_PRESETS,
-  type CampaignPreset,
-  getCampaignPreset,
-} from "../../world-data/campaign-presets.ts";
+import { CAMPAIGN_PRESETS, getCampaignPreset } from "../../world-data/campaign-presets.ts";
 import { OPENING_SCENARIOS, type OpeningScenario } from "../../world-data/opening-scenarios.ts";
 import {
   CANON_ROLE_RELATION_LABELS,
@@ -25,6 +21,7 @@ import {
   openingEntries,
   type OpeningEntry,
   type OpeningSheet,
+  presetLabel,
 } from "../core/campaign/opening-sheet.ts";
 import { isoToLocalTime } from "../core/utils/date-time.ts";
 import { chosenCanonRoleBriefing, openSeatBriefing } from "./canon-role-briefing.ts";
@@ -134,8 +131,4 @@ function canonBriefing({ presetId, role, canonRole }: OpeningSheet): string {
   }
   const seats = canonRolesOf(presetId).filter(({ stance }) => stance === role.kind);
   return seats.length === 0 ? "" : openSeatBriefing(seats);
-}
-
-function presetLabel(preset: CampaignPreset): string {
-  return preset.title.replace(/\s*叙事$/u, "");
 }

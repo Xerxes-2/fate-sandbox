@@ -20,7 +20,7 @@ delete process.env["NODE_TEST_CONTEXT"];
 // 上一行也会打开 API 追踪；测试不得改写玩家的 runtime/debug。
 process.env["FATE_DEBUG_API"] = "0";
 
-export type FauxPass = "settlement" | "render" | "digest" | "director";
+export type FauxPass = "settlement" | "render" | "digest" | "director" | "setup";
 
 type FauxStep =
   | AssistantMessage
@@ -65,6 +65,7 @@ export function createFauxModels(options: { tokensPerSecond?: number } = {}): Fa
     render: [],
     digest: [],
     director: [],
+    setup: [],
   };
   const requests: FauxModels["requests"] = [];
   faux.setResponses(
@@ -186,5 +187,6 @@ function classify(messages: readonly Message[]): FauxPass {
   const text = JSON.stringify(messages);
   const contains = (needle: string): boolean => text.includes(JSON.stringify(needle).slice(1, -1));
   if (contains(BACKSTAGE_DIRECTOR_PERSONA)) return "director";
+  if (contains("# 开局助手")) return "setup";
   return contains("你是叙事存档员") ? "digest" : "render";
 }

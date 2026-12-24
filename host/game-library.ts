@@ -6,7 +6,8 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { join } from "node:path";
 
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
-import { Game, GameActionError, type ThinkingPlan } from "./game.ts";
+import { GameActionError } from "./game-action-error.ts";
+import { Game, type ThinkingPlan } from "./game.ts";
 
 const SAVE_SUFFIX = ".sqlite";
 /** SQLite 可能留在存档旁边的附属文件。 */

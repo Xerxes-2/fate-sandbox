@@ -26,7 +26,7 @@ import {
   UserEntry,
 } from "@earendil-works/pi-durable";
 
-import { parseOpeningDraft, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
+import { sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import { beginTurnTrace } from "../engine/debug/api-trace.ts";
 import { openingBriefing, openingInvocation } from "../engine/prompt-assembly/opening-request.ts";
 import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
@@ -36,15 +36,16 @@ import { readBranch, readTurns } from "./branch.ts";
 import {
   GameDoc,
   GameStateDoc,
-  OpeningDraftDoc,
   OpeningSheetDoc,
   ProseEntry,
   RenderChoiceDoc,
 } from "./documents.ts";
 import { createFateExtension } from "./fate-extension.ts";
+import { GameActionError, playerFacing } from "./game-action-error.ts";
 import { type BranchProgress, buildGameView, type GameView, measureBranch } from "./game-view.ts";
 import { toJsonObject } from "./json.ts";
 import { requireModel } from "./model-text.ts";
+import { OpeningDesk } from "./opening-desk.ts";
 import {
   findModel,
   isTemperature,
@@ -74,9 +75,6 @@ export interface ThinkingPlan {
 
 export const DEFAULT_THINKING: ThinkingPlan = { opening: "high", play: "low" };
 
-/** 玩家操作不合时宜或参数不对；消息可以直接展示。 */
-export class GameActionError extends Error {}
-
 /**
  * 一份存档：一个 durable Harness，分支即 conversation。回退、重写都只分叉，
  * 从不改写历史，所以旧分支连同它的 Game State 始终完整。
@@ -90,6 +88,7 @@ export class Game {
   readonly #progress: Map<ConversationId, RenderProgress>;
   readonly #listeners: Set<() => void>;
   readonly #renderDefaults: RenderChoice;
+  readonly #desk: OpeningDesk;
   readonly #closing = new AbortController();
   #title: string;
   #active: Conversation;
@@ -116,6 +115,15 @@ export class Game {
     this.#progress = parts.progress;
     this.#listeners = parts.listeners;
     this.#active = parts.active;
+    const { play } = parts.options.thinking;
+    this.#desk = new OpeningDesk({
+      harness: parts.harness,
+      models: parts.options.models,
+      gameId: parts.options.id,
+      reasoning: play === "off" ? undefined : play,
+      settlementModel: async (context) => (await this.#active.agent(context)).model,
+      notify: () => this.#notify(),
+    });
   }
 
   static async open(options: GameOptions, context: Context = BACKGROUND_CONTEXT): Promise<Game> {
@@ -207,10 +215,10 @@ export class Game {
 
   async view(context: Context = BACKGROUND_CONTEXT): Promise<GameView> {
     const active = this.#active;
-    const [game, render, draft, entries, live, state, agent, renderActive] = await Promise.all([
+    const [game, render, opening, entries, live, state, agent, renderActive] = await Promise.all([
       this.#harness.snapshot(GameDoc, context),
       this.#harness.snapshot(RenderChoiceDoc, context),
-      this.#harness.snapshot(OpeningDraftDoc, context),
+      this.#desk.view(context),
       readBranch(active, context),
       this.#harness.snapshot(LiveDoc, active.id, context),
       this.#harness.snapshot(GameStateDoc, active.id, context),
@@ -244,7 +252,7 @@ export class Game {
       renderActive,
       progress: this.#progress.get(active.id),
       publicState: slot?.state.public,
-      openingDraft: parseOpeningDraft(draft?.sheet ?? {}),
+      opening,
     });
   }
 
@@ -261,32 +269,52 @@ export class Game {
     return book;
   }
 
-  /** 保存填到一半的开局表单；取值到开始时才核对。 */
-  saveOpening(draft: unknown): Promise<void> {
+  /** 保存玩家在开局表单上的改动，按字段路径给出。 */
+  saveOpening(edits: unknown): Promise<void> {
+    return this.#exclusive((context) => this.#desk.save(edits, context));
+  }
+
+  /** 跟开局助手说一句话；回答在后台进行，不占用玩家操作的队列。 */
+  chat(text: string): Promise<void> {
     return this.#exclusive(async (context) => {
-      const sheet = toJsonObject(playerFacing(() => parseOpeningDraft(draft)));
-      await this.#harness.commit(async (tx) => {
-        (await tx.doc(OpeningDraftDoc)).sheet = sheet;
-      }, context);
+      await this.#assertNotStarted(context);
+      await this.#desk.send(text, context);
     });
   }
 
-  /** 用开局表单开始这一局；只在当前分支还没有任何回合时可用。 */
-  start(draft: unknown): Promise<void> {
+  retryChat(): Promise<void> {
+    return this.#exclusive(async (context) => {
+      await this.#assertNotStarted(context);
+      await this.#desk.retry(context);
+    });
+  }
+
+  /** 中止开局助手的回答。不排队：它就是用来打断的。 */
+  abortChat(): Promise<void> {
+    return this.#desk.stop();
+  }
+
+  setChatModel(model: string | null): Promise<void> {
+    return this.#exclusive((context) => this.#desk.setModel(model, context));
+  }
+
+  /** 采用助手的建议，或撤销它的一条改动。 */
+  decideOpeningChange(target: { message: number; change: number; accept: boolean }): Promise<void> {
+    return this.#exclusive((context) => this.#desk.decide(target, context));
+  }
+
+  /** 用保存好的开局表开始这一局；只在当前分支还没有任何回合时可用。 */
+  start(): Promise<void> {
     return this.#exclusive(async (context) => {
       await this.#assertIdle(context);
-      if (readTurns(await readBranch(this.#active, context)).length > 0) {
-        throw new GameActionError("这一局已经开始了。");
-      }
-      const { filled, sheet } = playerFacing(() => {
-        const parsed = parseOpeningDraft(draft);
-        return { filled: toJsonObject(parsed), sheet: sealOpeningSheet(parsed) };
-      });
-      const active = this.#active.id;
-      await this.#harness.commit(async (tx) => {
-        (await tx.doc(OpeningDraftDoc)).sheet = filled;
-        (await tx.doc(OpeningSheetDoc, active)).sheet = filled;
-      }, context);
+      await this.#assertNotStarted(context);
+      const draft = await this.#desk.draft(context);
+      playerFacing(() => sealOpeningSheet(draft));
+      // 先核对再打断助手：表不合格时，聊到一半的话不该被切断。
+      await this.#desk.stop();
+      const final = await this.#desk.draft(context);
+      const sheet = playerFacing(() => sealOpeningSheet(final));
+      await this.#sealSheet(toJsonObject(final), context);
       await this.#send(
         expandSkillInvocation(openingInvocation(sheet), openingBriefing(sheet)),
         context,
@@ -422,15 +450,17 @@ export class Game {
     });
   }
 
-  /** 等到当前分支没有结算或渲染在进行。 */
+  /** 等到当前分支没有结算或渲染在进行，开局助手也说完了。 */
   async waitForIdle(context: Context = BACKGROUND_CONTEXT): Promise<void> {
     await this.#queue;
+    await this.#desk.waitForIdle();
     await this.#active.waitForIdle(context);
   }
 
   async close(context: Context = BACKGROUND_CONTEXT): Promise<void> {
     this.#listeners.clear();
     this.#closing.abort();
+    await this.#desk.stop();
     await this.#harness.close(context);
   }
 
@@ -448,6 +478,12 @@ export class Game {
     );
     if (live?.run !== undefined || rendering) {
       throw new GameActionError("本轮还在进行，请等待完成或先中止。");
+    }
+  }
+
+  async #assertNotStarted(context: Context): Promise<void> {
+    if (readTurns(await readBranch(this.#active, context)).length > 0) {
+      throw new GameActionError("这一局已经开始了。");
     }
   }
 
@@ -589,13 +625,4 @@ function expandPlayerInput(text: string): string {
   return playerFacing(() =>
     expandSkillInvocation(argumentsText === undefined ? { name } : { name, argumentsText }),
   );
-}
-
-/** 解析玩家输入时的错误都是玩家能改正的，原样展示。 */
-function playerFacing<T>(run: () => T): T {
-  try {
-    return run();
-  } catch (error) {
-    throw new GameActionError(error instanceof Error ? error.message : String(error));
-  }
 }

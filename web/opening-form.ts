@@ -1,5 +1,5 @@
+import type { OpeningValues } from "../engine/core/campaign/opening-edits.ts";
 import type { FieldRow, FieldValue, OpeningField } from "../engine/core/campaign/opening-fields.ts";
-import type { OpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
 import type { OpeningOptions, PresetOption } from "../engine/prompt-assembly/opening-request.ts";
 
 import { actionButton, element, node } from "./dom.ts";
@@ -14,12 +14,14 @@ const RELATION_HINTS: Partial<Record<string, string>> = {
 export interface OpeningForm {
   /** 控件按选项生成，只建一次。 */
   setOptions(options: OpeningOptions): void;
-  load(draft: OpeningDraft): void;
-  read(): Record<string, unknown>;
-  /** 立刻保存还没来得及保存的改动。 */
-  flush(): void;
-  /** 丢掉待保存的改动；开始时整份内容会一起提交。 */
-  cancelSave(): void;
+  /** 换了存档：丢掉页面上的内容，下一次 `sync` 重新填入。 */
+  reset(): void;
+  /** 填入服务端的最新内容；玩家正在改、还没保存的字段不动。 */
+  sync(values: OpeningValues, assisted: readonly string[]): void;
+  /** 立刻保存还没保存的改动；没存上时返回 false。 */
+  flush(): Promise<boolean>;
+  /** 滚到某个字段并选中。 */
+  reveal(path: string): void;
 }
 
 /** 一个字段的控件；空值表示没写。 */
@@ -31,42 +33,123 @@ interface Control {
 type Group = Map<string, Control>;
 
 interface Fields {
-  read(): Record<string, unknown>;
-  load(draft: OpeningDraft): void;
+  read(): OpeningValues;
+  /** 填入 `paths` 列出的字段。 */
+  load(values: OpeningValues, paths: ReadonlySet<string>): void;
+  /** 字段在页面上的位置；当前世界线或身份用不上时没有。 */
+  root(path: string): HTMLElement | undefined;
 }
 
-export function createOpeningForm(save: (draft: Record<string, unknown>) => void): OpeningForm {
+export function createOpeningForm(save: (edits: OpeningValues) => Promise<boolean>): OpeningForm {
   const form = element("opening", HTMLFormElement);
   let fields: Fields | undefined;
   let timer: number | undefined;
+  /** 每个字段最近一次与服务端一致时，控件里的内容。 */
+  let synced: OpeningValues = {};
+  /** 已经处理过的服务端内容；没变的字段不重填，过时的推送也就不会盖掉刚保存的字。 */
+  let seen: OpeningValues = {};
+  let latest: { values: OpeningValues; assisted: readonly string[] } | undefined;
+  let saving: Promise<boolean> = Promise.resolve(true);
 
-  const cancelSave = (): void => {
-    window.clearTimeout(timer);
-    timer = undefined;
-  };
-  const read = (): Record<string, unknown> => fields?.read() ?? {};
-  const flush = (): void => {
-    if (timer !== undefined) {
-      cancelSave();
-      save(read());
+  const unsaved = (): OpeningValues =>
+    fields === undefined || latest === undefined
+      ? {}
+      : Object.fromEntries(
+          Object.entries(fields.read()).filter(([path, value]) => !same(value, synced[path])),
+        );
+  const apply = (): void => {
+    if (fields === undefined || latest === undefined) {
+      return;
     }
+    const { values, assisted } = latest;
+    const mine = unsaved();
+    const incoming = Object.keys(values).filter(
+      (path) => !same(values[path], seen[path]) && !Object.hasOwn(mine, path),
+    );
+    if (incoming.length > 0) {
+      fields.load({ ...values, ...mine }, new Set(incoming));
+      const shown = fields.read();
+      const pick = (source: OpeningValues): OpeningValues =>
+        Object.fromEntries(
+          incoming.flatMap((path) => {
+            const value = source[path];
+            return value === undefined ? [] : [[path, value]];
+          }),
+        );
+      seen = { ...seen, ...pick(values) };
+      // 记控件实际显示的内容：单行框会去掉换行，不能因此当成玩家改过。
+      synced = { ...synced, ...pick(shown) };
+    }
+    const edited = unsaved();
+    const marked = new Set(
+      assisted.filter((path) => !Object.hasOwn(edited, path)).map((path) => fields?.root(path)),
+    );
+    for (const path of Object.keys(values)) {
+      const root = fields.root(path);
+      root?.classList.toggle("assisted", marked.has(root));
+    }
+  };
+  const flush = (): Promise<boolean> => {
+    window.clearTimeout(timer);
+    const edits = unsaved();
+    if (Object.keys(edits).length === 0) {
+      return saving;
+    }
+    // 立刻算作已保存并发出去：换存档时页面随后就清空，等不到下一刻再读控件。
+    const before = synced;
+    synced = { ...synced, ...edits };
+    saving = save(edits).then((saved) => {
+      if (!saved) {
+        for (const path of Object.keys(edits)) {
+          const value = before[path];
+          if (value !== undefined && same(synced[path], edits[path])) {
+            synced = { ...synced, [path]: value };
+          }
+        }
+      }
+      return saved;
+    });
+    return saving;
   };
   const changed = (): void => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(flush, SAVE_DELAY_MS);
+    timer = window.setTimeout(() => void flush(), SAVE_DELAY_MS);
   };
   form.addEventListener("input", changed);
 
   return {
-    read,
     flush,
-    cancelSave,
     setOptions: (options) => {
       fields ??= buildFields(element("opening-fields", HTMLElement), options, changed);
     },
-    load: (draft) => {
-      cancelSave();
-      fields?.load(draft);
+    reset: () => {
+      window.clearTimeout(timer);
+      saving = Promise.resolve(true);
+      synced = {};
+      seen = {};
+      latest = undefined;
+    },
+    sync: (values, assisted) => {
+      if (latest === undefined) {
+        // 第一次填入时，控件里还是上一份存档的内容，全部换掉。
+        synced = fields?.read() ?? {};
+      }
+      latest = { values, assisted };
+      apply();
+    },
+    reveal: (path) => {
+      const root = fields?.root(path);
+      if (root === undefined) {
+        return;
+      }
+      const section = root.closest("details");
+      if (section !== null) {
+        section.open = true;
+      }
+      root.scrollIntoView({ block: "center" });
+      root.querySelector<HTMLElement>("input, select, textarea, button")?.focus({
+        preventScroll: true,
+      });
     },
   };
 }
@@ -117,28 +200,38 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
     }
   }
 
+  const controls = new Map<string, { section: (typeof sections)[number]; control: Control }>(
+    sections.flatMap((section) =>
+      section.groups.flatMap(({ id, group }) =>
+        [...group].map(([key, control]) => [`${id}.${key}`, { section, control }] as const),
+      ),
+    ),
+  );
   container.replaceChildren(...sections.map(({ root }) => root));
+  for (const { root, open } of sections) {
+    root.open = open;
+  }
   return {
     read: () => ({
       ...setup.read(),
-      sets: Object.fromEntries(
-        sections.flatMap(({ groups }) => groups.map(({ id, group }) => [id, readGroup(group)])),
-      ),
+      ...Object.fromEntries([...controls].map(([path, { control }]) => [path, control.read()])),
     }),
-    load: (draft) => {
-      setup.load(draft);
-      for (const section of sections) {
-        for (const { id, group } of section.groups) {
-          const values: Readonly<Record<string, FieldValue>> = draft.sets[id];
-          for (const [key, control] of group) {
-            control.load(values[key]);
-          }
-        }
-        section.root.open =
-          section.open ||
-          section.groups.some(({ group }) => [...group.values()].some((c) => isFilled(c.read())));
+    load: (values, paths) => {
+      if ([...paths].some((path) => !controls.has(path))) {
+        setup.load(values);
+        showSections();
       }
-      showSections();
+      for (const path of paths) {
+        const target = controls.get(path);
+        if (target !== undefined) {
+          target.control.load(values[path]);
+          target.section.root.open ||= isFilled(target.control.read());
+        }
+      }
+    },
+    root: (path) => {
+      const root = controls.get(path)?.control.root ?? setup.field(path);
+      return root === undefined || root.closest("[hidden]") !== null ? undefined : root;
     },
   };
 }
@@ -146,8 +239,9 @@ function buildFields(container: HTMLElement, options: OpeningOptions, changed: (
 interface Setup {
   root: HTMLElement;
   role(): PresetOption["roles"][number];
-  read(): Omit<OpeningDraft, "sets">;
-  load(draft: OpeningDraft): void;
+  field(path: string): HTMLElement | undefined;
+  read(): OpeningValues;
+  load(values: OpeningValues): void;
 }
 
 /** 剧本、身份、对应的原作人物，以及剧本自己的选项。 */
@@ -158,7 +252,12 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   }
   let preset: PresetOption = firstPreset;
   let role: PresetOption["roles"][number] = preset.roles[0];
-  let scenarios: OpeningDraft["scenarios"] = {};
+  /** 各世界线自己的选项；换走再换回来，选过的还在。 */
+  let scenarios: OpeningValues = Object.fromEntries(
+    options.presets.flatMap(({ id, fields }) =>
+      fields.map((field) => [scenarioPath(id, field.id), ""]),
+    ),
+  );
   let scenario = new Map<string, Control>();
 
   const presetSelect = selectOf(options.presets);
@@ -179,22 +278,13 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   startsAtHint.className = "hint";
   const root = node("div");
   root.className = "setup";
-  root.append(
-    labelledField("世界线", presetSelect, startsAtHint),
-    roleField,
-    canonField,
-    scenarioFields,
-  );
+  const presetField = labelledField("世界线", presetSelect, startsAtHint);
+  root.append(presetField, roleField, canonField, scenarioFields);
 
   const keepScenario = (): void => {
     scenarios = {
       ...scenarios,
-      [preset.id]: Object.fromEntries(
-        [...scenario].map(([id, control]) => {
-          const value = control.read();
-          return [id, typeof value === "string" ? value : ""];
-        }),
-      ),
+      ...Object.fromEntries([...scenario].map(([path, control]) => [path, control.read()])),
     };
   };
   const showRelation = (): void => {
@@ -206,7 +296,7 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   };
   const showRole = (canonRoleId: string): void => {
     for (const { id, kinds } of preset.fields) {
-      const control = scenario.get(id);
+      const control = scenario.get(scenarioPath(preset.id, id));
       if (control !== undefined) {
         control.root.hidden = kinds !== undefined && !kinds.includes(role.kind);
       }
@@ -239,10 +329,13 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
       ),
     );
     scenario = new Map(
-      next.fields.map((field) => [field.id, createControl(field, () => undefined)]),
+      next.fields.map((field) => [
+        scenarioPath(next.id, field.id),
+        createControl(field, () => undefined),
+      ]),
     );
-    for (const [id, control] of scenario) {
-      control.load(scenarios[next.id]?.[id]);
+    for (const [path, control] of scenario) {
+      control.load(scenarios[path]);
     }
     scenarioFields.replaceChildren(...[...scenario.values()].map((control) => control.root));
     scenarioFields.hidden = scenario.size === 0;
@@ -259,9 +352,16 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
   canonSelect.addEventListener("input", showRelation);
   relationSelect.addEventListener("input", showRelation);
 
+  const fieldRoots: Readonly<Record<string, HTMLElement>> = {
+    presetId: presetField,
+    roleId: roleField,
+    canonRoleId: canonField,
+    canonRelation: canonField,
+  };
   return {
     root,
     role: () => role,
+    field: (path) => fieldRoots[path] ?? scenario.get(path)?.root,
     read: () => {
       keepScenario();
       return {
@@ -269,17 +369,33 @@ function createSetup(options: OpeningOptions, roleChanged: () => void): Setup {
         roleId: role.id,
         canonRoleId: canonSelect.value,
         canonRelation: relationSelect.value,
-        scenarios,
+        ...scenarios,
       };
     },
-    load: (draft) => {
-      scenarios = draft.scenarios;
-      relationSelect.value = draft.canonRelation;
-      const next = options.presets.find(({ id }) => id === draft.presetId) ?? firstPreset;
+    load: (values) => {
+      scenarios = Object.fromEntries(
+        Object.keys(scenarios).map((path) => [path, values[path] ?? ""]),
+      );
+      relationSelect.value = textAt(values, "canonRelation");
+      const presetId = textAt(values, "presetId");
+      const next = options.presets.find(({ id }) => id === presetId) ?? firstPreset;
       presetSelect.value = next.id;
-      showPreset(next, draft.roleId, draft.canonRoleId);
+      showPreset(next, textAt(values, "roleId"), textAt(values, "canonRoleId"));
     },
   };
+}
+
+function scenarioPath(presetId: string, id: string): string {
+  return `scenario.${presetId}.${id}`;
+}
+
+function textAt(values: OpeningValues, path: string): string {
+  const value = values[path];
+  return typeof value === "string" ? value : "";
+}
+
+function same(left: FieldValue | undefined, right: FieldValue | undefined): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function roleChoice(label: string, checked: boolean, choose: () => void): HTMLLabelElement {
@@ -431,10 +547,6 @@ function rowsControl(field: OpeningField & { type: "rows" }, changed: () => void
       }
     },
   };
-}
-
-function readGroup(group: Group): Record<string, FieldValue> {
-  return Object.fromEntries([...group].map(([key, control]) => [key, control.read()]));
 }
 
 function readRow(group: Group): FieldRow {
