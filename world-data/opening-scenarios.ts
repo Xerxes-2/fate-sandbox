@@ -41,6 +41,14 @@ const MEMORY: ScenarioField = {
   options: { intact: "完整", partial: "缺了一部分", lost: "只剩名字" },
 };
 
+/** SE.RA.PH 里没有误入的普通人：不是参赛者，就是学园 NPC。 */
+const SERAPH_ROLES: OpeningScenario["roles"] = [
+  MASTER,
+  SERVANT,
+  { id: "npc", label: "学园 NPC", kind: "ordinary" },
+  TRAVELLER,
+];
+
 /** 按 preset 声明，新增 preset 时漏写会编译失败。 */
 export const OPENING_SCENARIOS: Readonly<Record<CampaignPresetId, OpeningScenario>> = {
   fsn_2004_fuyuki: {
@@ -69,8 +77,7 @@ export const OPENING_SCENARIOS: Readonly<Record<CampaignPresetId, OpeningScenari
     ],
   },
   extra_2032_seraph: {
-    // SE.RA.PH 里没有误入的普通人：不是参赛者，就是学园 NPC。
-    roles: [MASTER, SERVANT, { id: "npc", label: "学园 NPC", kind: "ordinary" }, TRAVELLER],
+    roles: SERAPH_ROLES,
     fields: [
       {
         id: "stage",
@@ -99,8 +106,26 @@ export const OPENING_SCENARIOS: Readonly<Record<CampaignPresetId, OpeningScenari
     ],
   },
   extra_ccc_2032_far_side: {
-    roles: [{ ...LOCAL, label: "被卷入的普通人" }, MASTER, SERVANT, TRAVELLER],
-    fields: [MEMORY],
+    roles: SERAPH_ROLES,
+    fields: [
+      {
+        id: "stage",
+        type: "choice",
+        label: "从哪里开始",
+        audience: "gm",
+        options: {
+          before: "异变之前的学园",
+          awakening: "在旧校舍醒来",
+          labyrinth: "第一次进入樱之迷宫",
+        },
+        hint: "不选就从异变之前开始，和原作一样：先在保健室救下樱，再被黑影吞没，然后在旧校舍醒来。",
+      },
+      {
+        ...MEMORY,
+        label: "在旧校舍醒来后的记忆",
+        hint: "原作主角醒来时又丢了一部分记忆。",
+      },
+    ],
   },
   fz_1994_fuyuki: { roles: GRAIL_WAR_ROLES, fields: [] },
   ha_2004_fuyuki: {

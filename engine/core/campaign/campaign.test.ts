@@ -53,8 +53,9 @@ void test("configureCampaign applies Fate EXTRA SE.RA.PH preset", () => {
   assert.equal(displayTime(), "2032年01月01日 星期四 08:00");
 });
 
-void test("the EXTRA premise keeps the preliminary round's truth out of the renderer", () => {
+void test("the EXTRA premises keep what the protagonist has yet to discover out of the renderer", () => {
   assert.doesNotMatch(CAMPAIGN_PRESETS.extra_2032_seraph.premise, /预选|记忆|虚假/u);
+  assert.doesNotMatch(CAMPAIGN_PRESETS.extra_ccc_2032_far_side.premise, /旧校舍|裏側|BB/u);
 });
 
 void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
@@ -76,12 +77,12 @@ void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
   ]);
   assert.equal(state.public.clock.timezone, "UTC");
   assert.equal(state.public.scene.location.region, "Moon Cell");
-  assert.equal(state.public.scene.location.site, "月之裏側");
-  assert.equal(state.public.scene.location.detail, "旧校舍");
+  assert.equal(state.public.scene.location.site, "SE.RA.PH");
+  assert.equal(state.public.scene.location.detail, "月海原学园·保健室");
   assert.equal(state.public.scene.location.boundary, "otherworld");
   assert.equal(state.public.economy.currency, "custom");
   commitState(draft);
-  assert.equal(displayTime(), "2032年01月01日 星期四 00:00");
+  assert.equal(displayTime(), "2032年01月01日 星期四 15:00");
 });
 
 void test("configureCampaign rejects unknown preset", () => {
