@@ -86,7 +86,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\start.ps1
 ```
 
-Then open <http://127.0.0.1:4317>, name a save, and choose a worldline and a role. The form also takes the protagonist, abilities, characters, and opening scene; the GM decides whatever you leave blank. You can also talk to the assistant beside the form: it looks up canon, on the reference sites too, and fills fields for you, only suggests changes to what you wrote yourself, and every change can be undone. The chat never reaches the game. The server only accepts connections from this machine.
+Then open <http://127.0.0.1:4317>, name a save, and choose a worldline and a role. The form also takes the protagonist, abilities, characters, and opening scene; the GM decides whatever you leave blank. You can also talk to the assistant beside the form: it looks up canon, on the reference sites too, and fills fields for you, only suggests changes to what you wrote yourself, and every change can be undone. You can send it pictures, such as character art or a screenshot of a character sheet, if its model can see images; they are stored in the save and sent to that model's provider. The chat never reaches the game. The server only accepts connections from this machine.
 
 | Variable           | Purpose                                                               |
 | ------------------ | --------------------------------------------------------------------- |

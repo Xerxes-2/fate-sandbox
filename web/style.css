@@ -671,6 +671,17 @@ header button {
   margin-bottom: 0.8rem;
 }
 
+#chat-log .player p {
+  margin: 0 0 0.5rem;
+}
+
+#chat-log .player img {
+  max-width: 100%;
+  max-height: 14rem;
+  margin: 0 0.5rem 0.5rem 0;
+  border-radius: 4px;
+}
+
 .answer p {
   margin: 0 0 0.6rem;
 }
@@ -722,10 +733,34 @@ header button {
 
 #chat-form {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.6rem;
   align-items: flex-end;
   padding: 0.8rem 1.1rem 1.1rem;
   border-top: 1px solid var(--line);
+}
+
+#chat-attachments {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+#chat-attachments[hidden] {
+  display: none;
+}
+
+#chat-attachments figure {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+}
+
+#chat-attachments img {
+  max-width: 7rem;
+  max-height: 5rem;
+  border-radius: 4px;
 }
 
 #chat-input {

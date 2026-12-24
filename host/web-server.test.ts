@@ -1,5 +1,6 @@
 import type { AddressInfo } from "node:net";
 
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
@@ -258,5 +259,31 @@ void test("browser modules are served as plain JavaScript", async () => {
     const response = await fetch(`${origin}/app.ts`);
     assert.match(response.headers.get("content-type") ?? "", /javascript/u);
     assert.ok(!(await response.text()).includes("interface "));
+  });
+});
+
+void test("a picture sent to the assistant is served back by id and kept out of the event stream", async () => {
+  await withServer(async ({ origin, faux }) => {
+    const id = await createGame(origin);
+    faux.script.setup.push(fauxAssistantMessage("看到了。"));
+    // 比普通请求的上限大。
+    const picture = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(400_000, 7)]);
+    const images = [picture.toString("base64")];
+    assert.equal((await post(`${origin}/api/games/${id}/chat`, { text: "", images })).status, 200);
+    assert.equal((await post(`${origin}/api/games/${id}/submit`, { text: images[0] })).status, 413);
+
+    const events = await fetch(`${origin}/api/games/${id}/events`);
+    assert.ok(events.body);
+    let received = "";
+    for await (const chunk of events.body.pipeThrough(new TextDecoderStream())) {
+      received += chunk;
+      if (received.includes("event: status")) break;
+    }
+    assert.ok(received.length < 100_000);
+    const image = /"images":\["([a-f0-9-]+)"\]/u.exec(received)?.[1];
+    const served = await fetch(`${origin}/api/games/${id}/chat-images/${image}`);
+    assert.equal(served.headers.get("content-type"), "image/jpeg");
+    assert.deepEqual(Buffer.from(await served.arrayBuffer()), picture);
+    assert.equal((await fetch(`${origin}/api/games/${id}/chat-images/abc`)).status, 404);
   });
 });

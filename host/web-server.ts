@@ -12,10 +12,13 @@ import { join } from "node:path";
 
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
 import { openingOptions, type OpeningOptions } from "../engine/prompt-assembly/opening-request.ts";
+import { CHAT_IMAGE_TYPE } from "./chat-image.ts";
 import { GameActionError } from "./game-action-error.ts";
 
 const WEB_DIRECTORY = join(import.meta.dirname, "..", "web");
 const MAX_BODY_BYTES = 256 * 1024;
+/** 发给开局助手的话可以带几张图。 */
+const MAX_CHAT_BODY_BYTES = 12 * 1024 * 1024;
 /** 流式预览的推送间隔；更密只会让浏览器重排。 */
 const PUSH_INTERVAL_MS = 100;
 const HEARTBEAT_MS = 25_000;
@@ -28,6 +31,7 @@ const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
   "/dom.ts": { file: "dom.ts", type: "text/javascript; charset=utf-8" },
   "/opening-form.ts": { file: "opening-form.ts", type: "text/javascript; charset=utf-8" },
   "/opening-chat.ts": { file: "opening-chat.ts", type: "text/javascript; charset=utf-8" },
+  "/image-tray.ts": { file: "image-tray.ts", type: "text/javascript; charset=utf-8" },
   "/markdown.ts": { file: "markdown.ts", type: "text/javascript; charset=utf-8" },
 };
 
@@ -105,6 +109,12 @@ async function route(
       await streamGame(options, await options.library.get(events), response);
       return;
     }
+    const [, imageGame, image] =
+      /^\/api\/games\/([a-z0-9-]+)\/chat-images\/([a-f0-9-]+)$/u.exec(pathname) ?? [];
+    if (imageGame !== undefined && image !== undefined) {
+      await sendChatImage(response, await options.library.get(imageGame), image);
+      return;
+    }
     const book = /^\/api\/games\/([a-z0-9-]+)\/book$/u.exec(pathname)?.[1];
     if (book !== undefined) {
       await sendBook(response, await options.library.get(book), searchParams);
@@ -113,7 +123,10 @@ async function route(
   }
   if (request.method === "POST") {
     assertSameOrigin(request, host);
-    const body = await readBody(request);
+    const body = await readBody(
+      request,
+      pathname.endsWith("/chat") ? MAX_CHAT_BODY_BYTES : MAX_BODY_BYTES,
+    );
     if (pathname === "/api/games") {
       const game = await options.library.create(stringField(body, "title"));
       sendJson(response, 201, { id: game.id });
@@ -153,7 +166,7 @@ async function runAction(game: Game, action: string, body: Record<string, unknow
     case "save-opening":
       return game.saveOpening(body);
     case "chat":
-      return game.chat(stringField(body, "text"));
+      return game.chat({ text: stringField(body, "text"), images: body["images"] ?? [] });
     case "chat-retry":
       return game.retryChat();
     case "chat-abort":
@@ -233,6 +246,19 @@ async function sendBook(
     "x-content-type-options": "nosniff",
   });
   response.end(book);
+}
+
+async function sendChatImage(response: ServerResponse, game: Game, id: string): Promise<void> {
+  const image = await game.chatImage(id);
+  if (image === undefined) {
+    throw new HttpError(404, "没有这张图。");
+  }
+  response.writeHead(200, {
+    "content-type": CHAT_IMAGE_TYPE,
+    "cache-control": "private, max-age=31536000, immutable",
+    "x-content-type-options": "nosniff",
+  });
+  response.end(Buffer.from(image, "base64"));
 }
 
 /** 推送 `game`（正文与面板）、`opening`（开局表与助手）和 `status`（进度与预览）；各自只在变化时发送。 */
@@ -324,16 +350,22 @@ function assertSameOrigin(request: IncomingMessage, host: string): void {
   }
 }
 
-async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+async function readBody(
+  request: IncomingMessage,
+  maxBytes: number,
+): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     const bytes = Buffer.from(chunk);
     size += bytes.length;
-    if (size > MAX_BODY_BYTES) {
-      throw new HttpError(413, "输入太长。");
+    if (size <= maxBytes) {
+      chunks.push(bytes);
     }
-    chunks.push(bytes);
+  }
+  // 读完才拒绝：提前断开的话，浏览器只会看到连接中断，看不到原因。
+  if (size > maxBytes) {
+    throw new HttpError(413, "输入太长。");
   }
   let parsed: unknown;
   try {

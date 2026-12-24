@@ -1,11 +1,14 @@
 import type { Context } from "@earendil-works/chord/context";
-import type { Models, ThinkingLevel } from "@earendil-works/pi-ai";
+import type { Model, Models, ThinkingLevel } from "@earendil-works/pi-ai";
 import type { Harness, ModelRef, Tx } from "@earendil-works/pi-durable";
 
 import type { OpeningChange, OpeningValues } from "../engine/core/campaign/opening-edits.ts";
 import type { OpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
 import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
 import type { ChatMessage } from "./documents.ts";
+import type { SpokenMessage } from "./opening-assistant.ts";
+
+import { randomUUID } from "node:crypto";
 
 import {
   acceptOpeningChange,
@@ -20,7 +23,8 @@ import {
   openingAssistantRequest,
   openingEditReport,
 } from "../engine/prompt-assembly/opening-assistant.ts";
-import { OpeningChatDoc, OpeningDraftDoc } from "./documents.ts";
+import { imageContent, parseChatImages } from "./chat-image.ts";
+import { OpeningChatDoc, OpeningDraftDoc, OpeningImageDoc } from "./documents.ts";
 import { GameActionError, playerFacing } from "./game-action-error.ts";
 import { toJsonObject } from "./json.ts";
 import { requireModel } from "./model-text.ts";
@@ -30,12 +34,15 @@ import { findModel } from "./render-settings.ts";
 /** 更早的对话不再发给模型；谈定的事都已经在表里。 */
 const HISTORY_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 8000;
+/** 每次请求最多带几张图，从最近的算起；更早的已经写成文字进了表。 */
+const MAX_REQUEST_IMAGES = 4;
+const IMAGE_ONLY = "（没有说话，只发了图片）";
 const INTERRUPTED = "回答到一半中断了。";
 
 type AssistantChatMessage = Extract<ChatMessage, { role: "assistant" }>;
 
 export type ChatMessageView =
-  | { role: "player"; text: string }
+  | Extract<ChatMessage, { role: "player" }>
   | {
       role: "assistant";
       text: string;
@@ -133,23 +140,41 @@ export class OpeningDesk {
     }, context);
   }
 
-  async send(text: string, context: Context): Promise<void> {
+  async send(
+    { text, images: sent }: { text: string; images: unknown },
+    context: Context,
+  ): Promise<void> {
     const trimmed = text.trim();
-    if (trimmed === "") {
+    const images = parseChatImages(sent);
+    if (trimmed === "" && images.length === 0) {
       throw new GameActionError("输入不能为空。");
     }
     if (trimmed.length > MAX_MESSAGE_CHARS) {
       throw new GameActionError(`一次最多说 ${MAX_MESSAGE_CHARS} 字。`);
     }
     this.#assertIdle();
+    if (images.length > 0) {
+      const chat = await this.#options.harness.snapshot(OpeningChatDoc, context);
+      assertSeesImages(await this.#model(chat?.model ?? null, context));
+    }
     await this.#options.harness.commit(async (tx) => {
       const { messages } = await tx.doc(OpeningChatDoc);
+      const stored = images.map((data) => [randomUUID(), data] as const);
+      if (stored.length > 0) {
+        Object.assign((await tx.doc(OpeningImageDoc)).images, Object.fromEntries(stored));
+      }
       messages.push(
-        { role: "player", text: trimmed },
+        { role: "player", text: trimmed, images: stored.map(([id]) => id) },
         { role: "assistant", text: "", changes: [], failure: INTERRUPTED },
       );
     }, context);
     this.#start(context);
+  }
+
+  /** 玩家发过的一张图，base64 编码。 */
+  async image(id: string, context: Context): Promise<string | undefined> {
+    const stored = await this.#options.harness.snapshot(OpeningImageDoc, context);
+    return stored !== undefined && Object.hasOwn(stored.images, id) ? stored.images[id] : undefined;
   }
 
   /** 重新回答最后一句话；已经写进表里的改动保留。 */
@@ -235,23 +260,35 @@ export class OpeningDesk {
 
   async #answer(run: Run, context: Context): Promise<string> {
     const { harness, models, reasoning, gameId, notify } = this.#options;
-    const chat = await harness.snapshot(OpeningChatDoc, context);
+    const [chat, stored] = await Promise.all([
+      harness.snapshot(OpeningChatDoc, context),
+      harness.snapshot(OpeningImageDoc, context),
+    ]);
     const messages = chat?.messages ?? [];
     const asked = messages.findLastIndex(({ role }) => role === "player");
     const draft = await this.draft(context);
-    const chosen =
-      chat === undefined || chat.model === null ? undefined : findModel(models, chat.model);
+    const question = messages[asked];
+    const model = await this.#model(chat?.model ?? null, context);
+    if (question?.role === "player" && question.images.length > 0) {
+      assertSeesImages(model);
+    }
+    const spoken = withImages(
+      messages.slice(Math.max(0, asked - HISTORY_MESSAGES), asked + 1),
+      stored?.images ?? {},
+    );
+    const latest = spoken.at(-1);
     return answerOpening({
       models,
       wiki: this.#options.wiki,
-      model: chosen ?? requireModel(models, await this.#options.settlementModel(context)),
+      model,
       reasoning,
       sessionId: gameId,
-      history: messages
-        .slice(Math.max(0, asked - HISTORY_MESSAGES), Math.max(0, asked))
-        .filter(({ text }) => text !== "")
-        .map(({ role, text }) => ({ role: role === "player" ? "user" : "assistant", text })),
-      request: openingAssistantRequest(messages[asked]?.text ?? "", draft, changesOf(messages)),
+      history: spoken.slice(0, -1).filter(({ text }) => text !== ""),
+      request: {
+        role: "user",
+        text: openingAssistantRequest(latest?.text ?? "", draft, changesOf(messages)),
+        images: latest?.role === "user" ? latest.images : [],
+      },
       edit: (edits) => this.#edit(run, edits, context),
       onText: (text) => {
         run.preview = text;
@@ -259,6 +296,12 @@ export class OpeningDesk {
       },
       signal: run.controller.signal,
     });
+  }
+
+  async #model(choice: string | null, context: Context): Promise<Model<string>> {
+    const { models, settlementModel } = this.#options;
+    const chosen = choice === null ? undefined : findModel(models, choice);
+    return chosen ?? requireModel(models, await settlementModel(context));
   }
 
   async #edit(run: Run, edits: OpeningValues, context: Context): Promise<string> {
@@ -292,6 +335,36 @@ export class OpeningDesk {
   }
 }
 
+/** 不拦的话，模型库会悄悄把图换成一句占位文字，玩家看不出模型没看到图。 */
+function assertSeesImages(model: Model<string>): void {
+  if (!model.input.includes("image")) {
+    throw new GameActionError(`${model.name} 看不了图片。请在「设置」里给助手换一个能看图的模型。`);
+  }
+}
+
+function withImages(
+  messages: readonly ChatMessage[],
+  stored: Readonly<Record<string, string>>,
+): SpokenMessage[] {
+  const kept = new Set(
+    messages
+      .flatMap((message) => (message.role === "player" ? message.images : []))
+      .slice(-MAX_REQUEST_IMAGES),
+  );
+  return messages.map((message) =>
+    message.role === "assistant"
+      ? { role: "assistant", text: message.text }
+      : {
+          role: "user",
+          text: message.text === "" ? IMAGE_ONLY : message.text,
+          images: message.images.flatMap((id) => {
+            const data = kept.has(id) ? stored[id] : undefined;
+            return data === undefined ? [] : [imageContent(data)];
+          }),
+        },
+  );
+}
+
 async function readDraft(tx: Tx): Promise<OpeningDraft> {
   return parseOpeningDraft((await tx.doc(OpeningDraftDoc)).sheet ?? {});
 }
@@ -311,7 +384,7 @@ function changesOf(messages: readonly ChatMessage[]): OpeningChange[] {
 
 function messageView(message: ChatMessage, run: Run | undefined): ChatMessageView {
   if (message.role === "player") {
-    return { role: message.role, text: message.text };
+    return message;
   }
   return {
     role: message.role,

@@ -278,11 +278,16 @@ export class Game {
     return this.#exclusive((context) => this.#desk.save(edits, context));
   }
 
+  /** 玩家发给开局助手的一张图。 */
+  chatImage(id: string): Promise<string | undefined> {
+    return this.#desk.image(id, BACKGROUND_CONTEXT);
+  }
+
   /** 跟开局助手说一句话；回答在后台进行，不占用玩家操作的队列。 */
-  chat(text: string): Promise<void> {
+  chat(message: { text: string; images: unknown }): Promise<void> {
     return this.#exclusive(async (context) => {
       await this.#assertNotStarted(context);
-      await this.#desk.send(text, context);
+      await this.#desk.send(message, context);
     });
   }
 

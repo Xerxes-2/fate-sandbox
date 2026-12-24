@@ -95,6 +95,9 @@
         <section id="chat" role="tabpanel" aria-label="开局助手" hidden>
           <div id="chat-log"></div>
           <form id="chat-form">
+            <div id="chat-attachments" hidden></div>
+            <input type="file" id="chat-files" accept="image/*" multiple hidden />
+            <button type="button" id="chat-attach" class="quiet">加图</button>
             <textarea
               id="chat-input"
               rows="2"

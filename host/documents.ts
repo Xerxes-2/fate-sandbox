@@ -71,7 +71,12 @@ export const OpeningSheetDoc = defineDoc<{ sheet: JsonObject | null }>({
 });
 
 export type ChatMessage =
-  | { role: "player"; text: string }
+  | {
+      role: "player";
+      text: string;
+      /** `OpeningImageDoc` 里的编号。 */
+      images: string[];
+    }
   | {
       role: "assistant";
       text: string;
@@ -86,9 +91,33 @@ export type ChatMessage =
  */
 export const OpeningChatDoc = defineDoc<{ model: string | null; messages: ChatMessage[] }>({
   kind: "fate.opening-chat",
-  version: 1,
+  version: 2,
   scope: "session",
   initial: () => ({ model: null, messages: [] }),
+  migrate: (value) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 只有 v1 会走到这里，形状由当时的定义保证。
+    const previous = value as {
+      model: string | null;
+      messages: Array<
+        { role: "player"; text: string } | Extract<ChatMessage, { role: "assistant" }>
+      >;
+    };
+    return {
+      model: previous.model,
+      messages: previous.messages.map((message) =>
+        message.role === "player" ? { ...message, images: [] } : message,
+      ),
+    };
+  },
+  checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
+});
+
+/** 玩家发给开局助手的图片：编号 → base64 JPEG。与对话分开存，改一句话不必重写图片。 */
+export const OpeningImageDoc = defineDoc<{ images: Record<string, string> }>({
+  kind: "fate.opening-images",
+  version: 1,
+  scope: "session",
+  initial: () => ({ images: {} }),
   checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
 });
 

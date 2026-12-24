@@ -1,5 +1,6 @@
 import type {
   AssistantMessage,
+  ImageContent,
   Message,
   Model,
   Models,
@@ -25,7 +26,7 @@ import {
   searchCanonWikiToolDefinition,
 } from "../tools/lookup/canon-wiki.ts";
 import { lookupTool, lookupToolDefinition } from "../tools/lookup/lookup.ts";
-import { modelMessage, textMessage } from "./model-text.ts";
+import { modelMessage } from "./model-text.ts";
 
 /** 一次回答里最多几轮工具调用；再多说明模型在原地打转。 */
 const MAX_STEPS = 12;
@@ -80,15 +81,19 @@ const TOOLS: Tool[] = [
   EDIT_TOOL,
 ];
 
+export type SpokenMessage =
+  | { role: "user"; text: string; images: ImageContent[] }
+  | { role: "assistant"; text: string };
+
 export interface OpeningAssistantInput {
   models: Models;
   wiki: CanonWiki;
   model: Model<string>;
   reasoning: ThinkingLevel | undefined;
   sessionId: string;
-  history: ReadonlyArray<{ role: "user" | "assistant"; text: string }>;
-  /** 玩家这句话和表单现状。 */
-  request: string;
+  history: readonly SpokenMessage[];
+  /** 玩家这句话、随附的图片和表单现状。 */
+  request: Extract<SpokenMessage, { role: "user" }>;
   /** 改表并返回给模型看的结果；抛错表示整次没有写入。 */
   edit: (edits: OpeningValues) => Promise<string>;
   onText: (text: string) => void;
@@ -98,10 +103,9 @@ export interface OpeningAssistantInput {
 /** 回答玩家的一句话，中途可以查设定和改表。返回说给玩家听的全部文字。 */
 export async function answerOpening(input: OpeningAssistantInput): Promise<string> {
   const systemPrompt = buildOpeningAssistantPrompt();
-  const messages: Message[] = [
-    ...input.history.map((message) => modelMessage(message, input.model)),
-    textMessage(input.request),
-  ];
+  const messages: Message[] = [...input.history, input.request].map((message) =>
+    spokenMessage(message, input.model),
+  );
   const said: string[] = [];
   for (let step = 0; step < MAX_STEPS; step++) {
     // oxlint-disable-next-line no-await-in-loop -- 每一步都依赖上一步的工具结果。
@@ -120,6 +124,16 @@ export async function answerOpening(input: OpeningAssistantInput): Promise<strin
     }
   }
   throw new Error("助手一直在查资料，没有给出回答。");
+}
+
+function spokenMessage(message: SpokenMessage, model: Model<string>): Message {
+  return message.role === "assistant"
+    ? modelMessage(message, model)
+    : {
+        role: "user",
+        content: [...message.images, { type: "text", text: message.text }],
+        timestamp: 0,
+      };
 }
 
 async function streamAnswer(

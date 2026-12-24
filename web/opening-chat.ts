@@ -1,6 +1,7 @@
 import type { ChatMessageView, OpeningView } from "../host/opening-desk.ts";
 
 import { actionButton, element, node } from "./dom.ts";
+import { createImageTray } from "./image-tray.ts";
 import { renderMarkdown } from "./markdown.ts";
 
 type ChatView = OpeningView["chat"];
@@ -9,7 +10,9 @@ type Change = AssistantMessage["changes"][number];
 
 export interface OpeningChatActions {
   /** 返回 false 时没有发出去，输入框里的字留着。 */
-  send(text: string): Promise<boolean>;
+  send(message: { text: string; images: string[] }): Promise<boolean>;
+  imageUrl(id: string): string;
+  warn(message: string): void;
   retry(): Promise<boolean>;
   abort(): Promise<boolean>;
   decide(target: { message: number; change: number; accept: boolean }): Promise<boolean>;
@@ -32,6 +35,7 @@ export function createOpeningChat(actions: OpeningChatActions): OpeningChat {
   const input = element("chat-input", HTMLTextAreaElement);
   const send = element("chat-send", HTMLButtonElement);
   const abort = element("chat-abort", HTMLButtonElement);
+  const tray = createImageTray(element("chat", HTMLElement), (message) => actions.warn(message));
   let running = false;
   let sending = false;
   /** 已画出的消息；没变的不重画，流式输出时才不会丢掉选区和焦点。 */
@@ -40,17 +44,22 @@ export function createOpeningChat(actions: OpeningChatActions): OpeningChat {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = input.value;
-    if (running || sending || text.trim() === "") {
+    const images = tray.images();
+    if (running || sending || tray.busy() || (text.trim() === "" && images.length === 0)) {
       return;
     }
     sending = true;
     void actions
-      .send(text)
+      .send({ text, images })
       .then((sent) => {
-        // 等待时又打了字就留着。
-        if (sent && input.value === text) {
+        if (!sent) {
+          return;
+        }
+        // 等待时又打了字、加了图就留着。
+        if (input.value === text) {
           input.value = "";
         }
+        tray.remove(images);
       })
       .finally(() => {
         sending = false;
@@ -70,6 +79,7 @@ export function createOpeningChat(actions: OpeningChatActions): OpeningChat {
       rendered = [];
       log.replaceChildren();
       input.value = "";
+      tray.reset();
     },
     render: (view) => {
       ({ running } = view);
@@ -116,12 +126,16 @@ function messageElement(
   index: number,
   options: { actions: OpeningChatActions; live: boolean; last: boolean },
 ): HTMLElement {
+  const { actions, live, last } = options;
   if (message.role === "player") {
-    const said = node("p", message.text);
+    const said = node("div");
     said.className = "player";
+    if (message.text !== "") {
+      said.append(node("p", message.text));
+    }
+    said.append(...message.images.map((id) => sentImage(actions.imageUrl(id))));
     return said;
   }
-  const { actions, live, last } = options;
   const answer = node("div");
   answer.className = "answer";
   answer.append(renderMarkdown(message.text));
@@ -153,6 +167,17 @@ function messageElement(
     answer.append(failure);
   }
   return answer;
+}
+
+function sentImage(url: string): HTMLElement {
+  const link = node("a");
+  link.href = url;
+  link.target = "_blank";
+  const image = node("img");
+  image.src = url;
+  image.alt = "发给助手的图片";
+  link.append(image);
+  return link;
 }
 
 function changeElement(

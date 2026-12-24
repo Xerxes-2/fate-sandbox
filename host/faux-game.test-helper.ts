@@ -60,6 +60,7 @@ export function createFauxModels(options: { tokensPerSecond?: number } = {}): Fa
       id,
       contextWindow: 200_000,
       reasoning: true,
+      input: id === FAUX_PROSE_MODEL ? ["text"] : ["text", "image"],
     })),
     ...options,
   });

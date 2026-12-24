@@ -11,6 +11,7 @@ type BranchView = GameContent["branches"][number];
 type SaveSummary = LobbyView["games"][number];
 
 const START_COMMAND = /^\/skill:start-game\s+/u;
+const KEEPALIVE_MAX_BYTES = 60 * 1024;
 const BRANCH_LABELS = { opening: "开局", rewind: "回退", reroll: "重写" } as const;
 const BRANCH_TAB = "branches";
 const CHAT_TAB = "chat";
@@ -61,7 +62,9 @@ let renderedTurns: string[] = [];
 const openingForm = createOpeningForm((edits) => act("save-opening", edits));
 const openingChat = createOpeningChat({
   // 助手要看到玩家刚写的字，所以先存表再发话。
-  send: async (text) => (await openingForm.flush()) && act("chat", { text }),
+  send: async (message) => (await openingForm.flush()) && act("chat", { ...message }),
+  imageUrl: (id) => `/api/games/${gameId}/chat-images/${id}`,
+  warn: show,
   retry: async () => (await openingForm.flush()) && act("chat-retry"),
   abort: () => act("chat-abort"),
   decide: async (target) => (await openingForm.flush()) && act("decide-change", { ...target }),
@@ -215,16 +218,17 @@ async function act(action: string, body: Record<string, unknown> = {}): Promise<
 
 async function request<T>(path: string, body?: Record<string, unknown>): Promise<T | undefined> {
   try {
+    const payload = JSON.stringify(body);
     const response = await fetch(
       path,
       body === undefined
         ? {}
         : {
             method: "POST",
-            // 关闭页面时最后一次保存也要送到。
-            keepalive: true,
+            // 关闭页面时最后一次保存也要送到；浏览器不许 keepalive 请求超过 64 KiB。
+            keepalive: new Blob([payload]).size < KEEPALIVE_MAX_BYTES,
             headers: { "content-type": "application/json" },
-            body: JSON.stringify(body),
+            body: payload,
           },
     );
     const text = await response.text();
