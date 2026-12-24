@@ -1,6 +1,6 @@
 import type { LintFinding } from "../audit/lint-rules.ts";
 import type { RenderHistory } from "../session-chronology/session-chronology.ts";
-import type { DirectionPacket, RenderDirectionPacket } from "./packet-schema.ts";
+import type { RenderDirectionPacket } from "./packet-schema.ts";
 
 import { findSecretLeaks, lintFinalProse } from "../audit/lint-rules.ts";
 
@@ -24,7 +24,10 @@ export interface RendererMessage {
   text: string;
 }
 
-/** 不含 internalName：渲染器不得接触可能尚未公开的真实姓名。 */
+/**
+ * 不含 internalName：渲染器不得接触可能尚未公开的真实姓名。actorId 由模型起名，
+ * 同样可能编码真名，只用来把 packet 换成固定译名，不写进渲染器输入。
+ */
 export interface RendererNameEntry {
   actorId: string;
   renderName: string;
@@ -52,9 +55,9 @@ export type ProseDigestOverrides = ReadonlyMap<string, string>;
  */
 export function buildRendererMessages(
   history: RenderHistory,
-  packet: DirectionPacket,
+  packet: RenderDirectionPacket,
+  nameEntries: readonly RendererNameEntry[],
   digestOverrides?: ProseDigestOverrides,
-  nameEntries: readonly RendererNameEntry[] = [],
   npcRenderCards?: string,
   premise?: string,
 ): RendererMessage[] {
@@ -115,7 +118,7 @@ export function buildRendererMessages(
     "# Direction Packet",
     "",
     "```json",
-    JSON.stringify(packet, null, 2),
+    JSON.stringify(nameActorsInPacket(packet, nameEntries), null, 2),
     "```",
     "",
     "npcOmissions, when present, are binding: those present actors stay inactive this turn. Do not give them an active beat; at most reflect the playerSafeNote surface. Never invent actions for them.",
@@ -126,6 +129,45 @@ export function buildRendererMessages(
   );
   result.push({ role: "user", text: finalSections.join("\n") });
   return result;
+}
+
+type NamedPacketEntry<Entry extends { actorId: string }> = Omit<Entry, "actorId"> & {
+  renderName: string;
+};
+
+type RendererPacket = Omit<RenderDirectionPacket, "npcStances" | "npcOmissions"> & {
+  npcStances: NamedPacketEntry<RenderDirectionPacket["npcStances"][number]>[];
+  npcOmissions?: NamedPacketEntry<NonNullable<RenderDirectionPacket["npcOmissions"]>[number]>[];
+};
+
+function nameActorsInPacket(
+  packet: RenderDirectionPacket,
+  nameEntries: readonly RendererNameEntry[],
+): RendererPacket {
+  const names = new Map(nameEntries.map((entry) => [entry.actorId, entry.renderName]));
+  const nameOf = (actorId: string): string => {
+    const name = names.get(actorId);
+    if (name === undefined) {
+      throw new Error(`packet 里的 actor 没有固定译名：${actorId}`);
+    }
+    return name;
+  };
+  const { npcStances, npcOmissions, ...rest } = packet;
+  return {
+    ...rest,
+    npcStances: npcStances.map(({ actorId, ...stance }) => ({
+      renderName: nameOf(actorId),
+      ...stance,
+    })),
+    ...(npcOmissions === undefined
+      ? {}
+      : {
+          npcOmissions: npcOmissions.map(({ actorId, ...omission }) => ({
+            renderName: nameOf(actorId),
+            ...omission,
+          })),
+        }),
+  };
 }
 
 function buildOpeningSceneSection(): string[] {
@@ -146,11 +188,11 @@ function buildRendererNameSection(nameEntries: readonly RendererNameEntry[]): st
   const lines = [
     "# Actor Render Names (binding)",
     "",
-    "Use each renderName exactly for every appearance in Chinese prose. Never invent, vary, or re-transliterate these names into different Chinese homophones \u2014 reuse the spelling below verbatim each turn.",
+    "Use each name below exactly for every appearance in Chinese prose. Never invent, vary, or re-transliterate these names into different Chinese homophones \u2014 reuse the spelling below verbatim each turn.",
   ];
   for (const entry of nameEntries) {
     const note = entry.note === undefined ? "" : ` (${entry.note})`;
-    lines.push(`- ${entry.actorId}: renderName=${entry.renderName}${note}`);
+    lines.push(`- ${entry.renderName}${note}`);
   }
   lines.push("");
   return lines;

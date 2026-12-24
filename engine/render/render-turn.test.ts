@@ -1,4 +1,5 @@
 import type { SettledTurn } from "../session-chronology/session-chronology.ts";
+import type { RenderDirectionPacket } from "./packet-schema.ts";
 import type { ProseDigestOverrides, RendererMessage, RendererNameEntry } from "./render-turn.ts";
 
 import assert from "node:assert/strict";
@@ -24,7 +25,13 @@ const PACKET_ARGS = {
   canonFacts: [],
 };
 
-const PACKET = parseDirectionPacket(PACKET_ARGS, "packet");
+function parseRenderPacket(args: Record<string, unknown>): RenderDirectionPacket {
+  const packet = parseDirectionPacket(args, "packet");
+  assert.ok(packet.needsRender);
+  return packet;
+}
+
+const PACKET = parseRenderPacket(PACKET_ARGS);
 
 function narrative(
   turnId: string,
@@ -51,8 +58,8 @@ function buildRendererMessages(
   return formatRendererMessages(
     buildRenderHistory(previous, currentInput),
     PACKET,
-    digestOverrides,
     nameEntries,
+    digestOverrides,
     npcRenderCards,
   );
 }
@@ -127,9 +134,35 @@ void test("buildRendererMessages injects actor render names", () => {
 
   const final = messages.at(-1)?.text ?? "";
   assert.match(final, /# Actor Render Names \(binding\)/);
-  assert.match(final, /- manaka_sajyou_labyrinth: renderName=沙条爱歌/);
-  assert.match(final, /- saber: renderName=Saber \(主角\)/);
-  assert.match(final, /Use each renderName exactly for every appearance in Chinese prose/);
+  assert.match(final, /^- 沙条爱歌$/mu);
+  assert.match(final, /^- Saber \(主角\)$/mu);
+  assert.doesNotMatch(final, /manaka_sajyou_labyrinth/);
+  assert.match(final, /Use each name below exactly for every appearance in Chinese prose/);
+});
+
+void test("actor ids never reach the renderer, because they may encode a hidden true name", () => {
+  const packet = parseRenderPacket({
+    ...PACKET_ARGS,
+    npcStances: [{ actorId: "gilgamesh", stance: "傲慢", wants: "看戏", move: "抬手叫停" }],
+    npcOmissions: [
+      { actorId: "tohsaka-rin", reasonCode: "unconscious", playerSafeNote: "倒在墙边" },
+    ],
+  });
+  const names = [
+    { actorId: "gilgamesh", renderName: "Archer" },
+    { actorId: "tohsaka-rin", renderName: "远坂凛" },
+  ];
+  const text = formatRendererMessages(buildRenderHistory([], "继续。"), packet, names)
+    .map((message) => message.text)
+    .join("\n");
+
+  assert.doesNotMatch(text, /gilgamesh|tohsaka-rin|actorId/u);
+  assert.match(text, /"renderName": "Archer"/u);
+  assert.match(text, /"renderName": "远坂凛"/u);
+  assert.throws(
+    () => formatRendererMessages(buildRenderHistory([], "继续。"), packet, []),
+    /没有固定译名/u,
+  );
 });
 
 void test("buildRendererMessages injects player-safe NPC render cards", () => {
@@ -230,6 +263,6 @@ void test("buildLintRetryMessages appends draft and violations after the base pr
 
 void test("the renderer is told the campaign premise", () => {
   const history = buildRenderHistory([], "点一杯咖啡");
-  const [message] = formatRendererMessages(history, PACKET, undefined, [], undefined, "搞笑空间。");
+  const [message] = formatRendererMessages(history, PACKET, [], undefined, undefined, "搞笑空间。");
   assert.match(message?.text ?? "", /# Story Premise\n\n搞笑空间。/);
 });

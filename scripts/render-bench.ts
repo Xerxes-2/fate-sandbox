@@ -20,18 +20,21 @@
 
 import type { Api, Message, Model, ThinkingLevel } from "@earendil-works/pi-ai";
 
+import type { RendererMessage } from "../engine/render/render-turn.ts";
+
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { lintFinalProse } from "../engine/audit/lint-rules.ts";
+import { parseStateSchema } from "../engine/core/state/state-schema.ts";
 import { buildRendererSystemPrompt } from "../engine/prompt-assembly/injection.ts";
-import { buildRendererMessages, type RendererMessage } from "../engine/render/render-turn.ts";
 import {
   buildRenderHistory,
   deliveredNarrativeTurns,
 } from "../engine/session-chronology/session-chronology.ts";
 import { settledTurns } from "../host/branch.ts";
+import { buildRenderRequest } from "../host/prose-renderer.ts";
 import { newestSave, readSave } from "../host/save-reader.ts";
 
 const PROJECT_ROOT = join(import.meta.dirname, "..");
@@ -109,17 +112,26 @@ interface BenchTurn {
 }
 
 async function collectBenchTurns(savePath: string, wanted: number): Promise<BenchTurn[]> {
-  const { turns: played, digests } = await readSave(savePath);
+  const { turns: played, digests, states } = await readSave(savePath);
   const allTurns = deliveredNarrativeTurns(settledTurns(played));
   const firstOrdinal = Math.max(0, allTurns.length - wanted);
   const turns = allTurns.slice(firstOrdinal).map((turn, index) => {
     const ordinal = firstOrdinal + index;
     const history = buildRenderHistory(allTurns.slice(0, ordinal), turn.playerInput);
+    const state = states.get(turn.turnId);
+    if (state === undefined) {
+      throw new Error(`render-bench: turn ${ordinal + 1} has no saved state`);
+    }
     return {
       turn: ordinal + 1,
       baseline: turn.prose,
       systemPrompt: buildRendererSystemPrompt(history.mode),
-      messages: buildRendererMessages(history, turn.packet, digests),
+      messages: buildRenderRequest({
+        history,
+        packet: turn.packet,
+        state: parseStateSchema(state),
+        digests,
+      }),
     };
   });
   if (turns.length === 0) {

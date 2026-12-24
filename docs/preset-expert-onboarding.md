@@ -80,7 +80,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 ### T4: backlog 中尚未完成的项目
 
 - **#14 heavy 轮并行渲染选优**：需要先验证延迟与费用。
-- **#19 actor id 不透明化**：消除 actor id 带出真名的路径，主要涉及 TypeScript 和 schema。
+- **#19 actor id 不透明化**：系统生成 id，并允许工具用名字指人，主要涉及 TypeScript 和 schema。
 - **#7 canon 资料缺口**，以及几个已落地条目的后续。
 
 ### T5: 双 pass 的延迟与成本

@@ -160,7 +160,7 @@ function upsertServant(
     },
     presentation: {
       internalName: sv.internalName,
-      renderName: sv.renderName ?? sv.internalName,
+      renderName: sv.renderName ?? defaultServantRenderName(sv),
       apparentAge: sv.apparentAge,
       outfit: sv.outfit,
       demeanor: sv.demeanor,
@@ -177,6 +177,11 @@ function upsertServant(
   const existing = draft.public.actors[sv.id];
   writeActor(draft, existing === undefined ? actor : keepAccumulatedState(actor, existing));
   return { message: `从者已写入：${sv.id} (${sv.className})。` };
+}
+
+/** internalName 可能就是真名；真名未公开时退回公开的真名显示（通常是职阶名）。 */
+function defaultServantRenderName(servant: ServantInput): string {
+  return servant.trueNameStatus === "revealed" ? servant.internalName : servant.trueNameDisplay;
 }
 
 function normalizeServantMasterActorId(servant: ServantInput): ActorId | null {

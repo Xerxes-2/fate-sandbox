@@ -17,6 +17,12 @@ import { setTimeout } from "node:timers/promises";
 
 import { auditSession } from "../engine/audit/session-audit.ts";
 import { backstageCandidate } from "../engine/core/backstage/backstage.test-helper.ts";
+import { parseStateSchema } from "../engine/core/state/state-schema.ts";
+import {
+  buildRenderHistory,
+  deliveredNarrativeTurns,
+} from "../engine/session-chronology/session-chronology.ts";
+import { settledTurns } from "./branch.ts";
 import {
   callTool,
   createFauxModels,
@@ -30,6 +36,7 @@ import {
   spendTime,
   submitPacket,
 } from "./faux-game.test-helper.ts";
+import { buildRenderRequest } from "./prose-renderer.ts";
 import { readSave } from "./save-reader.ts";
 
 async function play(game: Game, text: string): Promise<GameView> {
@@ -70,7 +77,7 @@ void test("a turn settles through tools, renders prose, and exposes only player-
   assert.notEqual(statusPanel(view), "");
   assert.ok(!JSON.stringify(view).includes(SECRET_TRUE_NAME));
   const rendered = faux.requests.find((request) => request.pass === "render");
-  assert.match(JSON.stringify(rendered?.messages), /renderName=Saber \(主角；玩家没有说明性别/u);
+  assert.match(JSON.stringify(rendered?.messages), /- Saber \(主角；玩家没有说明性别/u);
   await game.close();
 });
 
@@ -673,10 +680,21 @@ void test("offline tools read the active branch with its state", async () => {
     await play(game, "开局");
     await game.close();
 
-    const report = auditSession((await readSave(path)).audit);
+    const save = await readSave(path);
+    const report = auditSession(save.audit);
     assert.equal(report.turnCount, 1);
     assert.equal(report.lint.blockFindings.length, 0);
     assert.ok(report.toolUsage.some((row) => row.name === "initialize_new_game"));
+
+    const [turn] = deliveredNarrativeTurns(settledTurns(save.turns));
+    assert.ok(turn !== undefined);
+    const request = buildRenderRequest({
+      history: buildRenderHistory([], turn.playerInput),
+      packet: turn.packet,
+      state: parseStateSchema(save.states.get(turn.turnId)),
+      digests: save.digests,
+    });
+    assert.doesNotMatch(JSON.stringify(request), /servant-saber/u);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

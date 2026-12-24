@@ -19,6 +19,8 @@ export interface SaveContents {
   turns: PlayerTurn[];
   audit: AuditInput;
   digests: ReadonlyMap<string, string>;
+  /** 每个已结算回合结束时的 Game State，按回合记录的 id 索引；未经校验。 */
+  states: ReadonlyMap<string, unknown>;
 }
 
 /** 离线脚本用的只读入口：不启动任务，不修改存档。 */
@@ -40,22 +42,30 @@ export async function readSave(path: string): Promise<SaveContents> {
       throw new Error(`不是 Fate Sandbox 存档：${path}`);
     }
     const turns = readTurns(await readBranch(conversation, context));
-    const secrets = await Promise.all(
+    const states = await Promise.all(
       turns.map(async (turn) => {
         const last = turn.entries.at(-1);
         const at = last?.id ?? turn.inputId;
         const doc = await harness.snapshotAsOf(GameStateDoc, conversation.id, at, context);
-        return doc?.state?.["secrets"];
+        return doc?.state ?? undefined;
       }),
     );
     const digests = await harness.snapshot(ProseDigestDoc, context);
     return {
       turns,
       audit: {
-        turns: turns.map((turn, index) => auditTurn(turn, index + 1, secrets[index])),
-        secrets: secrets.at(-1),
+        turns: turns.map((turn, index) => auditTurn(turn, index + 1, states[index]?.["secrets"])),
+        secrets: states.at(-1)?.["secrets"],
       },
       digests: new Map(Object.entries(digests?.digests ?? {})),
+      states: new Map<string, unknown>(
+        turns.flatMap((turn, index) => {
+          const state = states[index];
+          return turn.settlement === undefined || state === undefined
+            ? []
+            : [[turn.settlement.turn.turnId, state] as const];
+        }),
+      ),
     };
   } finally {
     await harness.close(context);

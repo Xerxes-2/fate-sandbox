@@ -51,6 +51,20 @@ export interface RenderPassInput {
   warn: (message: string) => void;
 }
 
+/** 渲染请求里除 system prompt 以外的全部内容；横评脚本用它复刻生产输入。 */
+export function buildRenderRequest(
+  input: Pick<RenderPassInput, "history" | "packet" | "state" | "digests">,
+): RendererMessage[] {
+  return buildRendererMessages(
+    input.history,
+    input.packet,
+    rendererNameEntries(input.state),
+    input.digests,
+    formatNpcRenderCards(input.state) ?? undefined,
+    input.state.public.campaign.premise,
+  );
+}
+
 /**
  * 双 pass 第二段（Pass B）：把 direction packet 渲染成玩家可见正文。渲染器看不到
  * 结算过程和 secrets；草稿必须过 prose lint，未揭示秘密在返工后仍残留则遮蔽。
@@ -59,14 +73,7 @@ export async function renderProse(input: RenderPassInput): Promise<RenderedProse
   const settings = readRenderSettings(input.choice, input.warn);
   const secrets = collectUnrevealedSecretStrings(input.state.secrets);
   const systemPrompt = buildRendererSystemPrompt(input.history.mode);
-  const baseMessages = buildRendererMessages(
-    input.history,
-    input.packet,
-    input.digests,
-    rendererNameEntries(input.state),
-    formatNpcRenderCards(input.state) ?? undefined,
-    input.state.public.campaign.premise,
-  );
+  const baseMessages = buildRenderRequest(input);
   const messages =
     input.variantKey === null ? baseMessages : [...baseMessages, rerollRequest(input.variantKey)];
 

@@ -109,6 +109,11 @@ function normalizeSetupProtagonistActor(actor: unknown): PublicActorState {
   }
   const presentation = normalized["presentation"];
   if (isRecord(presentation) && presentation["renderName"] === undefined) {
+    if (normalized["servantForm"] !== null) {
+      throw new Error(
+        "从者必须写 actor.presentation.renderName：internalName 可能是尚未公开的真名。",
+      );
+    }
     presentation["renderName"] = presentation["internalName"];
   }
   assertPublicActorStateCandidate(normalized);
@@ -212,7 +217,10 @@ function looseServantSchema(): ReturnType<typeof Type.Object> {
       description: "内部/绑定层用名（可含玩家尚未得知的真名）；正文不直接使用",
     }),
     renderName: Type.Optional(
-      Type.String({ description: "正文固定用名（玩家当前可见的称呼）；缺省时拷贝 internalName" }),
+      Type.String({
+        description:
+          "正文固定用名（玩家当前可见的称呼）；缺省时，真名已公开用 internalName，否则用 trueNameDisplay",
+      }),
     ),
     publicIdentity: Type.String({ description: "玩家当前可知的公开身份摘要" }),
     apparentAge: Type.String(),

@@ -237,6 +237,50 @@ void test("GM brief separates servant mana parameter from mana remaining percent
   assert.match(brief, /魔力余量稳定（100%；参数A\+）/);
 });
 
+void test("a servant without a render name never falls back to a hidden true name", () => {
+  assert.equal(renderNameFor("hidden"), "Archer");
+  assert.equal(renderNameFor("revealed"), "吉尔伽美什");
+});
+
+function renderNameFor(trueNameStatus: "hidden" | "revealed"): string | undefined {
+  const draft = createInitialState();
+  upsertActor(draft, {
+    kind: "upsert-servant",
+    servant: {
+      id: "servant-archer",
+      internalName: "吉尔伽美什",
+      publicIdentity: "金色铠甲的从者",
+      apparentAge: "青年",
+      outfit: { label: "金色铠甲", details: "灵装显现。" },
+      demeanor: "傲慢。",
+      className: "Archer",
+      trueNameDisplay: trueNameStatus === "hidden" ? "Archer" : "吉尔伽美什",
+      trueNameStatus,
+      parameters: {
+        strength: "B",
+        endurance: "C",
+        agility: "C",
+        mana: "A",
+        luck: "A",
+        noblePhantasm: "EX",
+      },
+      classSkills: [],
+      personalSkills: [],
+      noblePhantasms: [],
+      spiritualCore: 100,
+      mana: 100,
+      spiritualCondition: "灵基稳定",
+      masterActorId: null,
+      masterName: null,
+      contractStatus: "masterless",
+      manaSupply: "sufficient",
+      currentOrder: "自主行动",
+    },
+    reason: "测试正文用名的缺省值",
+  });
+  return draft.public.actors["servant-archer"]?.presentation.renderName;
+}
+
 function upsertShirouProtagonist(draft: State, od: number): void {
   upsertActor(draft, {
     kind: "setup-protagonist",

@@ -33,7 +33,7 @@ Binding means facts, agency, cause, and outcome must reach the scene. It does no
 
 - `playerAction` is binding: actively perform the settled player intent.
 - `resolvedChanges` are binding: make every settled visible change alter body, space, objects, dialogue, silence, light, sound, timing, or immediate consequence. Do not report state labels.
-- `npcStances`: stage every `move` as that NPC's concrete initiative in pursuit of `wants`. Use `stance`, `refusesToSay` when present, and any NPC Render Card to shape the public surface without exposing hidden reasons.
+- `npcStances`: each entry is keyed by the actor's render name. Stage every `move` as that NPC's concrete initiative in pursuit of `wants`. Use `stance`, `refusesToSay` when present, and any NPC Render Card to shape the public surface without exposing hidden reasons.
 - `npcOmissions`: do not invent an active beat for these NPCs. At most show the surface in `playerSafeNote`.
 - `sensoryAnchors`: optional imagery, not a checklist.
 - `endWindow` is binding: land on that situation. Do not add choices or turn it into a menu.

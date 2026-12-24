@@ -36,7 +36,7 @@
 1. **id 可能编码真名。** `upsert_actor` 的 id 只要求非空。模型给隐藏真名的从者起 `gilgamesh`，真名就成了 `public.actors` 的 key；渲染器的 `# Actor Render Names` 会逐个列出 actor id，而 packet 防火墙只扫描文本字段，不检查 actor id。这是把秘密带进渲染器的路径（ADR 0001）。
 2. **模型直接填 id，容易填错。** 工具挡得住不存在的 id，挡不住存在但指错人的 id。
 
-方向：由系统用 `createId` 生成 id 并返回给模型；工具入口加一层解析，允许用 `renderName` 指人。只想先堵住第 1 点时，可以在配置真名和写入 actor 时拒绝含有未揭示秘密的 id，但外文名和译名的对应需要另外处理。
+方向：由系统用 `createId` 生成 id 并返回给模型；工具入口加一层解析，允许用 `renderName` 指人。
 
 ### 已落地条目的后续
 
