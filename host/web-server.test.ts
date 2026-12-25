@@ -7,6 +7,7 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { setTimeout } from "node:timers/promises";
 
@@ -251,6 +252,33 @@ void test("a save that cannot be opened can still be renamed and deleted", async
     assert.equal((await post(`${origin}/api/games/broken/rename`, { title: "坏档" })).status, 200);
     assert.equal((await post(`${origin}/api/games/broken/delete`, {})).status, 200);
     assert.deepEqual(await readdir(directory), ["titles.json"]);
+  });
+});
+
+void test("a save from an older version is refused instead of streaming an empty page", async () => {
+  await withServer(async ({ origin, directory, faux }) => {
+    const id = await createGame(origin);
+    faux.script.settlement.push(initializeServant(), submitPacket());
+    await post(`${origin}/api/games/${id}/submit`, { text: "开局" });
+    const source = join(directory, `${id}.sqlite`);
+    const old = join(directory, "old-save.sqlite");
+    // 用 VACUUM INTO 取一份完整副本；原存档仍由服务端开着。
+    const live = new DatabaseSync(source);
+    live.prepare("VACUUM INTO ?").run(old);
+    live.close();
+    const copy = new DatabaseSync(old);
+    const { changes } = copy
+      .prepare(
+        "UPDATE document_revisions SET version = 1 WHERE document_id IN (SELECT id FROM documents WHERE kind = 'fate.game-state')",
+      )
+      .run();
+    copy.close();
+    assert.notEqual(changes, 0);
+
+    const response = await fetch(`${origin}/api/games/old-save/events`);
+    assert.equal(response.status, 500);
+    assert.match(await response.text(), /requires migration/u);
+    assert.equal((await post(`${origin}/api/games/old-save/delete`, {})).status, 200);
   });
 });
 

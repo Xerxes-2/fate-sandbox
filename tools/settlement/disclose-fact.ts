@@ -53,6 +53,7 @@ export const discloseFactToolDefinition: FateToolDefinition = {
     "记录有人得知了后台账本里的一件事。主角得知后，它才能进入公开状态和 packet；得知从者的真名或宝具时，面板随之更新。\n\n" +
     "使用边界：本轮剧情里确实发生了目击、听闻、被告知、猜中并得到印证，或查到证据；在 commit_turn 之前调用。\n" +
     "- 主角把自己的真名告诉某人时，actorIds 写那个人；只有这个人在场时才能写出真名。\n" +
+    "- 主角当众喊出自己的真名或宝具名时用 toEveryone；之后面板才更新，宝具才能用于交锋裁决。\n" +
     "禁区：为了绕过拦截而调用；没有剧情内途径就让人知情；主角只是猜测、没有印证。",
   parameters: Type.Object({
     factIds: Type.Array(Type.String(), {

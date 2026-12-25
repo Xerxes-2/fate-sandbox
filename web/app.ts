@@ -173,7 +173,8 @@ async function open(): Promise<void> {
   });
   source.addEventListener("error", () => {
     if (source.readyState === EventSource.CLOSED) {
-      show("打不开这份存档。");
+      location.hash = "";
+      show("打不开这份存档，可能是旧版本留下的。可以删除它，或另开新局。");
     }
   });
   input.focus();

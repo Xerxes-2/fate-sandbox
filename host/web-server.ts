@@ -267,6 +267,8 @@ async function streamGame(
   game: Game,
   response: ServerResponse,
 ): Promise<void> {
+  // 先读一次再回 200：读不了的旧存档要以错误告终，否则浏览器会对着空白页不停重连。
+  await game.view();
   response.writeHead(200, {
     "content-type": "text/event-stream; charset=utf-8",
     "cache-control": "no-store",
