@@ -69,8 +69,7 @@ void describe("initializeNewGame", () => {
         trueNameStatus: "hidden",
       },
       hiddenTrueName: {
-        value: "隐藏真名",
-        revealConditions: ["剧情内提出可验证证据"],
+        name: "隐藏真名",
       },
       reason: "初始化玩家从者且隐藏真名",
     });
@@ -81,6 +80,9 @@ void describe("initializeNewGame", () => {
     assert.equal(state.public.protagonistActorId, "servant-saber");
     assert.equal(protagonist?.servantForm?.identity.trueName.status, "hidden");
     assert.equal(protagonist?.servantForm?.identity.trueName.display, "Saber");
-    assert.notEqual(state.secrets.actorStates["servant-saber"]?.secrets, undefined);
+    assert.deepEqual(
+      state.secrets.facts.map(({ knownBy, markers }) => ({ knownBy, markers })),
+      [{ knownBy: ["servant-saber"], markers: ["隐藏真名"] }],
+    );
   });
 });

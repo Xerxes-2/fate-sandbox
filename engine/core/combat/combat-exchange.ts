@@ -40,7 +40,7 @@ export type CombatStateLandingKind =
   | "actor-condition"
   | "servant-form"
   | "memory"
-  | "reveal-secret";
+  | "disclose-fact";
 export type CombatParameter = keyof FateParams;
 
 export interface CombatExchangeInput {
@@ -665,9 +665,9 @@ function buildStateLandings(
       reason: "宝具级行动若被玩家确认，需要长期记忆或揭示链路承接。",
     });
     landings.push({
-      kind: "reveal-secret",
+      kind: "disclose-fact",
       required: false,
-      reason: "若宝具名、真名或隐藏能力从线索变成公开事实，必须走 reveal_secret。",
+      reason: "若宝具名、真名或隐藏能力从线索变成公开事实，必须走 disclose_fact。",
     });
   }
   return landings;

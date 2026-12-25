@@ -2,13 +2,14 @@ import type {
   OffscreenEvent,
   OffscreenEventSource,
   OffscreenEventVisibility,
-  OffscreenFact,
   OffscreenFactInput,
+  SecretFact,
   State,
 } from "../state/state.ts";
 
 import { Temporal } from "@js-temporal/polyfill";
 
+import { publicTexts, pushFact } from "../secrets/secret-facts.ts";
 import {
   OFFSCREEN_EVENT_SOURCES,
   OFFSCREEN_EVENT_VISIBILITIES,
@@ -16,18 +17,17 @@ import {
 import { createId } from "../utils/ids.ts";
 import { assertOneOfString } from "../utils/string-enum.ts";
 import { assertIsoDateString, assertNonEmptyString } from "../utils/typebox-validation.ts";
-import { publicTexts } from "./offscreen-knowledge.ts";
 
 export type { OffscreenEventSource, OffscreenEventVisibility } from "../state/state.ts";
 
-export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id" | "pressureSlotId" | "facts"> & {
+export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id" | "pressureSlotId"> & {
   facts: OffscreenFactInput[];
   pressureSlotId?: string | null;
 };
 
 export interface RecordOffscreenEventResult {
   eventId: string;
-  facts: OffscreenFact[];
+  facts: SecretFact[];
   /** 早已公开、因此不再拦截的短语。 */
   publicMarkers: string[];
 }
@@ -61,7 +61,6 @@ export function recordOffscreenEvent(
 
   const visibleTexts = publicTexts(draft);
   const isPublic = (marker: string): boolean => visibleTexts.some((text) => text.includes(marker));
-  const facts: OffscreenFact[] = [];
   draft.secrets.offscreenEventLog.push({
     id: eventId,
     lineId,
@@ -69,7 +68,6 @@ export function recordOffscreenEvent(
     timeRange,
     visibility,
     summary,
-    facts,
     hiddenNames: input.hiddenNames.filter((name) => !isPublic(name)),
     futureHooks,
     createdFrom,
@@ -77,19 +75,20 @@ export function recordOffscreenEvent(
     pressureSlotId,
   });
 
-  for (const fact of input.facts) {
+  const facts = input.facts.map((fact) => {
     if (fact.knownBy.includes(draft.public.protagonistActorId)) {
       throw new Error(
         `幕后事实的 knownBy 不能包含主角：${fact.text}。主角已知的事请改用 record_memory。`,
       );
     }
-    facts.push({
+    return pushFact(draft, {
       id: createId(draft, "offscreen-fact"),
       text: assertNonEmptyString(fact.text, "facts[].text"),
       knownBy: [...fact.knownBy],
       markers: fact.markers.filter((marker) => !isPublic(marker)),
+      sourceEventId: eventId,
     });
-  }
+  });
 
   const publicMarkers = [
     ...input.facts.flatMap((fact) => fact.markers),

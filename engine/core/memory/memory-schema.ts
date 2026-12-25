@@ -52,7 +52,6 @@ export const MEMORY_CLAIM_SCHEMA = Type.Object({
   statement: Type.String({ minLength: 1 }),
   certainty: MEMORY_CERTAINTY_SCHEMA,
   subjectId: Type.Optional(Type.String({ minLength: 1 })),
-  relatedSecretSlotIds: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
   evidence: Type.Optional(Type.String({ minLength: 1 })),
 });
 export type MemoryClaim = Static<typeof MEMORY_CLAIM_SCHEMA>;

@@ -4,6 +4,7 @@ import test from "node:test";
 import { recordActorKnowledgeFact, upsertActorAgenda } from "../engine/core/actor/actor-agenda.ts";
 import { recordRelationshipSignal } from "../engine/core/actor/relationship-signal.ts";
 import { configureCampaign } from "../engine/core/campaign/campaign.ts";
+import { pushFact } from "../engine/core/secrets/secret-facts.ts";
 import { buildTimelineStateContextFromRaw } from "../engine/core/state/state-file-projection.ts";
 import { createInitialState } from "../engine/core/state/state-store.ts";
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
@@ -39,19 +40,18 @@ void test("timeline subagent context renders campaign timezone local time", () =
     timeRange: { start: "2008-06-03T02:30:00.000Z", end: "2008-06-03T03:00:00.000Z" },
     visibility: "secret",
     summary: "Police patrols expand their camera review around the player route.",
-    facts: [
-      {
-        id: "offscreen-fact-1",
-        text: "Institutional search pressure increases",
-        knownBy: ["orlando-reeve"],
-        markers: ["search pressure"],
-      },
-    ],
     hiddenNames: [],
     futureHooks: ["A camera gap can become an actionable trace"],
     createdFrom: "gm",
     pressureType: "servant-autonomy",
     pressureSlotId: null,
+  });
+  pushFact(draft, {
+    id: "offscreen-fact-1",
+    text: "Institutional search pressure increases",
+    knownBy: ["orlando-reeve"],
+    markers: ["search pressure"],
+    sourceEventId: "offscreen-1",
   });
 
   const raw: unknown = JSON.parse(JSON.stringify(draft));

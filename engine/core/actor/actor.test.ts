@@ -3,12 +3,6 @@ import type { State } from "../state/state.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  configureActorSecrets,
-  configureServantSecrets,
-  privateResolve,
-  revealSecret,
-} from "../secrets/secrets.ts";
 import { buildGmBrief } from "../state/public-projection.ts";
 import { createInitialState } from "../state/state-store.ts";
 import { retireActor, setScenePresence, upsertActor } from "./actor.ts";
@@ -321,163 +315,6 @@ function upsertShirouProtagonist(draft: State, od: number): void {
   });
 }
 
-void test("configureServantSecrets creates mergeable slots for runtime servants", () => {
-  const draft = createInitialState();
-  upsertTestCaster(draft);
-
-  configureServantSecrets(draft, {
-    kind: "configure-servant-secrets",
-    actorId: "caster",
-    trueName: {
-      value: "美狄亚",
-      revealConditions: ["科尔基斯", "金羊皮"],
-    },
-    hiddenNoblePhantasms: [
-      {
-        value: {
-          name: "Rule Breaker",
-          rank: "C",
-          kind: "对魔术宝具",
-          status: "hidden",
-          summary: "短剑形宝具，可强制解除魔力契约。",
-        },
-        revealConditions: ["契约解除", "短剑"],
-      },
-    ],
-    reason: "测试从者 secrets 初始化",
-  });
-  configureServantSecrets(draft, {
-    kind: "configure-servant-secrets",
-    actorId: "caster",
-    hiddenNoblePhantasms: [
-      {
-        value: {
-          name: "Rule Breaker",
-          rank: "C",
-          kind: "对魔术宝具",
-          status: "hidden",
-          summary: "短剑形宝具，可强制解除魔力契约。",
-        },
-        revealConditions: ["背叛魔女"],
-      },
-    ],
-    reason: "测试追加宝具揭示条件",
-  });
-
-  const casterSecrets = draft.secrets.actorStates["caster"]?.secrets;
-  assert.equal(casterSecrets?.trueName?.value, "美狄亚");
-  assert.deepEqual(casterSecrets?.trueName?.revealConditions, ["科尔基斯", "金羊皮"]);
-  assert.equal(casterSecrets?.hiddenNoblePhantasms.length, 1);
-  assert.deepEqual(casterSecrets?.hiddenNoblePhantasms[0]?.revealConditions, [
-    "契约解除",
-    "短剑",
-    "背叛魔女",
-  ]);
-});
-
-void test("configured servant secrets can be revealed by evidence", () => {
-  const draft = createInitialState();
-  upsertTestCaster(draft);
-  configureServantSecrets(draft, {
-    kind: "configure-servant-secrets",
-    actorId: "caster",
-    trueName: {
-      value: "美狄亚",
-      revealConditions: ["科尔基斯", "金羊皮"],
-    },
-    reason: "测试真名揭示槽位",
-  });
-
-  const result = revealSecret(draft, {
-    kind: "claim-reveal",
-    actorId: "caster",
-    claim: "美狄亚",
-    evidence: "她的神代魔术与科尔基斯传承、金羊皮逸话一致。",
-  });
-
-  const caster = draft.public.actors["caster"];
-  assert.equal(result.outcome, "revealed");
-  assert.equal(caster?.servantForm?.identity.trueName.status, "revealed");
-  assert.equal(caster?.servantForm?.identity.trueName.display, "美狄亚");
-});
-
-void test("reveal_secret replaces placeholder hidden noble phantasm instead of duplicating", () => {
-  const draft = createInitialState();
-  upsertActor(draft, {
-    kind: "upsert-servant",
-    servant: {
-      id: "caster",
-      internalName: "Caster",
-      publicIdentity: "柳洞寺驻留的从者",
-      apparentAge: "不明",
-      outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
-      demeanor: "谨慎、孤高",
-      className: "Caster",
-      trueNameDisplay: "Caster",
-      trueNameStatus: "hidden",
-      parameters: {
-        strength: "E",
-        endurance: "D",
-        agility: "C",
-        mana: "A+",
-        luck: "B",
-        noblePhantasm: "C",
-      },
-      classSkills: [{ name: "阵地作成", rank: "A", summary: "建造工房级别的魔术阵地" }],
-      personalSkills: [{ name: "高速神言", rank: "A", summary: "无需咏唱发动大魔术" }],
-      noblePhantasms: [
-        {
-          name: "未确认宝具",
-          rank: "none",
-          kind: "对人宝具",
-          status: "hidden",
-          summary: "宝具真名与效果尚未确认",
-        },
-      ],
-      spiritualCore: 100,
-      mana: 90,
-      spiritualCondition: "完好",
-      masterActorId: null,
-      masterName: null,
-      contractStatus: "masterless",
-      manaSupply: "sufficient",
-      currentOrder: "守卫柳洞寺山门",
-    },
-    reason: "测试从者入场",
-  });
-
-  configureServantSecrets(draft, {
-    kind: "configure-servant-secrets",
-    actorId: "caster",
-    hiddenNoblePhantasms: [
-      {
-        value: {
-          name: "Rule Breaker",
-          rank: "C",
-          kind: "对魔术宝具",
-          status: "hidden",
-          summary: "短剑形宝具，可强制解除魔力契约。",
-        },
-        revealConditions: ["破除魔术", "短剑"],
-      },
-    ],
-    reason: "测试宝具揭示",
-  });
-
-  const result = revealSecret(draft, {
-    kind: "claim-reveal",
-    actorId: "caster",
-    claim: "Rule Breaker",
-    evidence: "短剑形宝具切开了魔术契约。",
-  });
-
-  const caster = draft.public.actors["caster"];
-  assert.equal(result.outcome, "revealed");
-  assert.equal(caster?.servantForm?.noblePhantasms.length, 1);
-  assert.equal(caster?.servantForm?.noblePhantasms[0]?.name, "Rule Breaker");
-  assert.equal(caster?.servantForm?.noblePhantasms[0]?.status, "revealed");
-});
-
 function upsertTestCaster(draft: State): void {
   upsertTestCasterWithMaster(draft, null);
 }
@@ -680,8 +517,6 @@ function countActorReferences(state: State, actorId: string): Record<string, num
       (id) => id === actorId,
     ).length,
     "public.allyActorIds": state.public.allyActorIds.filter((id) => id === actorId).length,
-    "secrets.actorStates.secrets":
-      state.secrets.actorStates[actorId]?.secrets === undefined ? 0 : 1,
     "secrets.actorStates.agenda": state.secrets.actorStates[actorId]?.agenda === undefined ? 0 : 1,
     "secrets.actorStates.knowledgeLens":
       state.secrets.actorStates[actorId]?.knowledgeLens === undefined ? 0 : 1,
@@ -737,15 +572,8 @@ void test("retireActor leaves no orphan rows in any actor-keyed side table", () 
     sourceEventId: null,
     visibility: "player-known",
   });
-  configureActorSecrets(draft, {
-    kind: "configure-actor-secrets",
-    actorId: "tohsaka-rin",
-    privateMotives: [{ value: "暗中保护主角。", revealConditions: [] }],
-    reason: "seed secret slot",
-  });
   draft.secrets.actorStates["tohsaka-rin"] = {
     actorId: "tohsaka-rin",
-    secrets: draft.secrets.actorStates["tohsaka-rin"]?.secrets,
     agenda: {
       actorId: "tohsaka-rin",
       goal: "赢得圣杯战争。",
@@ -810,135 +638,5 @@ void test("setScenePresence rejects unknown actors", () => {
         reason: "unknown actor should fail",
       }),
     /presentActorIds 包含不存在的 actor: caster/,
-  );
-});
-
-void test("configureActorSecrets enables hidden reactions for non-servant NPCs", () => {
-  const draft = createInitialState();
-  upsertActor(draft, {
-    kind: "upsert-public-npc",
-    npc: {
-      id: "sakura",
-      kind: "human",
-      internalName: "间桐樱",
-      publicIdentity: "穗群原学园一年生；卫宫士郎弓道部的后辈。",
-      apparentAge: "15岁",
-      outfit: { label: "冬季便服", details: "浅色毛衣与长裙。" },
-      demeanor: "温柔体贴，但偶尔会在家族话题前沉默。",
-      publicRoles: [{ kind: "social", label: "穗群原学园一年生" }],
-      relationshipToProtagonist: { stance: "friendly", summary: "常来卫宫宅帮忙的后辈。" },
-      ordinaryItems: ["卫宫宅备用钥匙"],
-    },
-    reason: "测试非从者 NPC hidden reaction",
-  });
-
-  configureActorSecrets(draft, {
-    kind: "configure-actor-secrets",
-    actorId: "sakura",
-    privateMotives: [
-      {
-        value: "提及慎二会触发樱的细微紧张，但不得公开间桐家内幕。",
-        revealConditions: ["慎二", "哥哥", "间桐"],
-      },
-    ],
-    reason: "测试 Sakura 私密反应槽位",
-  });
-
-  const result = privateResolve(draft, {
-    kind: "hidden-reaction",
-    actorId: "sakura",
-    stimulus: "慎二",
-    publicContext: "士郎询问弓道部训练时提到慎二。",
-  });
-
-  assert.equal(result.outcome, "subtle-reaction");
-});
-
-void test("configureServantSecrets accepts multi-plus Fate ranks", () => {
-  const draft = createInitialState();
-  upsertTestCaster(draft);
-
-  configureServantSecrets(draft, {
-    kind: "configure-servant-secrets",
-    actorId: "caster",
-    hiddenNoblePhantasms: [
-      {
-        value: {
-          name: "测试宝具",
-          rank: "A++",
-          kind: "对界宝具",
-          status: "hidden",
-          summary: "测试多加号 rank。",
-        },
-        revealConditions: ["测试宝具"],
-      },
-    ],
-    reason: "测试多加号 rank",
-  });
-
-  assert.equal(
-    draft.secrets.actorStates["caster"]?.secrets?.hiddenNoblePhantasms[0]?.value.rank,
-    "A++",
-  );
-});
-
-void test("configureServantSecrets accepts non-noble-phantasm sword techniques", () => {
-  const draft = createInitialState();
-  upsertActor(draft, {
-    kind: "upsert-servant",
-    servant: {
-      id: "assassin",
-      internalName: "Assassin",
-      publicIdentity: "柳洞寺山门守卫",
-      apparentAge: "青年",
-      outfit: { label: "淡紫色和服", details: "腰间佩有超长日本刀。" },
-      demeanor: "从容、古风",
-      className: "Assassin",
-      trueNameDisplay: "Assassin",
-      trueNameStatus: "hidden",
-      parameters: {
-        strength: "C-",
-        endurance: "E",
-        agility: "A+",
-        mana: "E",
-        luck: "A",
-        noblePhantasm: "E",
-      },
-      classSkills: [],
-      personalSkills: [{ name: "燕返", rank: "none", summary: "宝具级剑技但非真正宝具。" }],
-      noblePhantasms: [],
-      spiritualCore: 100,
-      mana: 70,
-      spiritualCondition: "受山门束缚但灵基稳定",
-      masterActorId: "caster",
-      masterName: "Caster",
-      contractStatus: "stable",
-      manaSupply: "sufficient",
-      currentOrder: "守卫柳洞寺山门",
-    },
-    reason: "测试非宝具剑技隐藏槽位",
-  });
-
-  configureServantSecrets(draft, {
-    kind: "configure-servant-secrets",
-    actorId: "assassin",
-    hiddenNoblePhantasms: [
-      {
-        value: {
-          name: "燕返",
-          rank: "none",
-          kind: "非宝具剑技",
-          status: "hidden",
-          summary: "宝具级剑技，但不是正式宝具。",
-        },
-        revealConditions: ["三道斩击", "燕返"],
-      },
-    ],
-    reason: "记录 Assassin 隐藏剑技线索",
-  });
-
-  assert.equal(
-    draft.secrets.actorStates["assassin"]?.secrets?.hiddenNoblePhantasms[0]?.value.rank,
-    "none",
   );
 });

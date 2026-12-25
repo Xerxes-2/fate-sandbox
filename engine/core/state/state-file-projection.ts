@@ -109,7 +109,7 @@ export function buildTimelineStateContextFromRaw(raw: unknown): TimelineStateCon
   const timeline = requireTimelineId(campaign["timeline"], "campaign.timeline");
   const recentOffscreenEvents = offscreenEventLog
     .slice(-RECENT_OFFSCREEN_LIMIT)
-    .map((event, index) => offscreenEventContext(event, index));
+    .map((event, index) => offscreenEventContext(event, index, optionalArray(secrets["facts"])));
 
   return {
     currentAt,
@@ -235,7 +235,11 @@ function relationshipSignalOrder(id: string): number {
   return match === null ? 0 : Number(match[1]);
 }
 
-function offscreenEventContext(raw: unknown, index: number): TimelineOffscreenEventContext {
+function offscreenEventContext(
+  raw: unknown,
+  index: number,
+  facts: readonly unknown[],
+): TimelineOffscreenEventContext {
   const event = requireRecord(raw, `offscreenEventLog[${index}]`);
   const timeRange = requireRecord(event["timeRange"], `offscreenEventLog[${index}].timeRange`);
   const actorIds = stringArray(event["actorIds"], `offscreenEventLog[${index}].actorIds`);
@@ -250,13 +254,17 @@ function offscreenEventContext(raw: unknown, index: number): TimelineOffscreenEv
     visibility: requireString(event["visibility"], `offscreenEventLog[${index}].visibility`),
     pressureType: classifyPressureType(actorIds, summary),
     summary,
-    facts: optionalArray(event["facts"]).map((value, factIndex) => {
-      const path = `offscreenEventLog[${index}].facts[${factIndex}]`;
+    facts: facts.flatMap((value, factIndex) => {
+      const path = `secrets.facts[${factIndex}]`;
       const fact = requireRecord(value, path);
-      return {
-        text: requireString(fact["text"], `${path}.text`),
-        knownBy: stringArray(fact["knownBy"], `${path}.knownBy`),
-      };
+      return fact["sourceEventId"] === event["id"]
+        ? [
+            {
+              text: requireString(fact["text"], `${path}.text`),
+              knownBy: stringArray(fact["knownBy"], `${path}.knownBy`),
+            },
+          ]
+        : [];
     }),
     futureHooks: stringArray(event["futureHooks"], `offscreenEventLog[${index}].futureHooks`),
   };

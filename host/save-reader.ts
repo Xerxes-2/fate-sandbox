@@ -8,7 +8,8 @@ import { existsSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { collectUnrevealedSecretStrings } from "../engine/audit/lint-rules.ts";
+import { concealedIdentityNames } from "../engine/core/secrets/secret-facts.ts";
+import { parseStateSchema } from "../engine/core/state/state-schema.ts";
 import { type PlayerTurn, readBranch, readTurns } from "./branch.ts";
 import { GameDoc, GameStateDoc, ProseDigestDoc } from "./documents.ts";
 
@@ -54,7 +55,7 @@ export async function readSave(path: string): Promise<SaveContents> {
     return {
       turns,
       audit: {
-        turns: turns.map((turn, index) => auditTurn(turn, index + 1, states[index]?.["secrets"])),
+        turns: turns.map((turn, index) => auditTurn(turn, index + 1, states[index])),
         secrets: states.at(-1)?.["secrets"],
       },
       digests: new Map(Object.entries(digests?.digests ?? {})),
@@ -72,7 +73,7 @@ export async function readSave(path: string): Promise<SaveContents> {
   }
 }
 
-function auditTurn(turn: PlayerTurn, index: number, secrets: unknown): AuditTurn {
+function auditTurn(turn: PlayerTurn, index: number, state: unknown): AuditTurn {
   const messages = turn.entries.flatMap((entry) => entry.model ?? []);
   const accepted = new Set(
     messages.flatMap((message) =>
@@ -91,7 +92,7 @@ function auditTurn(turn: PlayerTurn, index: number, secrets: unknown): AuditTurn
     ),
     settlementText: parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"),
     finalProse: turn.settlement?.turn.kind === "narrative" ? (turn.delivery?.text ?? "") : "",
-    unrevealedSecrets: collectUnrevealedSecretStrings(secrets),
+    unrevealedSecrets: state === undefined ? [] : concealedIdentityNames(parseStateSchema(state)),
   };
 }
 

@@ -1,5 +1,10 @@
-import type { ServantSecretNoblePhantasmInput } from "../secrets/secrets.ts";
-import type { ActorRole, FateParams, MagecraftCapability, State } from "../state/state.ts";
+import type {
+  ActorRole,
+  FateParams,
+  MagecraftCapability,
+  NoblePhantasm,
+  State,
+} from "../state/state.ts";
 import type {
   HumanNewGameInput,
   NewGameCampaignInput,
@@ -21,6 +26,7 @@ import {
   type ScenarioField,
 } from "../../../world-data/opening-scenarios.ts";
 import { isProtagonistGender } from "../actor/protagonist-gender.ts";
+import { pushFact } from "../secrets/secret-facts.ts";
 import { SERVANT_CLASS_SCHEMA } from "../state/state-enum-schemas.ts";
 import { localTimeToIso } from "../utils/date-time.ts";
 import { isRecord } from "../utils/typebox-validation.ts";
@@ -205,12 +211,47 @@ export function applyOpeningSheet(
     if (input.kind !== "servant-protagonist") {
       throw new Error(kindMismatch(role, "servant-protagonist"));
     }
-    return { ...applyServant(input, sheet, role), ...shared };
+    return hideOwnIdentity({ ...applyServant(input, sheet, role), ...shared });
   }
   if (input.kind !== "human-protagonist") {
     throw new Error(kindMismatch(role, "human-protagonist"));
   }
   return { ...applyHuman(input, sheet, role), ...shared };
+}
+
+/**
+ * 玩家和 GM 都可能在称呼、基调、技能说明里顺手写出真名或宝具名。这些字段会公开，也会交给
+ * 渲染器；在这里换成职阶名和泛称，不为玩家自己写的字拒绝开局。
+ */
+function hideOwnIdentity(input: ServantNewGameInput): ServantNewGameInput {
+  const { campaign, protagonist, master, presence, knownFacts, hiddenTrueName, reason } = input;
+  const { internalName, ...shown } = protagonist;
+  const covers = [
+    ...(input.hiddenNoblePhantasms ?? []).map(({ name }) => ({ name, cover: "宝具" })),
+    ...(hiddenTrueName === undefined
+      ? []
+      : [hiddenTrueName.name, ...(hiddenTrueName.aliases ?? [])].map((name) => ({
+          name,
+          cover: protagonist.className,
+        }))),
+  ].filter(({ name }) => name.length > 1);
+  const hide = <T>(value: T): T => {
+    const json = covers.reduce(
+      (text, { name, cover }) => text.replaceAll(JSON.stringify(name).slice(1, -1), cover),
+      JSON.stringify(value),
+    );
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 只替换了字符串内容，形状不变；写入 state 时还会校验。
+    return JSON.parse(json) as T;
+  };
+  return {
+    ...input,
+    campaign: hide(campaign),
+    reason: hide(reason),
+    protagonist: { ...hide(shown), internalName },
+    ...(master === undefined ? {} : { master: hide(master) }),
+    ...(presence === undefined ? {} : { presence: hide(presence) }),
+    ...(knownFacts === undefined ? {} : { knownFacts: hide(knownFacts) }),
+  };
 }
 
 /** 没有对应 state 字段、但整局都要算数的内容，写进幕后账本。 */
@@ -226,14 +267,9 @@ export function recordOpeningFacts(draft: State, sheet: OpeningSheet): void {
         })),
       ),
   ];
-  draft.secrets.campaignSecrets.push(
-    ...facts.map(({ id, text }) => ({
-      id: `opening-${id}`,
-      text,
-      relatedActorIds: [draft.public.protagonistActorId],
-      revealState: "hidden" as const,
-    })),
-  );
+  for (const { id, text } of facts) {
+    pushFact(draft, { id: `opening-${id}`, text });
+  }
 }
 
 export function presetLabel(preset: CampaignPreset): string {
@@ -543,11 +579,6 @@ function applyServant(
 ): ServantNewGameInput {
   const { trueName, className } = servant;
   const { skills } = spirit;
-  if (trueName !== "" && JSON.stringify(input.protagonist).includes(trueName)) {
-    throw new Error(
-      "protagonist 的公开字段里写了真名。真名只属于 hiddenTrueName；请改用职阶名或公开称呼。",
-    );
-  }
   const protagonist = applyProtagonist(input.protagonist, sheet.common.protagonist);
   const noblePhantasms = spirit.noblePhantasms.flatMap(hiddenNoblePhantasm);
   return {
@@ -569,10 +600,7 @@ function applyServant(
     ...(trueName === ""
       ? {}
       : {
-          hiddenTrueName: {
-            value: trueName,
-            revealConditions: input.hiddenTrueName?.revealConditions ?? [trueName],
-          },
+          hiddenTrueName: { ...input.hiddenTrueName, name: trueName },
         }),
     ...(noblePhantasms.length === 0 ? {} : { hiddenNoblePhantasms: noblePhantasms }),
   };
@@ -583,16 +611,11 @@ function hiddenNoblePhantasm({
   rank: written,
   kind,
   summary,
-}: FieldSetValues["spirit"]["noblePhantasms"][number]): ServantSecretNoblePhantasmInput[] {
+}: FieldSetValues["spirit"]["noblePhantasms"][number]): NoblePhantasm[] {
   const rank = noblePhantasmRankOf(written);
   return rank === undefined
     ? []
-    : [
-        {
-          value: { name, rank, kind: kind === "" ? "宝具" : kind, status: "hidden", summary },
-          revealConditions: [name],
-        },
-      ];
+    : [{ name, rank, kind: kind === "" ? "宝具" : kind, status: "hidden", summary }];
 }
 
 function applyParameters(

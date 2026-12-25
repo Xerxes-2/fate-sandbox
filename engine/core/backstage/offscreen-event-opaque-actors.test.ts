@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getOffscreenEventsForDebug } from "../secrets/secrets.ts";
 import { createInitialState } from "../state/state-store.ts";
 import { recordOffscreenEvent } from "./offscreen-event.ts";
 
@@ -29,6 +28,6 @@ void test("offscreen events accepts opaque offscreen actor ids", () => {
     pressureSlotId: null,
   });
 
-  const event = getOffscreenEventsForDebug(draft)[0];
+  const event = draft.secrets.offscreenEventLog[0];
   assert.deepEqual(event?.actorIds, ["cu-chulainn-lancer", "kotomine-kirei"]);
 });

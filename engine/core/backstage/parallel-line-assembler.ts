@@ -151,9 +151,9 @@ function buildKnownFacts(state: State, input: AssembleParallelLineInput): string
 
 function buildPrivateFacts(state: State, input: AssembleParallelLineInput): string[] {
   const facts: string[] = [];
-  // 从 secret campaign facts
-  for (const secret of state.secrets.campaignSecrets) {
-    if (secret.revealState !== "revealed") {
+  // 幕后事件的事实已随 recentOffscreenEvents 提供。
+  for (const secret of state.secrets.facts) {
+    if (secret.sourceEventId === null && !secret.isPublic) {
       facts.push(secret.text);
     }
   }

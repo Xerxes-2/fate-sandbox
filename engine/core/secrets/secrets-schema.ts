@@ -1,7 +1,5 @@
 import type { Static } from "typebox";
 
-import type { TypeBoxValidator } from "../utils/typebox-validation.ts";
-
 import { Type } from "typebox";
 import { Compile } from "typebox/compile";
 
@@ -12,178 +10,84 @@ import {
   NON_EMPTY_STRING_SCHEMA,
   nullable,
 } from "../state/schema-primitives.ts";
-import { stringEnumSchema } from "../state/state-enum-schemas.ts";
-import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
+import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.ts";
 
-/**
- * Secrets 领域（reveal_secret 工具）边界 schema：单一事实来源。
- * 对应输入类型由此派生（secrets.ts re-export 原名）。
- */
-export const SERVANT_SECRET_STRING_INPUT_SCHEMA = Type.Object({
-  value: Type.String({ minLength: 1 }),
-  revealConditions: Type.Array(Type.String({ minLength: 1 })),
+/** record_secret 的边界 schema；工具参数直接使用它。 */
+const KNOWN_BY_SCHEMA = Type.Array(Type.String({ minLength: 1 }), {
+  description: "知情的 actor id",
 });
-export type ServantSecretStringInput = Static<typeof SERVANT_SECRET_STRING_INPUT_SCHEMA>;
+const ALIASES_SCHEMA = Type.Optional(
+  Type.Array(Type.String({ minLength: 2 }), {
+    description: "同样会泄底的别称，如称号、原文名；没有就省略",
+  }),
+);
 
-export const SERVANT_SECRET_NOBLE_PHANTASM_INPUT_SCHEMA = Type.Object({
-  value: NOBLE_PHANTASM_SCHEMA,
-  revealConditions: Type.Array(Type.String({ minLength: 1 })),
-});
-export type ServantSecretNoblePhantasmInput = Static<
-  typeof SERVANT_SECRET_NOBLE_PHANTASM_INPUT_SCHEMA
->;
+export const SECRET_INPUT_SCHEMA = Type.Union([
+  Type.Object({
+    kind: Type.Literal("true-name"),
+    actorId: Type.String({ minLength: 1, description: "从者 actor id" }),
+    name: Type.String({ minLength: 1, description: "真名" }),
+    aliases: ALIASES_SCHEMA,
+    knownBy: Type.Optional(KNOWN_BY_SCHEMA),
+  }),
+  Type.Object({
+    kind: Type.Literal("noble-phantasm"),
+    actorId: Type.String({ minLength: 1, description: "从者 actor id" }),
+    noblePhantasm: NOBLE_PHANTASM_SCHEMA,
+    aliases: ALIASES_SCHEMA,
+    knownBy: Type.Optional(KNOWN_BY_SCHEMA),
+  }),
+  Type.Object({
+    kind: Type.Literal("plain"),
+    text: Type.String({ minLength: 1, description: "一件事，写清是谁的什么" }),
+    knownBy: KNOWN_BY_SCHEMA,
+    markers: Type.Array(Type.String({ minLength: 2, maxLength: 16 }), {
+      minItems: 1,
+      description: "1-3 个只有知情者才说得出的短语，2-6 字；不知情时玩家看得到的文本里不能出现",
+    }),
+  }),
+]);
+export type SecretInput = Static<typeof SECRET_INPUT_SCHEMA>;
 
-export const REVEAL_SECRET_TOOL_KINDS = [
-  "configure-servant-secrets",
-  "configure-actor-secrets",
-  "claim-reveal",
-  "observed-reveal",
-] as const;
-const REVEAL_SECRET_TOOL_KIND_SCHEMA = stringEnumSchema(REVEAL_SECRET_TOOL_KINDS);
-
-export const CONFIGURE_SERVANT_SECRETS_SCHEMA = Type.Object({
-  kind: Type.Literal("configure-servant-secrets"),
-  actorId: Type.String({ minLength: 1 }),
-  trueName: Type.Optional(SERVANT_SECRET_STRING_INPUT_SCHEMA),
-  hiddenNoblePhantasms: Type.Optional(Type.Array(SERVANT_SECRET_NOBLE_PHANTASM_INPUT_SCHEMA)),
+export const RECORD_SECRET_INPUT_SCHEMA = Type.Object({
+  secrets: Type.Array(SECRET_INPUT_SCHEMA, { minItems: 1 }),
   reason: Type.String({ minLength: 1 }),
 });
-export type ConfigureServantSecretsInput = Static<typeof CONFIGURE_SERVANT_SECRETS_SCHEMA>;
+const RECORD_SECRET_INPUT_VALIDATOR = Compile(RECORD_SECRET_INPUT_SCHEMA);
 
-export const CONFIGURE_ACTOR_SECRETS_SCHEMA = Type.Object({
-  kind: Type.Literal("configure-actor-secrets"),
-  actorId: Type.String({ minLength: 1 }),
-  privateMotives: Type.Optional(Type.Array(SERVANT_SECRET_STRING_INPUT_SCHEMA)),
-  unrevealedAffiliations: Type.Optional(Type.Array(SERVANT_SECRET_STRING_INPUT_SCHEMA)),
-  reason: Type.String({ minLength: 1 }),
-});
-export type ConfigureActorSecretsInput = Static<typeof CONFIGURE_ACTOR_SECRETS_SCHEMA>;
-
-export const CLAIM_REVEAL_SCHEMA = Type.Object({
-  kind: Type.Literal("claim-reveal"),
-  actorId: Type.String({ minLength: 1 }),
-  claim: Type.String({ minLength: 1 }),
-  evidence: Type.String({ minLength: 1 }),
-});
-
-export const OBSERVED_REVEAL_SCHEMA = Type.Object({
-  kind: Type.Literal("observed-reveal"),
-  actorId: Type.String({ minLength: 1 }),
-  trigger: Type.String({ minLength: 1 }),
-  evidence: Type.String({ minLength: 1 }),
-});
-
-export type RevealSecretEvent =
-  | Static<typeof CLAIM_REVEAL_SCHEMA>
-  | Static<typeof OBSERVED_REVEAL_SCHEMA>;
-
-export type RevealSecretToolInput =
-  | ConfigureServantSecretsInput
-  | ConfigureActorSecretsInput
-  | RevealSecretEvent;
-
-const REVEAL_SECRET_TOOL_KIND_VALIDATOR = Compile(REVEAL_SECRET_TOOL_KIND_SCHEMA);
-const CONFIGURE_SERVANT_SECRETS_VALIDATOR = Compile(CONFIGURE_SERVANT_SECRETS_SCHEMA);
-const CONFIGURE_ACTOR_SECRETS_VALIDATOR = Compile(CONFIGURE_ACTOR_SECRETS_SCHEMA);
-const CLAIM_REVEAL_VALIDATOR = Compile(CLAIM_REVEAL_SCHEMA);
-const OBSERVED_REVEAL_VALIDATOR = Compile(OBSERVED_REVEAL_SCHEMA);
-
-// Compile 必须在独立常量上调用（satisfies 上下文会干扰泛型推导）。
-const REVEAL_SECRET_TOOL_VARIANT_VALIDATORS = {
-  "configure-servant-secrets": CONFIGURE_SERVANT_SECRETS_VALIDATOR,
-  "configure-actor-secrets": CONFIGURE_ACTOR_SECRETS_VALIDATOR,
-  "claim-reveal": CLAIM_REVEAL_VALIDATOR,
-  "observed-reveal": OBSERVED_REVEAL_VALIDATOR,
-} satisfies Record<RevealSecretToolInput["kind"], TypeBoxValidator<RevealSecretToolInput>>;
-
-export const PRIVATE_RESOLVE_EVENT_KINDS = ["hidden-reaction", "secret-compatibility"] as const;
-const PRIVATE_RESOLVE_EVENT_KIND_SCHEMA = stringEnumSchema(PRIVATE_RESOLVE_EVENT_KINDS);
-
-export const HIDDEN_REACTION_EVENT_SCHEMA = Type.Object({
-  kind: Type.Literal("hidden-reaction"),
-  actorId: Type.String({ minLength: 1 }),
-  stimulus: Type.String({ minLength: 1 }),
-  publicContext: Type.String({ minLength: 1 }),
-});
-
-export const SECRET_COMPATIBILITY_EVENT_SCHEMA = Type.Object({
-  kind: Type.Literal("secret-compatibility"),
-  actorId: Type.String({ minLength: 1 }),
-  targetActorId: Type.String({ minLength: 1 }),
-  interaction: Type.String({ minLength: 1 }),
-});
-
-export type PrivateResolveEvent =
-  | Static<typeof HIDDEN_REACTION_EVENT_SCHEMA>
-  | Static<typeof SECRET_COMPATIBILITY_EVENT_SCHEMA>;
-
-const PRIVATE_RESOLVE_EVENT_KIND_VALIDATOR = Compile(PRIVATE_RESOLVE_EVENT_KIND_SCHEMA);
-const HIDDEN_REACTION_EVENT_VALIDATOR = Compile(HIDDEN_REACTION_EVENT_SCHEMA);
-const SECRET_COMPATIBILITY_EVENT_VALIDATOR = Compile(SECRET_COMPATIBILITY_EVENT_SCHEMA);
-
-const PRIVATE_RESOLVE_EVENT_VARIANT_VALIDATORS = {
-  "hidden-reaction": HIDDEN_REACTION_EVENT_VALIDATOR,
-  "secret-compatibility": SECRET_COMPATIBILITY_EVENT_VALIDATOR,
-} satisfies Record<PrivateResolveEvent["kind"], TypeBoxValidator<PrivateResolveEvent>>;
-
-export function parsePrivateResolveEvent(value: unknown, fieldName: string): PrivateResolveEvent {
-  return parseTaggedTypeBoxUnion<PrivateResolveEvent["kind"], PrivateResolveEvent>(
-    trimStringsDeep(value),
-    fieldName,
-    "kind",
-    PRIVATE_RESOLVE_EVENT_KIND_VALIDATOR,
-    PRIVATE_RESOLVE_EVENT_VARIANT_VALIDATORS,
-  );
-}
-
-export function parseRevealSecretToolInput(
+export function parseRecordSecretInput(
   value: unknown,
   fieldName: string,
-): RevealSecretToolInput {
-  return parseTaggedTypeBoxUnion<RevealSecretToolInput["kind"], RevealSecretToolInput>(
-    trimStringsDeep(value),
-    fieldName,
-    "kind",
-    REVEAL_SECRET_TOOL_KIND_VALIDATOR,
-    REVEAL_SECRET_TOOL_VARIANT_VALIDATORS,
-  );
+): Static<typeof RECORD_SECRET_INPUT_SCHEMA> {
+  return parseTypeBoxValue(trimStringsDeep(value), fieldName, RECORD_SECRET_INPUT_VALIDATOR);
 }
 
-/**
- * ---- Secrets 状态树 schema（自 state-schema.ts 分拆而来） ----
- * 状态类型在同域 *-state.ts 从这里派生，schema 是唯一事实源。
- */
+/** ---- 状态树 schema；状态类型在 secrets-state.ts 从这里派生 ---- */
 
-export const SECRET_REVEAL_STATES = ["hidden", "foreshadowed", "revealed"] as const;
-const SECRET_REVEAL_STATE_SCHEMA = stringEnumSchema(SECRET_REVEAL_STATES);
-
-export const STRING_SECRET_SLOT_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  value: NON_EMPTY_STRING_SCHEMA,
-  revealState: SECRET_REVEAL_STATE_SCHEMA,
-  revealConditions: NON_EMPTY_STRING_ARRAY_SCHEMA,
-});
-
-export const NOBLE_PHANTASM_SECRET_SLOT_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  value: NOBLE_PHANTASM_SCHEMA,
-  revealState: SECRET_REVEAL_STATE_SCHEMA,
-  revealConditions: NON_EMPTY_STRING_ARRAY_SCHEMA,
-});
-
-export const ACTOR_SECRET_SLOTS_SCHEMA = Type.Object({
-  actorId: NON_EMPTY_STRING_SCHEMA,
-  trueName: Type.Optional(STRING_SECRET_SLOT_SCHEMA),
-  hiddenNoblePhantasms: Type.Array(NOBLE_PHANTASM_SECRET_SLOT_SCHEMA),
-  privateMotives: Type.Array(STRING_SECRET_SLOT_SCHEMA),
-  unrevealedAffiliations: Type.Array(STRING_SECRET_SLOT_SCHEMA),
-});
-
-export const SECRET_CAMPAIGN_FACT_SCHEMA = Type.Object({
+export const SECRET_FACT_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
   text: NON_EMPTY_STRING_SCHEMA,
-  relatedActorIds: NON_EMPTY_STRING_ARRAY_SCHEMA,
-  revealState: SECRET_REVEAL_STATE_SCHEMA,
+  /** 幕后 actor 不必在 public actors 里。 */
+  knownBy: NON_EMPTY_STRING_ARRAY_SCHEMA,
+  /** 人人皆知；此后不再拦截。 */
+  isPublic: Type.Boolean(),
+  markers: NON_EMPTY_STRING_ARRAY_SCHEMA,
+  /** 真名和宝具揭开时要更新从者面板。 */
+  detail: Type.Union([
+    Type.Object({ kind: Type.Literal("plain") }),
+    Type.Object({
+      kind: Type.Literal("true-name"),
+      actorId: NON_EMPTY_STRING_SCHEMA,
+      name: NON_EMPTY_STRING_SCHEMA,
+    }),
+    Type.Object({
+      kind: Type.Literal("noble-phantasm"),
+      actorId: NON_EMPTY_STRING_SCHEMA,
+      noblePhantasm: NOBLE_PHANTASM_SCHEMA,
+    }),
+  ]),
+  /** 出自哪个幕后事件；开局或 record_secret 登记的为 null。 */
+  sourceEventId: nullable(NON_EMPTY_STRING_SCHEMA),
 });
 
 export const SECRET_EVENT_MEMORY_SCHEMA = Type.Object({
@@ -211,7 +115,6 @@ export const ACTOR_KNOWLEDGE_LENS_SCHEMA = Type.Object({
 
 export const SECRET_ACTOR_STATE_SCHEMA = Type.Object({
   actorId: NON_EMPTY_STRING_SCHEMA,
-  secrets: Type.Optional(ACTOR_SECRET_SLOTS_SCHEMA),
   agenda: Type.Optional(ACTOR_AGENDA_STATE_SCHEMA),
   knowledgeLens: Type.Optional(ACTOR_KNOWLEDGE_LENS_SCHEMA),
 });

@@ -92,7 +92,7 @@ const PLAY_RULES =
 
 const RELATION_GUIDES: Record<CanonRoleRelation, (placement: CanonPlacement) => string> = {
   play: ({ name, listed }) =>
-    `主角就是${name}。身世、性格和人际关系按当前世界线，玩家另写的以玩家为准；主角本人不知道的事不得让主角知道。${listed?.trueName === undefined ? "" : `\`hiddenTrueName.value\` 填 ${listed.trueName}。`}`,
+    `主角就是${name}。身世、性格和人际关系按当前世界线，玩家另写的以玩家为准；主角本人不知道的事不得让主角知道。${listed?.trueName === undefined ? "" : `\`hiddenTrueName.name\` 填 ${listed.trueName}。`}`,
   replace: ({ name }) =>
     `这个世界没有${name}，主角是活在这个位置上的另一个人。大框架保留：别人为什么会来找主角，照旧成立。细节重写：姓名、性格、彼此经历过什么，以玩家写的为准，没写的按主角这个人来补。`,
   seat: ({ name }) =>

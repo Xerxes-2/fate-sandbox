@@ -51,7 +51,7 @@ const OBLIGATION_KIND_GUIDANCE: Record<TurnObligationKind, string> = {
   "actor-condition": "actor-condition 事件（update_actor_condition 或 commit_turn）",
   "servant-form": "servant-form 事件（update_servant_form 或 commit_turn）",
   memory: "memory 事件（record_memory 或 commit_turn）",
-  "reveal-secret": "reveal_secret 工具",
+  "disclose-fact": "disclose_fact 工具",
 };
 
 /** 对账失败时的拒绝文案：列出每条欠账与对应的落地路径。 */

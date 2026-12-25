@@ -1,10 +1,7 @@
 import type { PublicNpcSkeletonInput, ServantInput } from "../actor/actor.ts";
 import type { ProtagonistGender } from "../actor/protagonist-gender.ts";
 import type { MemoryClaim } from "../memory/memory.ts";
-import type {
-  ServantSecretNoblePhantasmInput,
-  ServantSecretStringInput,
-} from "../secrets/secrets.ts";
+import type { SecretInput } from "../secrets/secrets-schema.ts";
 import type {
   ActorId,
   ActorRole,
@@ -24,8 +21,7 @@ import type { CanonPlacement, CanonRoleInput } from "./canon-role.ts";
 import { getCampaignPreset } from "../../../world-data/campaign-presets.ts";
 import { setScenePresence, upsertActor } from "../actor/actor.ts";
 import { recordMemory } from "../memory/memory.ts";
-import { getActorSecretSlots } from "../secrets/secret-actor-state.ts";
-import { configureServantSecrets } from "../secrets/secrets.ts";
+import { recordSecrets } from "../secrets/secret-facts.ts";
 import { createInitialState, IDENTITY_UNFIXED_FACT_ID } from "../state/state-store.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 import { configureCampaign } from "./campaign.ts";
@@ -64,8 +60,8 @@ export interface ServantNewGameInput {
   master?: PublicNpcSkeletonInput;
   presence?: NewGamePresenceInput;
   knownFacts?: NewGameKnownFactInput[];
-  hiddenTrueName?: ServantSecretStringInput;
-  hiddenNoblePhantasms?: ServantSecretNoblePhantasmInput[];
+  hiddenTrueName?: { name: string; aliases?: string[] };
+  hiddenNoblePhantasms?: NoblePhantasm[];
   reason: string;
 }
 
@@ -266,15 +262,20 @@ function initializeServantProtagonist(
   });
   steps.push("setup-servant-protagonist");
 
-  if (input.hiddenTrueName !== undefined || input.hiddenNoblePhantasms !== undefined) {
-    configureServantSecrets(draft, {
-      kind: "configure-servant-secrets",
-      actorId: input.protagonist.actorId,
-      trueName: input.hiddenTrueName,
-      hiddenNoblePhantasms: input.hiddenNoblePhantasms,
-      reason: input.reason,
-    });
-    steps.push("configure-servant-secrets");
+  const { actorId } = input.protagonist;
+  const secrets: SecretInput[] = [
+    ...(input.hiddenTrueName === undefined
+      ? []
+      : [{ kind: "true-name" as const, actorId, ...input.hiddenTrueName }]),
+    ...(input.hiddenNoblePhantasms ?? []).map((noblePhantasm) => ({
+      kind: "noble-phantasm" as const,
+      actorId,
+      noblePhantasm,
+    })),
+  ];
+  if (secrets.length > 0) {
+    recordSecrets(draft, secrets);
+    steps.push("record-servant-secrets");
   }
 }
 
@@ -363,7 +364,7 @@ function assertNewGameInitialized(state: State, input: NewGameInitializationInpu
     }
     if (
       input.hiddenTrueName !== undefined &&
-      getActorSecretSlots(state.secrets, playerActorId) === undefined
+      !state.secrets.facts.some(({ detail }) => detail.kind === "true-name")
     ) {
       throw new Error("新游戏初始化失败：隐藏真名未写入 Secret Game State。");
     }

@@ -25,7 +25,7 @@
 - Money is concrete funds or debt, not hand-waved convenience.
 - NPC knowledge must come from direct experience, being told, or reasonable inference.
 - Research results default to GM knowledge until observed, inferred, told, or revealed in-story.
-- An undisclosed offscreen fact becomes known when someone tells, shows, or lets the protagonist find it; land that with `disclose_offscreen_fact` first.
+- A hidden fact, a servant's true name included, becomes known when someone tells it, shows it, or lets it be found, or when a correct guess is confirmed; land that with `disclose_fact` first. A guess nobody confirmed stays a guess.
 
 ## Resolution discipline
 

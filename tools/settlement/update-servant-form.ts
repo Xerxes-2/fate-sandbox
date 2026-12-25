@@ -39,7 +39,7 @@ function assertNotLockedFieldKind(params: unknown): void {
     return;
   }
   throw new Error(
-    `非法 update_servant_form.kind: ${JSON.stringify(kind)}。真名、职阶、基础参数、宝具是锁定字段，游玩中不可改动。公开真名用 reveal_secret。允许值: ${SERVANT_FORM_EVENT_KINDS.join(", ")}。`,
+    `非法 update_servant_form.kind: ${JSON.stringify(kind)}。真名、职阶、基础参数、宝具是锁定字段，游玩中不可改动。公开真名用 disclose_fact。允许值: ${SERVANT_FORM_EVENT_KINDS.join(", ")}。`,
   );
 }
 

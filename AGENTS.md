@@ -134,7 +134,7 @@ type SceneResult =
 - `commit_turn`：canonical turn 的唯一提交入口，Scene Beat 的开启与收口也在这里；顶层 `time` 是必填 turn envelope。`events` 每项只有一层，新增事件时 `kind` 必须全局唯一，不要再套对象——模型在深层嵌套里会数错括号。
 - `update_economy`：有账户、有来源、有 reason 的资金事件；修账户名用 `rename-purse`，不要伪造 spend/gain。
 - `update_actor_condition`：wound / affliction / outfit / tracked item 等可审计条件变化。
-- `reveal_secret`：隐藏真名、宝具、动机的配置与揭示；不能用叙事直接泄密。
+- `record_secret` / `disclose_fact`：登记一件只有部分人知道的事，以及记录谁得知了它；不能用叙事直接泄密。
 - `record_offscreen_event`：玩家视野外的真实后台事件；前台只能看到痕迹、传闻、梦境、异常投影或后果。
 
 模型犯错时，优先把错误沉淀成：
@@ -172,12 +172,14 @@ type SceneResult =
 
 必须区分：
 
-| 层级              | 含义                        | 允许落点                                                  |
-| ----------------- | --------------------------- | --------------------------------------------------------- |
-| player-only       | 现实玩家知道；角色未必知道  | 不写 state；最多用于 GM 避免误剧透                        |
-| protagonist-known | 玩家角色本人知道            | public actor identity / public memory，前提是剧情内成立   |
-| scene-public      | 当前场景 NPC 或社会层也知道 | public state / public memory                              |
-| hidden-canonical  | 真实存在但未公开确认        | `secrets` / `reveal_secret` / hidden NP / private motives |
+| 层级              | 含义                        | 允许落点                                                     |
+| ----------------- | --------------------------- | ------------------------------------------------------------ |
+| player-only       | 现实玩家知道；角色未必知道  | 不写 state；最多用于 GM 避免误剧透                           |
+| protagonist-known | 玩家角色本人知道            | public actor identity / public memory，前提是剧情内成立      |
+| scene-public      | 当前场景 NPC 或社会层也知道 | public state / public memory                                 |
+| hidden-canonical  | 真实存在但未公开确认        | `secrets.facts`（`record_secret`、`record_offscreen_event`） |
+
+所有还不是人人知道的事只有一本账：`secrets.facts`，规则只在 `engine/core/secrets/secret-facts.ts`。每条写明谁知道（`knownBy`）和哪些短语会泄底（`markers`）；公开状态、packet 和正文共用同一套拦截，`disclose_fact` 是唯一的揭开入口。不给某一类秘密另写一套登记、拦截或揭示。
 
 典型禁区：
 
@@ -192,7 +194,7 @@ type SceneResult =
 
 - 初始化 protagonist 从者不得直接 `trueNameStatus: "revealed"`。
 - 未在剧情世界内公开时，public trueName 必须是 `hidden` 或 `suspected`，display 填职阶名或疑似称呼，如 `Saber`。
-- 真实真名通过 `reveal_secret kind=configure-servant-secrets` 写入 secret slot。
+- 真实真名开局时写入 `initialize_new_game.hiddenTrueName`，之后用 `record_secret` 登记；主角把真名告诉某人时用 `disclose_fact`。
 - 修档时可用 `FATE_DEBUG_TOOLS=1` 启动，再用 `override_locked_fact kind=servant-true-name status=hidden/suspected` 把误公开状态改回去。
 
 ### 新手模式

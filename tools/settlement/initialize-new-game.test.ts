@@ -150,10 +150,9 @@ void test("initializeNewGameTool initializes servant protagonist hidden true nam
       trueNameStatus: "hidden",
     },
     hiddenTrueName: {
-      value: "隐藏真名",
-      revealConditions: ["剧情内提出可验证证据"],
+      name: "隐藏真名",
     },
-    reason: "tool-level 初始化玩家从者并隐藏真名",
+    reason: "tool-level 初始化玩家从者",
   });
 
   const state = getState();
@@ -162,7 +161,7 @@ void test("initializeNewGameTool initializes servant protagonist hidden true nam
     state.public.actors["servant-saber"]?.servantForm?.identity.trueName.status,
     "hidden",
   );
-  assert.equal(state.secrets.actorStates["servant-saber"]?.secrets !== undefined, true);
+  assert.equal(state.secrets.facts[0]?.detail.kind, "true-name");
 });
 
 void test("initializeNewGameTool rejects public revealed servant protagonist true name", () => {
@@ -190,7 +189,7 @@ void test("initializeNewGameTool rejects public revealed servant protagonist tru
   );
 });
 
-void test("initializeNewGameTool coerces scalar reveal conditions into an array", () => {
+void test("initializeNewGameTool coerces a scalar alias into an array", () => {
   resetState();
 
   initializeNewGameTool({
@@ -208,13 +207,11 @@ void test("initializeNewGameTool coerces scalar reveal conditions into an array"
       trueNameStatus: "hidden",
     },
     // TypeBox Convert 的系统性宽容：标量字符串自动包装为单元素数组。
-    hiddenTrueName: { value: "隐藏真名", revealConditions: "剧情内证据" },
-    reason: "tool-level 测试标量 revealConditions coercion",
+    hiddenTrueName: { name: "隐藏真名", aliases: "旧称号" },
+    reason: "tool-level 测试标量 aliases coercion",
   });
 
-  const trueName = getState().secrets.actorStates["servant-saber"]?.secrets?.trueName;
-  assert.equal(trueName?.value, "隐藏真名");
-  assert.deepEqual(trueName?.revealConditions, ["剧情内证据"]);
+  assert.deepEqual(getState().secrets.facts[0]?.markers, ["隐藏真名", "旧称号"]);
 });
 
 function textOf(result: { content: Array<{ text: string }> }): string {

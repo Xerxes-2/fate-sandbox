@@ -627,7 +627,7 @@ void test("settling shows a public step label and hides which secret tool ran", 
     initializeServant(),
     async () => {
       await observe();
-      return callTool("private_resolve", {});
+      return callTool("disclose_fact", {});
     },
     async () => {
       await observe();

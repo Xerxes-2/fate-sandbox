@@ -25,7 +25,7 @@ export interface TurnView {
 export interface DeliveryView {
   kind: ProseDeliveryDetails["kind"];
   text: string;
-  /** 本轮已结算事实；提交时已过 secret 防火墙。 */
+  /** 本轮已结算事实；提交时已过知情边界。 */
   resolvedChanges: readonly string[];
   suggestedActions: readonly string[];
 }

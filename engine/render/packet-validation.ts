@@ -20,7 +20,7 @@ export interface PacketValidationContext {
 }
 
 const INTERNAL_JARGON =
-  /\b(?:beat|packet|canon|(?:objective|threat|hook|offscreen-(?:event|fact))-\d+)\b/iu;
+  /\b(?:beat|packet|canon|(?:objective|threat|hook|secret|offscreen-(?:event|fact))-\d+)\b/iu;
 
 export function buildPacketValidationContext(state: State): PacketValidationContext {
   const pub = state.public;

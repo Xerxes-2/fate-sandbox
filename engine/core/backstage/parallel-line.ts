@@ -85,10 +85,6 @@ export interface OffscreenFactInput {
   markers: string[];
 }
 
-export interface OffscreenFact extends OffscreenFactInput {
-  id: string;
-}
-
 export interface OffscreenEvent {
   id: string;
   lineId: string;
@@ -96,7 +92,6 @@ export interface OffscreenEvent {
   timeRange: ParallelLineTimeWindow;
   visibility: OffscreenEventVisibility;
   summary: string;
-  facts: OffscreenFact[];
   /** 主角还不知道的人物姓名；得知后移除。 */
   hiddenNames: string[];
   futureHooks: string[];

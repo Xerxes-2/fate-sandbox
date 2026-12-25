@@ -5,9 +5,8 @@ import type {
   State,
 } from "../state/state.ts";
 
-import { allActorSecretSlots } from "../secrets/secret-actor-state.ts";
 import { createId } from "../utils/ids.ts";
-import { assertNonEmptyString, isRecord } from "../utils/typebox-validation.ts";
+import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 
 export interface RecordRelationshipSignalInput {
   actorId: ActorId;
@@ -26,7 +25,6 @@ export function recordRelationshipSignal(
   input: RecordRelationshipSignalInput,
 ): RelationshipSignal {
   const signal = buildRelationshipSignal(draft, input);
-  assertPlayerKnownSignalIsSafe(draft, signal);
   if (signal.visibility === "player-known") {
     draft.public.relationshipSignals.push(signal);
   } else {
@@ -61,57 +59,6 @@ function buildRelationshipSignal(
         : assertNonEmptyString(input.sourceEventId, "sourceEventId"),
     visibility: input.visibility,
   };
-}
-
-function assertPlayerKnownSignalIsSafe(draft: State, signal: RelationshipSignal): void {
-  if (signal.visibility !== "player-known") {
-    return;
-  }
-  const text = [signal.signal, signal.interpretation, signal.boundary].join("\n");
-  const leaked = collectUnrevealedSecretStrings(draft).find((secret) => text.includes(secret));
-  if (leaked !== undefined) {
-    throw new Error(
-      `player-known relationship signal 不能包含未揭示秘密字符串：${leaked}。请改用 visibility=secret，或先 reveal_secret。`,
-    );
-  }
-}
-
-function collectUnrevealedSecretStrings(state: State): string[] {
-  const out = new Set<string>();
-  for (const slots of allActorSecretSlots(state.secrets)) {
-    const trueName = readUnrevealedValue(slots.trueName, pickString);
-    if (trueName !== undefined) out.add(trueName);
-    for (const noblePhantasm of slots.hiddenNoblePhantasms) {
-      const name = readUnrevealedValue(noblePhantasm, pickNoblePhantasmName);
-      if (name !== undefined) out.add(name);
-    }
-    for (const motive of slots.privateMotives) {
-      const value = readUnrevealedValue(motive, pickString);
-      if (value !== undefined) out.add(value);
-    }
-    for (const affiliation of slots.unrevealedAffiliations) {
-      const value = readUnrevealedValue(affiliation, pickString);
-      if (value !== undefined) out.add(value);
-    }
-  }
-  return [...out];
-}
-
-function readUnrevealedValue(
-  slot: unknown,
-  pick: (value: unknown) => string | undefined,
-): string | undefined {
-  if (!isRecord(slot)) return undefined;
-  if (slot["revealState"] === "revealed") return undefined;
-  return pick(slot["value"]);
-}
-
-function pickString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
-}
-
-function pickNoblePhantasmName(value: unknown): string | undefined {
-  return isRecord(value) ? pickString(value["name"]) : undefined;
 }
 
 function assertActorExists(state: State, actorId: ActorId): void {

@@ -9,17 +9,16 @@ import { readSkillToolDefinition } from "./lookup/read-skill.ts";
 import { searchProseToolDefinition } from "./lookup/search-prose.ts";
 import { commitTurnToolDefinition } from "./settlement/commit-turn.ts";
 import { configureCampaignToolDefinition } from "./settlement/configure-campaign.ts";
-import { discloseOffscreenFactToolDefinition } from "./settlement/disclose-offscreen-fact.ts";
+import { discloseFactToolDefinition } from "./settlement/disclose-fact.ts";
 import { getStatusToolDefinition } from "./settlement/get-status.ts";
 import { initializeNewGameToolDefinition } from "./settlement/initialize-new-game.ts";
-import { privateResolveToolDefinition } from "./settlement/private-resolve.ts";
 import { recallMemoryToolDefinition } from "./settlement/recall-memory.ts";
 import { recordMemoryToolDefinition } from "./settlement/record-memory.ts";
 import { recordOffscreenEventToolDefinition } from "./settlement/record-offscreen-event.ts";
+import { recordSecretToolDefinition } from "./settlement/record-secret.ts";
 import { resolveBackstageLineToolDefinition } from "./settlement/resolve-backstage-line.ts";
 import { resolveCombatExchangeToolDefinition } from "./settlement/resolve-combat-exchange.ts";
 import { retireActorToolDefinition } from "./settlement/retire-actor.ts";
-import { revealSecretToolDefinition } from "./settlement/reveal-secret.ts";
 import { runParallelLineToolDefinition } from "./settlement/run-parallel-line.ts";
 import { setScenePresenceToolDefinition } from "./settlement/set-scene-presence.ts";
 import { submitDirectionPacketToolDefinition } from "./settlement/submit-direction-packet.ts";
@@ -38,7 +37,8 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   getStatusToolDefinition,
   recordMemoryToolDefinition,
   recordOffscreenEventToolDefinition,
-  discloseOffscreenFactToolDefinition,
+  recordSecretToolDefinition,
+  discloseFactToolDefinition,
   retireActorToolDefinition,
   recallMemoryToolDefinition,
   updateNpcToolDefinition,
@@ -47,11 +47,9 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   upsertActorToolDefinition,
   updateEconomyToolDefinition,
   updateServantFormToolDefinition,
-  revealSecretToolDefinition,
   resolveCombatExchangeToolDefinition,
   runParallelLineToolDefinition,
   resolveBackstageLineToolDefinition,
-  privateResolveToolDefinition,
   submitDirectionPacketToolDefinition,
   updateHookToolDefinition,
   lookupToolDefinition,

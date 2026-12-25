@@ -46,7 +46,7 @@ export const NPC_OMISSION_REASON_CODES = [
 
 /**
  * 重要在场 NPC 的“本轮静置”声明（binding：渲染器不得把该 NPC 演成主动 beat）。
- * playerSafeNote 只描述玩家可感知的表象，禁止写入秘密本体（走 secret 防火墙）。
+ * playerSafeNote 只描述玩家可感知的表象，禁止写入秘密本体（提交时检查知情边界）。
  */
 export const NPC_OMISSION_SCHEMA = Type.Object({
   actorId: Type.String({ minLength: 1 }),

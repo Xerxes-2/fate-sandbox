@@ -175,7 +175,7 @@ void test("what the player left blank stays with the GM", () => {
   assert.equal(clock.currentAt, "2008-06-03T03:00:00.000Z");
   assert.equal(actors["zhou-xu"]?.presentation.internalName, "周旭");
   assert.deepEqual(
-    getState().secrets.campaignSecrets.map(({ id }) => id),
+    getState().secrets.facts.map(({ id }) => id),
     ["opening-role"],
   );
 });
@@ -288,20 +288,28 @@ void test("a servant's true name and noble phantasms land in secrets even if the
   });
   initializeNewGameTool(SERVANT, draft);
   const state = getState();
-  const slots = state.secrets.actorStates["servant-saber"]?.secrets;
-  assert.equal(slots?.trueName?.value, "两仪式");
-  assert.equal(slots?.hiddenNoblePhantasms[0]?.value.name, "直死之魔眼");
+  assert.deepEqual(
+    state.secrets.facts.flatMap(({ detail, markers }) =>
+      detail.kind === "plain" ? [] : [markers],
+    ),
+    [["两仪式"], ["直死之魔眼"]],
+  );
   assert.doesNotMatch(JSON.stringify(state.public), /两仪式|直死/u);
   const form = state.public.actors["servant-saber"]?.servantForm;
   assert.equal(form?.identity.className, "Assassin");
   assert.equal(form?.parameters.base.agility, "A+");
   assert.equal(form?.parameters.base.luck, "unknown");
 
-  const leaking = { ...SERVANT.protagonist, publicIdentity: "两仪式" };
-  assert.throws(
-    () => initializeNewGameTool({ ...SERVANT, protagonist: leaking }, draft),
-    /公开字段里写了真名/u,
-  );
+  resetState();
+  const leaking = {
+    ...SERVANT.protagonist,
+    publicIdentity: "自称两仪式的剑士",
+    demeanor: "随时准备用直死之魔眼",
+  };
+  initializeNewGameTool({ ...SERVANT, protagonist: leaking }, draft);
+  const actor = getState().public.actors["servant-saber"];
+  assert.equal(actor?.identity.publicIdentity, "自称Assassin的剑士");
+  assert.doesNotMatch(JSON.stringify(getState().public), /两仪式|直死/u);
 });
 
 void test("the chosen role and canon character cannot be dropped by the GM", () => {

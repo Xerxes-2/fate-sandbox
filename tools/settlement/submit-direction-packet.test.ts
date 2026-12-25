@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { recordSecrets } from "../../engine/core/secrets/secret-facts.ts";
 import { cloneState, commitState, resetState } from "../../engine/core/state/state-store.ts";
 import { submitDirectionPacketTool } from "./submit-direction-packet.ts";
 import { upsertActorTool } from "./upsert-actor.ts";
@@ -61,16 +62,7 @@ function seedHiddenTrueName(trueName: string): void {
   const draft = cloneState();
   // stance 引用 saber_shiki：它必须在场才能通过 direction packet 语义校验。
   draft.public.scene.presentActorIds = ["actor-1", "saber_shiki"];
-  draft.secrets.actorStates["saber_shiki"] = {
-    actorId: "saber_shiki",
-    secrets: {
-      actorId: "saber_shiki",
-      trueName: { id: "tn-1", value: trueName, revealState: "hidden", revealConditions: [] },
-      hiddenNoblePhantasms: [],
-      privateMotives: [],
-      unrevealedAffiliations: [],
-    },
-  };
+  recordSecrets(draft, [{ kind: "true-name", actorId: "saber_shiki", name: trueName }]);
   commitState(draft);
 }
 
@@ -79,7 +71,7 @@ void test("submitDirectionPacketTool accepts a clean packet and terminates", () 
   const result = submitDirectionPacketTool(RENDER_PACKET);
 
   assert.equal(result.terminate, true);
-  assert.match(result.content[0]?.text ?? "", /已接收并通过 secret 防火墙/);
+  assert.match(result.content[0]?.text ?? "", /已接收并通过知情边界/);
   assert.ok(result.details["packet"]);
 });
 
@@ -99,7 +91,7 @@ void test("submitDirectionPacketTool blocks packets leaking unrevealed secrets",
         ...RENDER_PACKET,
         canonFacts: ["Saber 的真名是两仪式"],
       }),
-    /secret 防火墙拦截.*canonFacts\[0\]/u,
+    /知情边界拦截.*canonFacts\[0\]/u,
   );
 });
 
@@ -191,7 +183,7 @@ void test("submitDirectionPacketTool runs the secret firewall over omission note
           },
         ],
       }),
-    /secret 防火墙拦截.*npcOmissions\[0\]\.playerSafeNote/u,
+    /知情边界拦截.*npcOmissions\[0\]\.playerSafeNote/u,
   );
 });
 

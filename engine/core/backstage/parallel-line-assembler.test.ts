@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { upsertActorAgenda } from "../actor/actor-agenda.ts";
 import { configureCampaign } from "../campaign/campaign.ts";
+import { pushFact } from "../secrets/secret-facts.ts";
 import { createInitialState } from "../state/state-store.ts";
 import { recordOffscreenEvent } from "./offscreen-event.ts";
 import { assembleParallelLineInput } from "./parallel-line-assembler.ts";
@@ -108,14 +109,9 @@ void test("assembleParallelLineInput picks FSF timeline palette", () => {
   assert.equal(result.preferredPressureType, "authority-surveillance");
 });
 
-void test("assembleParallelLineInput extracts privateFacts from campaign secrets", () => {
+void test("assembleParallelLineInput extracts privateFacts from standing secrets", () => {
   const draft = createInitialState();
-  draft.secrets.campaignSecrets.push({
-    id: "secret-1",
-    text: "the grail is corrupted",
-    relatedActorIds: [],
-    revealState: "hidden",
-  });
+  pushFact(draft, { id: "secret-1", text: "the grail is corrupted" });
 
   const result = assembleParallelLineInput(draft, {
     lineId: "test",

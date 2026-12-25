@@ -11,7 +11,7 @@ import {
   resetState,
 } from "../../engine/core/state/state-store.ts";
 import { commitTurnTool } from "./commit-turn.ts";
-import { discloseOffscreenFactTool } from "./disclose-offscreen-fact.ts";
+import { discloseFactTool } from "./disclose-fact.ts";
 import { recordOffscreenEventTool } from "./record-offscreen-event.ts";
 import { submitDirectionPacketTool } from "./submit-direction-packet.ts";
 
@@ -57,7 +57,7 @@ function submit(resolvedChange: string): ToolResult {
 }
 
 function disclose(actorId: string): ToolResult {
-  return discloseOffscreenFactTool({
+  return discloseFactTool({
     factIds: ["offscreen-fact-1"],
     actorIds: [actorId],
     how: "在巷口亲耳听见",
@@ -76,7 +76,7 @@ void test("a fact stays out of public state and the packet until the protagonist
   record(["维修技师", "被留下问话"]);
 
   const before = getState().public.clock.currentAt;
-  assert.throws(() => addThreat(LEAK), /维修技师.*offscreen-fact-1.*disclose_offscreen_fact/u);
+  assert.throws(() => addThreat(LEAK), /维修技师.*offscreen-fact-1.*disclose_fact/u);
   assert.equal(getState().public.clock.currentAt, before);
   assert.throws(() => submit(LEAK), /resolvedChanges\[0\].*维修技师/u);
   addThreat(VISIBLE);
@@ -109,7 +109,7 @@ void test("markers the player can already see are dropped, but hidden real names
   const site = getState().public.scene.location.site;
   const result = record([site, "沈昭"]);
   assert.match(JSON.stringify(result.content), new RegExp(`不再拦截：${site}`, "u"));
-  assert.deepEqual(getState().secrets.offscreenEventLog[0]?.facts[0]?.markers, ["沈昭"]);
+  assert.deepEqual(getState().secrets.facts[0]?.markers, ["沈昭"]);
 });
 
 void test("offscreen facts cannot start out known to the protagonist", () => {
@@ -126,7 +126,7 @@ void test("a hidden person's name stays out until the protagonist learns it", ()
   assert.match(brief(), /不得写给玩家）：马洛/u);
   assert.throws(() => submit("马洛从后门跑了出来"), /马洛.*人物姓名/u);
 
-  discloseOffscreenFactTool({ factIds: [], actorIds: [], names: ["马洛"], how: "他自报姓名" });
+  discloseFactTool({ factIds: [], actorIds: [], names: ["马洛"], how: "他自报姓名" });
   submit("马洛从后门跑了出来");
   assert.throws(() => submit("后门被胶带顶住了"), /胶带/u);
 });

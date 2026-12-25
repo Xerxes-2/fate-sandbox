@@ -2,7 +2,6 @@ import type {
   ActorAgendaState,
   ActorId,
   ActorKnowledgeLens,
-  ActorSecretSlots,
   SecretActorState,
   SecretGameState,
 } from "../state/state.ts";
@@ -11,10 +10,10 @@ import type {
  * Secret Game State 里 per-actor 隐藏状态的唯一访问 seam。
  *
  * 存储是 `secrets.actorStates: Record<ActorId, SecretActorState>`——一个 actor 的
- * 秘密(secrets) / 主动性(agenda) / 认知边界(knowledgeLens) 收在同一个 bundle。
+ * 主动性(agenda) / 认知边界(knowledgeLens) 收在同一个 bundle；秘密本身在 secret-facts.ts。
  * 所有领域代码都通过这里读写,绝不裸触 actorStates,这样:
  *   1. 空 bundle 修剪逻辑只活在一处(清掉最后一个 facet 时自动删 bundle);
- *   2. 三个 facet 的同生共死由级联出口 deleteSecretActorState 保证;
+ *   2. 各 facet 的同生共死由级联出口 deleteSecretActorState 保证;
  *   3. 未来新增 per-actor 秘密 facet = SecretActorState 加字段 + 这里加访问器,
  *      不再是新的顶层侧表 + 新迁移 + 新级联点 + 新 invariant。
  */
@@ -34,40 +33,9 @@ function pruneIfEmpty(secrets: SecretGameState, actorId: ActorId): void {
   if (bundle === undefined) {
     return;
   }
-  if (
-    bundle.secrets === undefined &&
-    bundle.agenda === undefined &&
-    bundle.knowledgeLens === undefined
-  ) {
+  if (bundle.agenda === undefined && bundle.knowledgeLens === undefined) {
     delete secrets.actorStates[actorId];
   }
-}
-
-// ─── secrets（公开/秘密防火墙的核心 slot 结构）────────────────────
-
-export function getActorSecretSlots(
-  secrets: SecretGameState,
-  actorId: ActorId,
-): ActorSecretSlots | undefined {
-  return secrets.actorStates[actorId]?.secrets;
-}
-
-export function setActorSecretSlots(
-  secrets: SecretGameState,
-  actorId: ActorId,
-  slots: ActorSecretSlots,
-): void {
-  bundleFor(secrets, actorId).secrets = slots;
-}
-
-export function allActorSecretSlots(secrets: SecretGameState): ActorSecretSlots[] {
-  const out: ActorSecretSlots[] = [];
-  for (const bundle of Object.values(secrets.actorStates)) {
-    if (bundle.secrets !== undefined) {
-      out.push(bundle.secrets);
-    }
-  }
-  return out;
 }
 
 // ─── agenda（NPC 主动性账本）────────────────────────────────────

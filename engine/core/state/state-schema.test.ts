@@ -78,15 +78,7 @@ void test("parseStateSchema rejects actorStates bundle key mismatch and orphans"
   );
 
   const orphan = rawState();
-  section(section(orphan, "secrets"), "actorStates")["ghost"] = {
-    actorId: "ghost",
-    secrets: {
-      actorId: "ghost",
-      hiddenNoblePhantasms: [],
-      privateMotives: [],
-      unrevealedAffiliations: [],
-    },
-  };
+  section(section(orphan, "secrets"), "actorStates")["ghost"] = { actorId: "ghost" };
   assert.throws(() => parseStateSchema(orphan), /非法actorStates key: actor ghost 不存在/);
 });
 

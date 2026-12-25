@@ -9,7 +9,7 @@ import type { StateSlots } from "./state-slots.ts";
 
 import { defineTask } from "@earendil-works/pi-durable";
 
-import { collectUnrevealedSecretStrings } from "../engine/audit/lint-rules.ts";
+import { concealedIdentityNames } from "../engine/core/secrets/secret-facts.ts";
 import { redactSecrets } from "../engine/render/render-turn.ts";
 import {
   buildRenderHistory,
@@ -141,7 +141,7 @@ async function deliver(
     const agent = await runtime.agent(context);
     const slot = await host.slots.open(runtime, runtime.conversationId, context);
     // 玩家在开局设定或场外发言里可能写出真名；渲染器只该看到遮蔽后的输入。
-    const secrets = collectUnrevealedSecretStrings(slot.state.secrets);
+    const secrets = concealedIdentityNames(slot.state);
     const history = buildRenderHistory(
       previous.map((past) => ({ ...past, playerInput: redactSecrets(past.playerInput, secrets) })),
       redactSecrets(turn.playerInput, secrets),

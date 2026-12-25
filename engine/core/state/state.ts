@@ -76,7 +76,6 @@ export type {
 } from "../backstage/backstage-state.ts";
 export type {
   OffscreenEvent,
-  OffscreenFact,
   OffscreenFactInput,
   OffscreenEventSource,
   OffscreenEventVisibility,
@@ -100,11 +99,9 @@ export type {
 export type {
   ActorAgendaState,
   ActorKnowledgeLens,
-  ActorSecretSlots,
   SecretActorState,
-  SecretCampaignFact,
   SecretEventMemory,
-  SecretSlot,
+  SecretFact,
 } from "../secrets/secrets-state.ts";
 export type {
   SceneObjective,

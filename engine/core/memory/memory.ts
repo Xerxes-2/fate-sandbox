@@ -3,12 +3,10 @@ import type {
   DailySummaryMemoryId,
   MajorEventMemoryId,
   MemoryFactId,
-  SecretSlot,
   State,
 } from "../state/state.ts";
 import type { MemoryClaim, MemoryEvent } from "./memory-schema.ts";
 
-import { allActorSecretSlots } from "../secrets/secret-actor-state.ts";
 import { settleOldestObligation } from "../turn/obligations.ts";
 import { createId } from "../utils/ids.ts";
 import { assertIsoDateString, assertNonEmptyString } from "../utils/typebox-validation.ts";
@@ -52,7 +50,7 @@ function recordPinnedFact(
   draft: State,
   event: Extract<MemoryEvent, { kind: "pin-fact" }>,
 ): MemoryEventResult {
-  validateClaims(draft, event.claims, event.kind);
+  validateClaims(event.claims, event.kind);
   const id = createId(draft, "fact");
   draft.public.memory.pinnedFacts.push({
     id,
@@ -69,7 +67,7 @@ function recordMajorEvent(
   draft: State,
   event: Extract<MemoryEvent, { kind: "record-major-event" }>,
 ): MemoryEventResult {
-  validateClaims(draft, event.claims, event.kind);
+  validateClaims(event.claims, event.kind);
   const id = createId(draft, "event");
   draft.public.memory.eventLog.push({
     id,
@@ -104,11 +102,7 @@ function normalizeConsequences(consequences: readonly string[] | undefined): str
   return consequences.map((consequence) => assertNonEmptyString(consequence, "consequences[]"));
 }
 
-function validateClaims(
-  draft: State,
-  claims: readonly MemoryClaim[] | undefined,
-  eventKind: string,
-): void {
+function validateClaims(claims: readonly MemoryClaim[] | undefined, eventKind: string): void {
   // pin-fact 允许不传 claims（日常琐事请用 record-daily-event，不走 claims 审计）
   if (eventKind !== "record-major-event" && (claims === undefined || claims.length === 0)) {
     return;
@@ -119,67 +113,24 @@ function validateClaims(
       "record-major-event 必须提供 claims；用结构化 claim 表达 public memory 的事实类型、确定性和证据。单项日常记录请改用 record-daily-event。",
     );
   }
-  const secretSlots = allActorSecretSlots(draft.secrets);
   for (const claim of claims) {
-    validateClaim(claim, secretSlots);
+    validateClaim(claim);
   }
 }
 
-type ClaimSecretSlots = Readonly<{
-  trueName?: SecretSlot<string>;
-  hiddenNoblePhantasms: SecretSlot<unknown>[];
-  privateMotives: SecretSlot<string>[];
-  unrevealedAffiliations: SecretSlot<string>[];
-}>;
-
-function validateClaim(claim: MemoryClaim, actorSecrets: readonly ClaimSecretSlots[]): void {
+function validateClaim(claim: MemoryClaim): void {
   assertNonEmptyString(claim.statement, "claim.statement");
   if (claim.kind === "mundane") {
     // 日常琐事建议改用 record-daily-event；遗留 mundane claim 放行不拦截
     return;
   }
-
-  const secretSlots = findRelatedSecretSlots(claim, actorSecrets);
   if (claim.certainty === "hypothesis" || claim.certainty === "rumor") {
     assertUncertainWording(claim.statement);
     return;
   }
-
-  if (secretSlots.some((slot) => slot.revealState !== "revealed")) {
-    throw new Error(
-      "公开记忆不能把未揭示 secret 写成 confirmed/observed/inferred claim；请先用 reveal_secret，或改为 certainty=hypothesis/rumor 并使用不确定措辞。",
-    );
+  if (claim.evidence === undefined) {
+    throw new Error("非 mundane claim 必须提供 evidence；公开记忆需要可审计证据。");
   }
-
-  if (secretSlots.length === 0 && claim.evidence === undefined) {
-    throw new Error(
-      "非 mundane claim 必须提供 evidence 或 relatedSecretSlotIds；公开记忆需要可审计证据。",
-    );
-  }
-}
-
-function findRelatedSecretSlots(
-  claim: MemoryClaim,
-  actorSecrets: readonly ClaimSecretSlots[],
-): SecretSlot<unknown>[] {
-  const relatedIds = claim.relatedSecretSlotIds ?? [];
-  if (relatedIds.length === 0) {
-    return [];
-  }
-
-  const allSlots = actorSecrets.flatMap((slots) => [
-    slots.trueName,
-    ...slots.hiddenNoblePhantasms,
-    ...slots.privateMotives,
-    ...slots.unrevealedAffiliations,
-  ]);
-  return relatedIds.map((slotId) => {
-    const slot = allSlots.find((entry) => entry?.id === slotId);
-    if (slot === undefined) {
-      throw new Error(`relatedSecretSlotId 不存在: ${slotId}`);
-    }
-    return slot;
-  });
 }
 
 const UNCONFIRMED_WORDING = /(?:未|不|不能|无法|没有|没有证据)(?:确认|确定|断定)/u;

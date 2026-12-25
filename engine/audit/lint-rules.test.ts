@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { collectUnrevealedSecretStrings, findSecretLeaks, lintFinalProse } from "./lint-rules.ts";
+import { findSecretLeaks, lintFinalProse } from "./lint-rules.ts";
 
 function ruleIds(prose: string): string[] {
   return lintFinalProse(prose).map((f) => f.ruleId);
@@ -96,41 +96,6 @@ void test("findSecretLeaks reports every occurrence", () => {
 void test("findSecretLeaks returns empty on no match and empty secret", () => {
   assert.deepEqual(findSecretLeaks("Saber 沉默着。", ["两仪式"]), []);
   assert.deepEqual(findSecretLeaks("任意文本", [""]), []);
-});
-
-void test("collectUnrevealedSecretStrings extracts only unrevealed names", () => {
-  const secrets = {
-    actorStates: {
-      saber: {
-        actorId: "saber",
-        secrets: {
-          actorId: "saber",
-          trueName: { value: "两仪式", revealState: "hidden", revealConditions: [] },
-          hiddenNoblePhantasms: [
-            { value: { name: "无垢识·空之境界" }, revealState: "revealed", revealConditions: [] },
-            { value: { name: "唯识·直死之魔眼" }, revealState: "hidden", revealConditions: [] },
-          ],
-        },
-      },
-    },
-  };
-  const out = collectUnrevealedSecretStrings(secrets);
-  assert.deepEqual(out.toSorted(), ["两仪式", "唯识·直死之魔眼"].toSorted());
-});
-
-void test("collectUnrevealedSecretStrings skips revealed true names", () => {
-  const out = collectUnrevealedSecretStrings({
-    actorStates: {
-      a: { actorId: "a", secrets: { trueName: { value: "尼禄", revealState: "revealed" } } },
-    },
-  });
-  assert.deepEqual(out, []);
-});
-
-void test("collectUnrevealedSecretStrings tolerates malformed input", () => {
-  assert.deepEqual(collectUnrevealedSecretStrings(undefined), []);
-  assert.deepEqual(collectUnrevealedSecretStrings("x"), []);
-  assert.deepEqual(collectUnrevealedSecretStrings({ actorStates: 3 }), []);
 });
 
 void test("html-tag hits stray markup but not ordinary angle brackets", () => {

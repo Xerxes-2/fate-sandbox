@@ -25,14 +25,6 @@ export const OFFSCREEN_EVENT_SCHEMA = Type.Object({
   timeRange: Type.Object({ start: ISO_INSTANT_SCHEMA, end: ISO_INSTANT_SCHEMA }),
   visibility: OFFSCREEN_EVENT_VISIBILITY_SCHEMA,
   summary: NON_EMPTY_STRING_SCHEMA,
-  facts: Type.Array(
-    Type.Object({
-      id: NON_EMPTY_STRING_SCHEMA,
-      text: NON_EMPTY_STRING_SCHEMA,
-      knownBy: NON_EMPTY_STRING_ARRAY_SCHEMA,
-      markers: NON_EMPTY_STRING_ARRAY_SCHEMA,
-    }),
-  ),
   hiddenNames: NON_EMPTY_STRING_ARRAY_SCHEMA,
   futureHooks: NON_EMPTY_STRING_ARRAY_SCHEMA,
   createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,

@@ -90,11 +90,11 @@ function normalizeServantInput(value: unknown, publicState: PublicGameState): un
   };
 }
 
-/** 玩家从者初始化不得公开真名——指向 reveal_secret 的领域报错，先于 schema。 */
+/** 玩家从者初始化不得公开真名——指向 record_secret 的领域报错，先于 schema。 */
 function guardProtagonistTrueName(servant: Record<string, unknown>, playerActorId: string): void {
   if (servant["id"] === playerActorId && servant["trueNameStatus"] === "revealed") {
     throw new Error(
-      "玩家从者初始化不得把 servant.trueNameStatus 写成 revealed；玩家知道真名也应保持 public trueName hidden/suspected，并用 reveal_secret 配置隐藏真名。",
+      "玩家从者初始化不得把 servant.trueNameStatus 写成 revealed；玩家知道真名也应保持 public trueName hidden/suspected，并用 record_secret 登记真名。",
     );
   }
 }

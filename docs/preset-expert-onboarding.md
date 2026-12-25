@@ -19,7 +19,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 ```
 玩家输入
   → [Settlement pass] GM 作为"结算器"：跑领域工具改 state，
-     最后 submit_direction_packet（简体中文事实陈述，过秘密防火墙）
+     最后 submit_direction_packet（简体中文事实陈述，过知情边界）
   → [Render pass] 洁净室渲染器：一次无工具的模型调用，产出中文正文
      → 机械 lint 与未揭示秘密扫描不过则返工 → 仍泄密则遮蔽
 ```
@@ -35,7 +35,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 | `prompts/preset-settlement.json`、`prompts/preset-render.json`                 | 两个 pass 各装配哪些 prompt 模块、按什么顺序 |
 | `prompts/settlement/direction-contract.md`                                     | packet 的填写契约                            |
 | `prompts/render/`                                                              | 渲染器身份、渲染协议、文风和输出格式         |
-| `engine/render/packet-schema.ts`、`packet-validation.ts`、`packet-firewall.ts` | packet 的 schema、校验和秘密防火墙           |
+| `engine/render/packet-schema.ts`、`packet-validation.ts`、`packet-firewall.ts` | packet 的 schema、校验和知情边界             |
 | `engine/render/render-turn.ts`                                                 | 渲染输入装配与历史分层                       |
 | `host/settlement-request.ts`                                                   | 结算请求装配                                 |
 | `host/render-task.ts`、`host/prose-renderer.ts`                                | 渲染任务、返工与遮蔽                         |
@@ -75,7 +75,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 
 ### T3: packet 是否只含主角能感知的事实
 
-未揭示的真名和宝具名由 packet 防火墙与正文扫描拦截，幕后事件登记过的人名和短语也不能写进 packet。但这些检查只认得登记过的字符串。用别的说法写出的幕后事实仍可能进入 `resolvedChanges`，目前只靠 `direction-contract.md` 约束。请从真实存档里找出这类 packet，判断能否用 schema 或账本表达「谁感知到了什么」。
+主角不该写出的真名、宝具名、人名和短语都不能写进公开状态和 packet；真名和宝具名还会在正文里再查一遍。但这些检查只认得登记过的字符串。用别的说法写出的幕后事实仍可能进入 `resolvedChanges`，目前只靠 `direction-contract.md` 约束。请从真实存档里找出这类 packet，判断能否用 schema 或账本表达「谁感知到了什么」。
 
 ### T4: backlog 中尚未完成的项目
 

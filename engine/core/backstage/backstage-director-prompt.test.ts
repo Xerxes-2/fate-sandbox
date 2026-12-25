@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { pushFact } from "../secrets/secret-facts.ts";
 import { createInitialState } from "../state/state-store.ts";
 import {
   buildBackstageContextBlock,
@@ -34,12 +35,7 @@ void test("buildBackstageDirectorPrompt composes persona + safe context + assemb
 
 void test("buildBackstageDirectorPrompt carries privateFacts (hidden knowledge by design)", () => {
   const draft = createInitialState();
-  draft.secrets.campaignSecrets.push({
-    id: "secret-1",
-    text: "Caster secretly drains townsfolk prana",
-    relatedActorIds: [],
-    revealState: "hidden",
-  });
+  pushFact(draft, { id: "secret-1", text: "Caster secretly drains townsfolk prana" });
 
   const prompt = buildBackstageDirectorPrompt(draft, {
     lineId: "caster-ryudou",
@@ -52,12 +48,7 @@ void test("buildBackstageDirectorPrompt carries privateFacts (hidden knowledge b
 
 void test("buildBackstageContextBlock is a closed, secret-free safe projection", () => {
   const draft = createInitialState();
-  draft.secrets.campaignSecrets.push({
-    id: "secret-2",
-    text: "hidden grail corruption codeword zzz-secret",
-    relatedActorIds: [],
-    revealState: "hidden",
-  });
+  pushFact(draft, { id: "secret-2", text: "hidden grail corruption codeword zzz-secret" });
 
   const block = buildBackstageContextBlock(draft);
 

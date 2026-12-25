@@ -44,7 +44,7 @@ export function parseTypeBoxValue<T>(
 /**
  * Convert 后的定向白名单守卫，只允许信息无损的 LLM 容错转换：
  * - 字符串 → 数字/布尔（"3" → 3，对齐 assertInteger 接受整数字符串的既有立场）
- * - 标量 → 单元素数组包装（"x" → ["x"]，见 initialize-new-game 的 revealConditions 测试）
+ * - 标量 → 单元素数组包装（"x" → ["x"]，见 initialize-new-game 的 aliases 测试）
  * 其余类型变化是 Value.Convert 的过度宽容：null → "null"、number → string 等
  * 会把坏输入改名上桌，必须按字段路径拒绝。
  */

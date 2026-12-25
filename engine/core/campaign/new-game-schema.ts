@@ -11,7 +11,6 @@ import {
   OUTFIT_STATE_SCHEMA,
 } from "../actor/actor-schema.ts";
 import { OPTIONAL_PROTAGONIST_GENDER_SCHEMA } from "../actor/protagonist-gender.ts";
-import { SERVANT_SECRET_STRING_INPUT_SCHEMA } from "../secrets/secrets-schema.ts";
 import { SERVANT_CLASS_SCHEMA, stringEnumSchema } from "../state/state-enum-schemas.ts";
 import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
 import { CANON_ROLE_RELATIONS } from "./canon-role.ts";
@@ -49,6 +48,7 @@ const CANON_ROLE_INPUT_SCHEMA = Type.Object({
       Type.Object({
         threadId: Type.String({ minLength: 1 }),
         outcome: Type.String({ minLength: 1 }),
+        markers: Type.Optional(Type.Array(Type.String({ minLength: 2, maxLength: 16 }))),
       }),
     ),
   ),
@@ -109,7 +109,12 @@ const SERVANT_NEW_GAME_INPUT_SCHEMA = Type.Object({
   protagonist: SERVANT_PROTAGONIST_OPENING_SCHEMA,
   canonRole: Type.Optional(CANON_ROLE_INPUT_SCHEMA),
   presence: Type.Optional(NEW_GAME_PRESENCE_INPUT_SCHEMA),
-  hiddenTrueName: Type.Optional(SERVANT_SECRET_STRING_INPUT_SCHEMA),
+  hiddenTrueName: Type.Optional(
+    Type.Object({
+      name: Type.String({ minLength: 1 }),
+      aliases: Type.Optional(Type.Array(Type.String({ minLength: 2 }))),
+    }),
+  ),
   reason: Type.String({ minLength: 1 }),
 });
 

@@ -2,18 +2,13 @@ import type { FateToolDefinition } from "../runtime/tool-definition.ts";
 
 import { Type } from "typebox";
 
-import { collectUnrevealedSecretStrings } from "../../engine/audit/lint-rules.ts";
-import {
-  describeOffscreenLeaks,
-  findOffscreenLeaks,
-  guardedPhrases,
-} from "../../engine/core/backstage/offscreen-knowledge.ts";
+import { describeLeaks, guardedPhrases } from "../../engine/core/secrets/secret-facts.ts";
 import {
   stringEnumSchema,
   stringEnumSchema as omissionReasonSchema,
 } from "../../engine/core/state/state-enum-schemas.ts";
 import { getState } from "../../engine/core/state/state-store.ts";
-import { packetStrings, scanDirectionPacket } from "../../engine/render/packet-firewall.ts";
+import { findPacketLeaks } from "../../engine/render/packet-firewall.ts";
 import {
   type DirectionPacket,
   EVENT_WEIGHTS,
@@ -28,7 +23,7 @@ import { SUBMIT_DIRECTION_PACKET_TOOL } from "../../engine/session-chronology/se
 import { textResult, type ToolResult } from "../runtime/tool-result.ts";
 
 /**
- * 双 pass 收尾工具：验证 direction packet、过 secret 防火墙，terminate 结束
+ * 双 pass 收尾工具：验证 direction packet、过知情边界，terminate 结束
  * 结算循环；渲染由宿主的 RenderTask 接手。本工具不改 state。
  */
 export function submitDirectionPacketTool(params: unknown): ToolResult & { terminate: true } {
@@ -37,27 +32,11 @@ export function submitDirectionPacketTool(params: unknown): ToolResult & { termi
   if (packet.needsRender) {
     validateRenderDirectionPacket(packet, buildPacketValidationContext(state));
   }
-  const verdict = scanDirectionPacket(packet, collectUnrevealedSecretStrings(state.secrets));
-  if (verdict.kind === "blocked") {
-    const paths = verdict.findings
-      .map((finding) => `${finding.path}（泄漏「${finding.secret}」）`)
-      .join("、");
-    throw new Error(
-      `direction packet 被 secret 防火墙拦截：${paths}。` +
-        "渲染器不得接触未揭示秘密；请改写这些字段，只描述玩家可感知的表象，或先用 reveal_secret 正式揭示。",
-    );
-  }
-  const guarded = guardedPhrases(state);
-  const leaks = [...packetStrings(packet)].flatMap(([path, text]) =>
-    findOffscreenLeaks([text], guarded).map((leak) => ({
-      path,
-      leak,
-    })),
-  );
+  const leaks = findPacketLeaks(packet, guardedPhrases(state));
   if (leaks.length > 0) {
     throw new Error(
       `direction packet 被知情边界拦截，字段 ${leaks.map(({ path }) => path).join("、")}：` +
-        describeOffscreenLeaks(leaks.map(({ leak }) => leak)),
+        describeLeaks(leaks.map(({ leak }) => leak)),
     );
   }
   return { ...textResult(formatAccepted(packet), { packet }), terminate: true };
@@ -69,7 +48,7 @@ function formatAccepted(packet: DirectionPacket): string {
   }
   const suggestedActionCount = packet.suggestedActions?.length ?? 0;
   return [
-    "direction packet 已接收并通过 secret 防火墙，本轮结算结束。",
+    "direction packet 已接收并通过知情边界，本轮结算结束。",
     `binding 事实 ${packet.resolvedChanges.length} 条 / NPC 立场 ${packet.npcStances.length} 条 / UI 候选 ${suggestedActionCount} 条 / 篇幅 ${packet.eventWeight}。`,
     "渲染器将接手产出玩家可见正文。",
   ].join("\n");

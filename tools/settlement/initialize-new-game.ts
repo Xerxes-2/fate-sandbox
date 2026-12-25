@@ -66,11 +66,11 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     "【使用边界】\n" +
     "- 玩家在开局表里写明的内容由引擎直接写入，参数里与之不同的值不生效\n" +
     "- /skill:start-game 已定好时间线/主角身份/开场，进正式剧情前一次性建立可运行 state\n" +
-    "- protagonist 是从者/非人现界者且真名/宝具需 hidden-canonical secret slot\n\n" +
+    "- protagonist 是从者/非人现界者且真名/宝具尚未公开\n\n" +
     "禁区：\n" +
     "- 用它续局、修档或剧情中重置后果\n" +
     "- 把 player-only 原作知识写成 public world fact\n" +
-    "- protagonist 从者开局直接 public revealed 真名（未公开必须 hidden/suspected + hiddenTrueName secret）\n" +
+    "- protagonist 从者开局直接 public revealed 真名（未公开必须 hidden/suspected，真名写 hiddenTrueName）\n" +
     "- 用它替代后续领域事件工具",
   parameters: Type.Object({
     kind: Type.String({ description: "human-protagonist / servant-protagonist" }),
@@ -115,6 +115,12 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
                   description: "开局材料列出的事项编号；材料要你自己补的事，起一个 kebab-case 编号",
                 }),
                 outcome: Type.String({ description: "这件事在本局的结果；写清人名和去向" }),
+                markers: Type.Optional(
+                  Type.Array(Type.String(), {
+                    description:
+                      "主角还不知道这件事时，不能写给玩家的短语，1-3 个，2-6 字；主角本来就知道的事省略",
+                  }),
+                ),
               }),
             ),
           ),
@@ -130,12 +136,9 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     ),
     hiddenTrueName: Type.Optional(
       Type.Object({
-        value: Type.String(),
-        revealConditions: Type.Array(
-          Type.String({
-            description:
-              "可被后续 reveal_secret 的 claim/trigger/evidence 字面命中的短线索词；不要写整句判定条件。例：直死之魔眼 / 死亡线 / 自报姓名 / 両儀式",
-          }),
+        name: Type.String({ description: "真名" }),
+        aliases: Type.Optional(
+          Type.Array(Type.String(), { description: "同样会泄底的别称，如称号、原文名" }),
         ),
       }),
     ),

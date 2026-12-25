@@ -50,7 +50,7 @@ function normalizeSourceEventId(params: unknown): unknown {
 export const recordMemoryToolDefinition: FateToolDefinition = {
   name: "record_memory",
   description:
-    "写入玩家已知的记忆。重大变化用 record-major-event + claims（非 mundane 类 claim 必须提供证据或 secret 关联）；单项日常记录用 record-daily-event；日终摘要用 record-daily-summary；长期事实钉用 pin-fact。\n\n" +
+    "写入玩家已知的记忆。重大变化用 record-major-event + claims（非 mundane 类 claim 必须提供证据）；单项日常记录用 record-daily-event；日终摘要用 record-daily-summary；长期事实钉用 pin-fact。\n\n" +
     "【使用边界】\n" +
     "- 重大变化（身世/契约/生死/真名/宝具/令咒/阵营/永久缺损等可信度很重要的事件）：record-major-event + claims\n" +
     "- 单项日常事件（采购/会面/移动/观察/关系互动等不需要审计的笔记）：record-daily-event + eventKind 分类\n" +
@@ -59,7 +59,7 @@ export const recordMemoryToolDefinition: FateToolDefinition = {
     "禁区：\n" +
     "- 记 GM 猜测、幕后真相、闲聊或短暂情绪\n" +
     "- 把玩家未确认秘密写进 public memory\n" +
-    "- 非 mundane claim 缺 evidence/relatedSecretSlotIds 却标 confirmed/observed/inferred\n" +
+    "- 非 mundane claim 缺 evidence 却标 confirmed/observed/inferred\n" +
     "- 用 record-daily-summary 或 record-daily-event 绕过 claims 记重大事件",
   parameters: Type.Object({
     kind: Type.String({
@@ -77,14 +77,13 @@ export const recordMemoryToolDefinition: FateToolDefinition = {
         Type.Object({
           kind: Type.String({
             description:
-              "claim 类型（仅 record-major-event 必填）。mundane=无需 secret 关联的普通事实；日常事件使用 record-daily-event。其余允许: identity / location / affiliation / motive / ability / resource / relationship / event-cause / world-fact",
+              "claim 类型（仅 record-major-event 必填）。mundane=无需证据的普通事实；日常事件使用 record-daily-event。其余允许: identity / location / affiliation / motive / ability / resource / relationship / event-cause / world-fact",
           }),
           statement: Type.String(),
           certainty: Type.String({
             description: "证据确信度，允许: observed / confirmed / inferred / rumor / hypothesis",
           }),
           subjectId: Type.Optional(Type.String()),
-          relatedSecretSlotIds: Type.Optional(Type.Array(Type.String())),
           evidence: Type.Optional(Type.String()),
         }),
       ),

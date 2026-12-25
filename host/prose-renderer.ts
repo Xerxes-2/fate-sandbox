@@ -5,9 +5,9 @@ import type { RenderDirectionPacket } from "../engine/render/packet-schema.ts";
 import type { RenderHistory } from "../engine/session-chronology/session-chronology.ts";
 import type { RenderedProse } from "./prose-delivery.ts";
 
-import { collectUnrevealedSecretStrings } from "../engine/audit/lint-rules.ts";
 import { formatNpcRenderCards } from "../engine/core/actor/actor-impression.ts";
 import { protagonistPronounRule } from "../engine/core/actor/protagonist-gender.ts";
+import { concealedIdentityNames } from "../engine/core/secrets/secret-facts.ts";
 import { dumpPassB } from "../engine/debug/api-trace.ts";
 import { buildRendererSystemPrompt } from "../engine/prompt-assembly/injection.ts";
 import {
@@ -71,7 +71,7 @@ export function buildRenderRequest(
  */
 export async function renderProse(input: RenderPassInput): Promise<RenderedProse> {
   const settings = readRenderSettings(input.choice, input.warn);
-  const secrets = collectUnrevealedSecretStrings(input.state.secrets);
+  const secrets = concealedIdentityNames(input.state);
   const systemPrompt = buildRendererSystemPrompt(input.history.mode);
   const baseMessages = buildRenderRequest(input);
   const messages =

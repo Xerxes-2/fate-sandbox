@@ -36,7 +36,7 @@ description: 开始/重新开始 fate-sandbox。读取玩家选定的世界线�
 
 初始化的硬规则：
 
-- 必须调用 `initialize_new_game`；不要手动拼 `configure_campaign` / `upsert_actor` / `reveal_secret` 初始化链。
+- 必须调用 `initialize_new_game`；不要手动拼 `configure_campaign` / `upsert_actor` / `record_secret` 初始化链。
 - 如果 `initialize_new_game` 的简化输入不足以表达特殊开局，先用它建立最小可运行 state，再用窄领域工具补充明确缺口；不要回退到裸 patch。
 - 如果开局涉及冷门作品、憑依/伪装/身份分裂、外观错位、召唤例外、真名/公开名分离、跨世界角色、路线时点或 NPC 知识边界，必须先做 canon-sensitive research：用 `lookup` 和资料站逐项核对身份层、外观层、知识边界和时点；查不到的部分保持未定，不要凭记忆补成 canon。
 
@@ -51,7 +51,7 @@ description: 开始/重新开始 fate-sandbox。读取玩家选定的世界线�
 | 世界线                   | 括号内就是 `campaign.presetId`，照抄                                                                                                                            | FSN 2004 冬木              |
 | 身份                     | 写「从者」→ `servant-protagonist`；其余一律 `human-protagonist`。每条世界线可选的身份不同，按字面理解；「御主」要按参战者写 `roles`（EXTRA 预选除外，见阶段 5） | 本地人                     |
 | 世界线自己的选项         | 例如阵营、路线、与某处的关系；整局有效，引擎会记进幕后账本                                                                                                      | 自行决定                   |
-| 御主的从者               | 写明了职阶、真名或为人时，开场按此建立从者并用 `reveal_secret` 配置真名；写「还没召唤」就不要让从者在场                                                         | 自行决定                   |
+| 御主的从者               | 写明了职阶、真名或为人时，开场按此建立从者并用 `record_secret` 登记真名，`knownBy` 写上知道的人；写「还没召唤」就不要让从者在场                                 | 自行决定                   |
 | 从者的契约               | 写「没有御主」就保持无主；写了御主是怎样的人、什么作风，就照此建立御主                                                                                          | 按阶段 4 建立御主          |
 | 开局时间                 | 表单写了就由引擎换算写入，不用传 `startOverride`                                                                                                                | preset 自带的时间          |
 | 新手模式                 | 标明「开」才启用；玩家自己说第一次玩、不了解 Fate 时同样启用                                                                                                    | 关                         |
@@ -84,7 +84,7 @@ description: 开始/重新开始 fate-sandbox。读取玩家选定的世界线�
 | player-only       | 玩家作为现实玩家知道；角色未必知道 | 不写 state；最多影响 GM 避免误剧透                        |
 | protagonist-known | 玩家角色本人知道                   | public actor identity / public memory，前提是剧情内也成立 |
 | scene-public      | 当前场景 NPC 或社会层已公开知道    | public state / public memory                              |
-| hidden-canonical  | 真实存在但尚未公开确认             | `reveal_secret` secret slot / hidden NP / private motives |
+| hidden-canonical  | 真实存在但尚未公开确认             | `hiddenTrueName` / `record_secret` / `canonRole.outcomes` |
 
 硬规则：
 
@@ -155,8 +155,8 @@ description: 开始/重新开始 fate-sandbox。读取玩家选定的世界线�
     "trueNameStatus": "hidden"
   },
   "hiddenTrueName": {
-    "value": "真实真名",
-    "revealConditions": ["玩家或 NPC 在剧情内提出可验证证据"]
+    "name": "真实真名",
+    "aliases": ["同样会泄底的称号或原文名"]
   },
   "presence": { "presentActorIds": ["servant-saber"] },
   "reason": "初始化玩家从者；真名尚未在剧情内公开"
@@ -169,9 +169,10 @@ protagonist 从者真名规则：
 如果真名没有在当前剧情世界公开：
 - trueNameStatus = hidden 或 suspected
 - trueNameDisplay = 职阶名或疑似称呼，如 Saber
-- 真实真名写入 `initialize_new_game.hiddenTrueName`
+- 真实真名写入 `initialize_new_game.hiddenTrueName`；拦截从开局起生效，在场没有别人知道时，packet 和正文都写不出真名
+- 御主或其他在场的人已经知道真名时，初始化后用 `disclose_fact` 记上他们
 
-只有用户明确要求“完全公开”，且剧情世界内 NPC 也应知道时，才可在初始化后用 `reveal_secret` 建立证据路径；初始化本身仍不得 public revealed。
+只有用户明确要求“完全公开”，且剧情世界内 NPC 也应知道时，才可在初始化后用 `disclose_fact` 的 `toEveryone` 公开；初始化本身仍不得 public revealed。
 ```
 
 protagonist 从者的御主：
@@ -329,7 +330,7 @@ Fate/Labyrinth 注意：
 - presentActorIds 是否包含当前场景实际在场者？
 - 如果 protagonist 是从者：
   - public trueName 是否 hidden/suspected，除非剧情内完全公开？
-  - hidden trueName 是否已通过 `initialize_new_game.hiddenTrueName` 进入 secret slot？
+  - hidden trueName 是否已通过 `initialize_new_game.hiddenTrueName` 登记？
   - contract masterActorId/masterName 是否与御主一致？
 - 是否把 player-only 或 hidden-canonical 错写成 public memory？如有，先修，不要开场。
 

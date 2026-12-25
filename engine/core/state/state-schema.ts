@@ -25,7 +25,7 @@ import { CAMPAIGN_MEMORY_SCHEMA } from "../memory/memory-schema.ts";
 import { SCENE_STATE_SCHEMA } from "../scene/scene-schema.ts";
 import {
   SECRET_ACTOR_STATE_SCHEMA,
-  SECRET_CAMPAIGN_FACT_SCHEMA,
+  SECRET_FACT_SCHEMA,
   SECRET_EVENT_MEMORY_SCHEMA,
 } from "../secrets/secrets-schema.ts";
 import { LOCATION_STATE_SCHEMA } from "../turn/turn-time-schema.ts";
@@ -113,7 +113,7 @@ export const TURN_OBLIGATION_KINDS = [
   "actor-condition",
   "servant-form",
   "memory",
-  "reveal-secret",
+  "disclose-fact",
 ] as const;
 
 export const TURN_OBLIGATION_SCHEMA = Type.Object({
@@ -150,11 +150,12 @@ export const PUBLIC_GAME_STATE_SCHEMA = Type.Object({
 export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   /**
    * GM 对每个 actor 的隐藏内部模型，按 actorId 聚合。
-   * 三个 facet（secrets / agenda / knowledgeLens）同生死、同过 removeActorEverywhere 级联。
+   * 两个 facet（agenda / knowledgeLens）同生死、同过 removeActorEverywhere 级联。
    * 未来新增的 per-actor 秘密状态应作为 SecretActorState 的新字段，而非新的顶层侧表。
    */
   actorStates: Type.Record(Type.String(), SECRET_ACTOR_STATE_SCHEMA),
-  campaignSecrets: Type.Array(SECRET_CAMPAIGN_FACT_SCHEMA),
+  /** 所有还不是人人知道的事，见 secret-facts.ts */
+  facts: Type.Array(SECRET_FACT_SCHEMA),
   secretEventLog: Type.Array(SECRET_EVENT_MEMORY_SCHEMA),
   offscreenEventLog: Type.Array(OFFSCREEN_EVENT_SCHEMA),
   /** 幕后定时事件：越过 dueAt 后 canonical commit 会在返回值里列出待处理项 */
@@ -349,11 +350,6 @@ function assertSecretActorStateInvariants(state: State, actors: ActorRegistry): 
       throw new Error(`actorStates key ${actorId} 与 actorId ${bundle.actorId} 不一致。`);
     }
     assertActorExists(actorId, actors, "actorStates key");
-    if (bundle.secrets !== undefined && bundle.secrets.actorId !== actorId) {
-      throw new Error(
-        `actorStates.${actorId}.secrets.actorId ${bundle.secrets.actorId} 与 key 不一致。`,
-      );
-    }
     if (bundle.agenda !== undefined && bundle.agenda.actorId !== actorId) {
       throw new Error(
         `actorStates.${actorId}.agenda.actorId ${bundle.agenda.actorId} 与 key 不一致。`,

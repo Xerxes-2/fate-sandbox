@@ -1,7 +1,9 @@
+import type { DirectionPacket } from "./packet-schema.ts";
+
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { scanDirectionPacket } from "./packet-firewall.ts";
+import { findPacketLeaks } from "./packet-firewall.ts";
 import { parseDirectionPacket } from "./packet-schema.ts";
 
 const VALID_RENDER_PACKET = {
@@ -69,7 +71,7 @@ void test("parseDirectionPacket rejects too many suggested UI actions", () => {
   );
 });
 
-void test("scanDirectionPacket blocks secret in suggested action submitText", () => {
+void test("findPacketLeaks blocks secret in suggested action submitText", () => {
   const packet = parseDirectionPacket(
     {
       ...VALID_RENDER_PACKET,
@@ -77,11 +79,7 @@ void test("scanDirectionPacket blocks secret in suggested action submitText", ()
     },
     "packet",
   );
-  const verdict = scanDirectionPacket(packet, ["两仪式"]);
-  assert.equal(verdict.kind, "blocked");
-  if (verdict.kind === "blocked") {
-    assert.equal(verdict.findings[0]?.path, "suggestedActions[0].submitText");
-  }
+  assert.deepEqual(leakPaths(packet, ["两仪式"]), ["suggestedActions[0].submitText"]);
 });
 
 void test("parseDirectionPacket accepts a direct reply packet", () => {
@@ -132,12 +130,12 @@ void test("parseDirectionPacket strips unknown fields and trims strings", () => 
   assert.ok(!("secretNote" in packet));
 });
 
-void test("scanDirectionPacket passes a clean packet", () => {
+void test("findPacketLeaks passes a clean packet", () => {
   const packet = parseDirectionPacket(VALID_RENDER_PACKET, "packet");
-  assert.deepEqual(scanDirectionPacket(packet, ["两仪式"]), { kind: "pass" });
+  assert.deepEqual(leakPaths(packet, ["两仪式"]), []);
 });
 
-void test("scanDirectionPacket blocks secret in refusesToSay with field path", () => {
+void test("findPacketLeaks blocks secret in refusesToSay with field path", () => {
   const packet = parseDirectionPacket(
     {
       ...VALID_RENDER_PACKET,
@@ -153,13 +151,7 @@ void test("scanDirectionPacket blocks secret in refusesToSay with field path", (
     },
     "packet",
   );
-  const verdict = scanDirectionPacket(packet, ["两仪式"]);
-  assert.equal(verdict.kind, "blocked");
-  if (verdict.kind === "blocked") {
-    assert.equal(verdict.findings.length, 1);
-    assert.equal(verdict.findings[0]?.path, "npcStances[0].refusesToSay");
-    assert.equal(verdict.findings[0]?.secret, "两仪式");
-  }
+  assert.deepEqual(leakPaths(packet, ["两仪式"]), ["npcStances[0].refusesToSay"]);
 });
 
 void test("parseDirectionPacket rejects npcStance missing move", () => {
@@ -176,7 +168,7 @@ void test("parseDirectionPacket rejects npcStance missing move", () => {
   );
 });
 
-void test("scanDirectionPacket blocks secret in npcStance move with field path", () => {
+void test("findPacketLeaks blocks secret in npcStance move with field path", () => {
   const packet = parseDirectionPacket(
     {
       ...VALID_RENDER_PACKET,
@@ -192,15 +184,10 @@ void test("scanDirectionPacket blocks secret in npcStance move with field path",
     },
     "packet",
   );
-  const verdict = scanDirectionPacket(packet, ["两仪式"]);
-  assert.equal(verdict.kind, "blocked");
-  if (verdict.kind === "blocked") {
-    assert.equal(verdict.findings[0]?.path, "npcStances[0].move");
-    assert.equal(verdict.findings[0]?.secret, "两仪式");
-  }
+  assert.deepEqual(leakPaths(packet, ["两仪式"]), ["npcStances[0].move"]);
 });
 
-void test("scanDirectionPacket blocks secret in resolvedChanges and canonFacts", () => {
+void test("findPacketLeaks blocks secret in resolvedChanges and canonFacts", () => {
   const packet = parseDirectionPacket(
     {
       ...VALID_RENDER_PACKET,
@@ -209,22 +196,18 @@ void test("scanDirectionPacket blocks secret in resolvedChanges and canonFacts",
     },
     "packet",
   );
-  const verdict = scanDirectionPacket(packet, ["两仪式", "唯识·直死之魔眼"]);
-  assert.equal(verdict.kind, "blocked");
-  if (verdict.kind === "blocked") {
-    assert.deepEqual(verdict.findings.map((f) => f.path).toSorted(), [
-      "canonFacts[0]",
-      "resolvedChanges[0]",
-    ]);
-  }
+  assert.deepEqual(leakPaths(packet, ["两仪式", "唯识·直死之魔眼"]), [
+    "resolvedChanges[0]",
+    "canonFacts[0]",
+  ]);
 });
 
-void test("scanDirectionPacket scans direct replies too", () => {
+void test("findPacketLeaks scans direct replies too", () => {
   const packet = parseDirectionPacket(
     { needsRender: false, directReply: "她的真名是两仪式。" },
     "packet",
   );
-  assert.equal(scanDirectionPacket(packet, ["两仪式"]).kind, "blocked");
+  assert.deepEqual(leakPaths(packet, ["两仪式"]), ["directReply"]);
 });
 
 void test("a blank refusesToSay means the NPC is not avoiding anything", () => {
@@ -236,3 +219,8 @@ void test("a blank refusesToSay means the NPC is not avoiding anything", () => {
   assert.ok(packet.needsRender);
   assert.equal(packet.npcStances[0]?.refusesToSay, undefined);
 });
+
+function leakPaths(packet: DirectionPacket, phrases: readonly string[]): string[] {
+  const guarded = phrases.map((phrase) => ({ phrase, source: "secret-1" }));
+  return findPacketLeaks(packet, guarded).map(({ path }) => path);
+}

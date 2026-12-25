@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getOffscreenEventsForDebug } from "../secrets/secrets.ts";
 import { buildGmBrief } from "../state/public-projection.ts";
 import { createInitialState } from "../state/state-store.ts";
 import { advanceClock } from "../turn/turn-time.ts";
@@ -33,7 +32,7 @@ void test("offscreen events records secret offscreen events outside the public G
   });
 
   assert.match(result.eventId, /^offscreen-event-/);
-  assert.equal(getOffscreenEventsForDebug(draft).length, 1);
+  assert.equal(draft.secrets.offscreenEventLog.length, 1);
   assert.doesNotMatch(buildGmBrief(draft.public), /库丘林完成森林外缘侦察/);
 });
 

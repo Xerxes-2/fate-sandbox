@@ -1,6 +1,6 @@
 import type { State } from "../../engine/core/state/state.ts";
 
-import { assertNoOffscreenFactLeak } from "../../engine/core/backstage/offscreen-knowledge.ts";
+import { assertNoSecretLeak } from "../../engine/core/secrets/secret-facts.ts";
 import { cloneState, commitState, getState } from "../../engine/core/state/state-store.ts";
 import { textResult, type ToolResult } from "../runtime/tool-result.ts";
 
@@ -17,7 +17,7 @@ export interface DomainToolRunInput<Result> {
 export function runDomainEventTool<Result>(input: DomainToolRunInput<Result>): ToolResult {
   const draft = cloneState();
   const result = input.execute(draft);
-  assertNoOffscreenFactLeak(getState(), draft);
+  assertNoSecretLeak(getState(), draft);
   commitState(draft);
   const details = input.details(result);
   return textResult(input.message(result), details);

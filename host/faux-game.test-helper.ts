@@ -169,7 +169,7 @@ export function initializeServant(): AssistantMessage {
       manaSupply: "starved",
       currentOrder: "确认召唤现场",
     },
-    hiddenTrueName: { value: SECRET_TRUE_NAME, revealConditions: ["剧情内证据"] },
+    hiddenTrueName: { name: SECRET_TRUE_NAME },
     presence: { presentActorIds: ["servant-saber"] },
     reason: "测试开局",
   });

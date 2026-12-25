@@ -11,11 +11,11 @@
  * unreachable from player-facing prose. Do not wire this into public-projection.ts.
  */
 
-import type { ActorKnowledgeLens, ParallelLineOutput, State } from "../state/state.ts";
+import type { ActorKnowledgeLens, ParallelLineOutput, SecretFact, State } from "../state/state.ts";
 
 import { allActorAgendas, getActorKnowledgeLens } from "../secrets/secret-actor-state.ts";
+import { concealedFacts, isConcealed, undisclosedNames } from "../secrets/secret-facts.ts";
 import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
-import { undisclosedNames, undisclosedOffscreenFacts } from "./offscreen-knowledge.ts";
 import { collectDueNotices, formatScheduledEvent } from "./scheduled-event.ts";
 
 /** 只限制展示条数；拦截对所有未公开事实生效。 */
@@ -66,7 +66,9 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
   if (hiddenNames.length > 0) {
     lines.push(`主角还不知道姓名的幕后人物（不得写给玩家）：${hiddenNames.join("、")}`);
   }
-  const undisclosed = undisclosedOffscreenFacts(state).slice(-UNDISCLOSED_FACT_LIMIT);
+  const undisclosed = concealedFacts(state)
+    .filter(({ sourceEventId }) => sourceEventId !== null)
+    .slice(-UNDISCLOSED_FACT_LIMIT);
   if (undisclosed.length > 0) {
     lines.push("主角还不知道的幕后事实（只有知情者能据此行动；短语不得写给玩家）：");
     for (const fact of undisclosed) {
@@ -81,25 +83,41 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
       "后台平行线账本：当前无未清义务、无进行中的导演。需要时用 run_parallel_line 起一条后台线。",
     );
   }
-  lines.push(...formatCampaignSecrets(state), ...formatNpcLedger(state));
+  lines.push(...formatStandingSecrets(state), ...formatNpcLedger(state));
 
   return lines.join("\n");
 }
 
-/** 开局时定下的幕后事实，例如原作人物的着落。 */
-function formatCampaignSecrets(state: State): string[] {
-  const facts = state.secrets.campaignSecrets.filter(
-    ({ revealState }) => revealState !== "revealed",
+/** 开局或登记人物时定下的秘密，例如真名、动机、原作人物的着落。 */
+function formatStandingSecrets(state: State): string[] {
+  const facts = state.secrets.facts.filter(
+    ({ sourceEventId, isPublic }) => sourceEventId === null && !isPublic,
   );
   return facts.length === 0
     ? []
     : [
-        "开局已定的幕后事实（不得改口，与原作不同时以这里为准；主角没有途径得知的部分不得写给玩家）：",
-        ...facts.map(({ text }) => `- ${text}`),
+        "已定的事（不得改口，与原作不同时以这里为准；主角没有途径得知的部分不得写给玩家；只有知情者能据此说话行动；有人得知时用 disclose_fact）：",
+        ...facts.map((fact) => `- ${standingSecretLine(state, fact)}`),
       ];
 }
 
 /** 每个 NPC 想要什么、正在做什么、知道什么；只有结算器和后台导演能看到。 */
+/** 开局表带来的内容有些主角本来就知道，没有登记知情者和短语，由 GM 按账本标题判断。 */
+function standingSecretLine(state: State, fact: SecretFact): string {
+  const { id, text, knownBy, markers } = fact;
+  return [
+    id,
+    ...(knownBy.length === 0 ? [] : [`知情：${knownBy.join("、")}`]),
+    text,
+    ...(markers.length === 0
+      ? []
+      : [
+          `短语：${markers.join("、")}`,
+          isConcealed(state, fact) ? "此刻不得写给玩家" : "可以写给玩家",
+        ]),
+  ].join("｜");
+}
+
 function formatNpcLedger(state: State): string[] {
   const agendas = allActorAgendas(state.secrets);
   if (agendas.length === 0) {

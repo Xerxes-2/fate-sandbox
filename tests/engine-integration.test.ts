@@ -9,8 +9,8 @@ import { commitTurnTool } from "../tools/settlement/commit-turn.ts";
 import { initializeNewGameTool } from "../tools/settlement/initialize-new-game.ts";
 import { recallMemoryTool } from "../tools/settlement/recall-memory.ts";
 import { recordOffscreenEventTool } from "../tools/settlement/record-offscreen-event.ts";
+import { recordSecretTool } from "../tools/settlement/record-secret.ts";
 import { resolveCombatExchangeTool } from "../tools/settlement/resolve-combat-exchange.ts";
-import { revealSecretTool } from "../tools/settlement/reveal-secret.ts";
 import { setScenePresenceTool } from "../tools/settlement/set-scene-presence.ts";
 import { updateHookTool } from "../tools/settlement/update-hook.ts";
 import { updateNpcTool } from "../tools/settlement/update-npc.ts";
@@ -253,22 +253,34 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   assert.equal(getState().secrets.actorStates["tohsaka-rin"]?.agenda?.goal, "抢先查明结界改造者");
   assert.ok(getState().secrets.actorStates["tohsaka-rin"]?.knowledgeLens);
 
-  // ---- 秘密：配置 + 不充分证据的 claim（拒绝且不泄漏） ----
-  revealSecretTool({
-    kind: "configure-actor-secrets",
-    actorId: "tohsaka-rin",
-    privateMotives: [{ value: "家族遗训要求独占圣杯情报。", revealConditions: ["圣杯", "遗训"] }],
-    reason: "集成走查配置秘密",
+  // ---- 秘密：登记，主角得知之前写不进公开状态 ----
+  recordSecretTool({
+    secrets: [
+      {
+        kind: "plain",
+        text: "家族遗训要求独占圣杯情报。",
+        knownBy: ["tohsaka-rin"],
+        markers: ["家族遗训"],
+      },
+    ],
+    reason: "集成走查登记秘密",
   });
-  const reveal = textOf(
-    revealSecretTool({
-      kind: "claim-reveal",
-      actorId: "tohsaka-rin",
-      claim: "家族遗训要求独占圣杯情报。",
-      evidence: "只是直觉，她话里有所保留。",
-    }),
+  assert.throws(
+    () =>
+      updateNpcTool({
+        actorId: "tohsaka-rin",
+        relationships: [
+          {
+            targetActorId: "fuyuki-student",
+            signal: "提到家族遗训时停住了",
+            interpretation: "有话没说",
+            boundary: "不解释",
+            visibility: "player-known",
+          },
+        ],
+      }),
+    /家族遗训.*disclose_fact/u,
   );
-  assert.doesNotMatch(reveal, /遗训要求独占/);
   assert.equal(JSON.stringify(getState().public).includes("家族遗训要求独占圣杯情报"), false);
 
   // ---- beat 收口（complete-beat 后接 begin-beat）+ 终局一致性 ----

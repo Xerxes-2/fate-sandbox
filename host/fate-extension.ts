@@ -201,7 +201,7 @@ function bindTool(
             }
             (await tx.doc(ToolOutcomeDoc, api.taskId)).outcome = toJsonObject(result);
             if (inputId !== undefined) {
-              // 执行到这里说明 args 已通过 packet 校验与 secret 防火墙。
+              // 执行到这里说明 args 已通过 packet 校验与知情边界。
               const data = {
                 inputId,
                 packet: toJsonObject(parseDirectionPacket(args, "direction packet")),

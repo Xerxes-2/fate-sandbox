@@ -5,6 +5,7 @@ import {
   type CanonThread,
   FSN_CANON_ROLES,
 } from "../../../world-data/canon-roles.ts";
+import { pushFact } from "../secrets/secret-facts.ts";
 
 export const CANON_ROLE_RELATIONS = ["play", "replace", "seat"] as const;
 export type CanonRoleRelation = (typeof CANON_ROLE_RELATIONS)[number];
@@ -23,7 +24,7 @@ const DISPLACED_ID = "displaced";
 export interface CanonRoleInput {
   roleId?: string;
   relation?: CanonRoleRelation;
-  outcomes?: Array<{ threadId: string; outcome: string }>;
+  outcomes?: Array<{ threadId: string; outcome: string; markers?: string[] }>;
 }
 
 /** 玩家写的一件牵着这个人的事；`fate` 是这一局里怎样，空串表示由 GM 决定。 */
@@ -111,6 +112,7 @@ export function settleCanonRole(
     );
   }
   const outcomes = new Map(input.map(({ threadId, outcome }) => [threadId, outcome]));
+  const markers = new Map(input.map((entry) => [entry.threadId, entry.markers ?? []]));
   const open = openCanonThreads(placement);
   const extra = extraOutcomes(placement, open, outcomes);
   const missing = open.filter((thread) => !outcomes.has(thread.id));
@@ -133,6 +135,7 @@ export function settleCanonRole(
     ...[...open, ...extra].map((thread) => ({
       id: `canon-role-${thread.id}`,
       text: outcomes.get(thread.id) ?? thread.text,
+      markers: markers.get(thread.id) ?? [],
     })),
     ...keptThreads(listed, relation).map((thread) => ({
       id: `canon-role-${thread.id}`,
@@ -146,13 +149,9 @@ export function settleCanonRole(
       return relation === "play" ? [{ id, text: `${name}照旧：${text}` }] : [];
     }),
   ];
-  draft.secrets.campaignSecrets.push(
-    ...facts.map((fact) => ({
-      ...fact,
-      relatedActorIds: [playerActorId],
-      revealState: "hidden" as const,
-    })),
-  );
+  for (const fact of facts) {
+    pushFact(draft, fact);
+  }
 }
 
 /** GM 材料里的称呼；从者带真名。 */

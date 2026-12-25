@@ -43,7 +43,7 @@ export function recordOffscreenEventTool(params: unknown): ToolResult {
         ...(result.publicMarkers.length === 0
           ? []
           : [`这些短语早已公开，不再拦截：${result.publicMarkers.join("、")}`]),
-        "主角不知道以上内容。commit_turn 的威胁、目标、记忆和 packet 的每个字段都会给玩家看到，只写主角此刻能看到、听到或被告知的表象。主角或其他 NPC 得知时用 disclose_offscreen_fact。",
+        "主角不知道以上内容。commit_turn 的威胁、目标、记忆和 packet 的每个字段都会给玩家看到，只写主角此刻能看到、听到或被告知的表象。主角或其他 NPC 得知时用 disclose_fact。",
       ].join("\n"),
   });
 }

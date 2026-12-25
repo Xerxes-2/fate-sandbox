@@ -180,7 +180,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
     },
     secrets: {
       actorStates: {},
-      campaignSecrets: [],
+      facts: [],
       secretEventLog: [],
       offscreenEventLog: [],
       scheduledEvents: [],
