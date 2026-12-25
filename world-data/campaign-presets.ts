@@ -312,7 +312,7 @@ export const CAMPAIGN_PRESETS = {
     timeline: "tsukihime-2000",
     openingMode: "selected",
     premise:
-      "世纪之交的三咲市，连续猞取事件流言四起，夜晚的街道不再安全。死徒、真祖与退魔世家的阴影在日常之下涌动；玩家身份与卷入方式由开局确认。日期是开局占位。",
+      "世纪之交的三咲市，连续猎奇事件流言四起，夜晚的街道不再安全。死徒、真祖与退魔世家的阴影在日常之下涌动；玩家身份与卷入方式由开局确认。日期是开局占位。",
     openingHooks: {
       human:
         "回三咲的末班公交上，窗外的月亮把整条河照成白的。下车时站台路灯灭了一盏——灯罩内侧沾了一片半干的黑色粘液。",
@@ -337,7 +337,7 @@ export const CAMPAIGN_PRESETS = {
     timeline: "tsukihime-2021",
     openingMode: "selected",
     premise:
-      "现代都市总谷，连续猞取事件登上新闻，城市的夜被戏称为「吸血鬼出没」。重制版世界观：场景更都市化，代行者与埋葬机关的压力更近。玩家身份由开局确认；日期是开局占位。",
+      "现代都市总谷，连续猎奇事件登上新闻，城市的夜被戏称为「吸血鬼出没」。重制版世界观：场景更都市化，代行者与埋葬机关的压力更近。玩家身份由开局确认；日期是开局占位。",
     openingHooks: {
       human:
         "总谷市的地铁早高峰，手机推送了第三条「夜间袭击事件」。出站后人行道上有一小片被围起来的深色痕迹，清洁车已经到了但迟迟不动手。",
@@ -427,7 +427,7 @@ export const CAMPAIGN_PRESETS = {
     location: {
       region: "东京",
       site: "新宿区",
-      detail: "�的舞伎町外围·街路",
+      detail: "歌舞伎町外围·街路",
       boundary: "normal",
     },
     situation: "investigation",
