@@ -46,6 +46,13 @@ async function play(game: Game, text: string): Promise<GameView> {
   return game.view();
 }
 
+async function playOpening(game: Game): Promise<GameView> {
+  await game.saveOpening({ presetId: "fsf_2008_snowfield", roleId: "servant" });
+  await game.start();
+  await game.waitForIdle();
+  return game.view();
+}
+
 function statusPanel(view: GameView): string {
   return view.panels.find((panel) => panel.id === "status")?.markdown ?? "";
 }
@@ -65,12 +72,12 @@ void test("a turn settles through tools, renders prose, and exposes only player-
   const { game, warnings } = await openFauxGame(faux);
   faux.script.settlement.push(initializeServant(), submitPacket());
 
-  const view = await play(game, "/skill:start-game 从者开局");
+  const view = await playOpening(game);
 
   assert.deepEqual(warnings, []);
   assert.equal(view.status.kind, "idle");
   assert.equal(view.turns.length, 1);
-  assert.equal(view.turns[0]?.playerInput, "/skill:start-game 从者开局");
+  assert.match(view.turns[0]?.playerInput ?? "", /^\/skill:start-game 世界线：[^]*身份：从者$/u);
   assert.equal(view.turns[0]?.delivery?.kind, "rendered");
   assert.equal(view.turns[0]?.delivery?.text, LONG_PROSE);
   assert.deepEqual(view.turns[0]?.delivery?.resolvedChanges, ["你停在街灯下"]);
@@ -130,7 +137,7 @@ void test("the GM can search prose the player has read, but not prose from a rew
 
   faux.script.settlement.push(initializeServant(), submitPacket());
   faux.script.render.push(fauxAssistantMessage(`老板娘的左眼是灰色的。${filler}`));
-  await play(game, "/skill:start-game 从者开局");
+  await playOpening(game);
   faux.script.settlement.push(submitPacket());
   faux.script.render.push(fauxAssistantMessage(`柜台上放着一只怀表。${filler}`));
   const second = (await play(game, "看柜台")).turns[1];
@@ -168,7 +175,7 @@ void test("the GM can read a reference wiki, and the page never reaches the brow
     initializeServant(),
     submitPacket(),
   );
-  const view = await play(game, "/skill:start-game 从者开局");
+  const view = await playOpening(game);
   assert.equal(view.status.kind, "idle");
   assert.match(lastSettlement(faux), /左右两侧扎着黑色缎带/u);
   assert.match(lastSettlement(faux), /测试没有提供资料站/u);
@@ -189,7 +196,7 @@ void test("the opening thinks longer than later turns, including after rewinding
         .map((request) => request.reasoning),
     );
   faux.script.settlement.push(initializeServant(), submitPacket());
-  const opening = await play(game, "/skill:start-game 从者开局");
+  const opening = await playOpening(game);
   assert.deepEqual(levels(), new Set(["high"]));
 
   faux.script.settlement.push(submitPacket());
@@ -200,7 +207,7 @@ void test("the opening thinks longer than later turns, including after rewinding
   assert.ok(inputId !== undefined);
   await game.rewind(inputId);
   faux.script.settlement.push(initializeServant(), submitPacket());
-  await play(game, "/skill:start-game 从者开局");
+  await playOpening(game);
   assert.deepEqual(levels(), new Set(["high"]));
   await game.close();
 });
@@ -791,9 +798,9 @@ void test("a game in progress refuses a second opening", async () => {
   const faux = createFauxModels();
   const { game } = await openFauxGame(faux, new MemoryStorage());
   faux.script.settlement.push(initializeServant(), submitPacket());
-  const opening = await play(game, "/skill:start-game 从者开局");
+  const opening = await playOpening(game);
 
-  await assert.rejects(game.submit("/skill:start-game 重来"), /已经开始了/u);
+  await assert.rejects(game.start(), /已经开始了/u);
   assert.equal((await game.view()).turns.length, opening.turns.length);
   await game.close();
 });

@@ -11,7 +11,7 @@
 核心组成：
 
 - `prompts/`：GM prompt 模块，按 pass 分目录：`settlement/`（system、principles、world-context、input-guide、tool-policy、hard-rules、direction-contract、final-check）、`render/`（system、protocol、style-rules、output-contract）、`setup/`（开局助手的 system）。`user/` 不进 git，只放本地正文检查规则 `prose-lint.json`。
-- `skills/start-game/`：新游戏初始化流程机。只负责新游戏/重新开始/创建角色，不负责续局或修档。
+- `skills/start-game/`：新游戏初始化流程机，`SKILL.md` 是通用规则，`human.md` / `servant.md` 按主角身份二选一。只负责新游戏/重新开始/创建角色，不负责续局或修档。
 - `engine/core/`：确定性领域引擎。state、scene、actor、servant、economy、memory、secret、offscreen 等逻辑在这里落地。
 - `tools/`：GM 领域事件工具。工具不是状态栏更新器，而是 GM 改变世界的接口。
 - `world-data/`：型月世界数据、lookup 数据、campaign preset、timeline contract。
@@ -201,7 +201,7 @@ type SceneResult =
 
 不了解 Fate 的玩家可以玩，但必须从普通人/穿越者/低知识边界进入。
 
-- `/skill:start-game` 中，用户说“第一次玩”“不了解 Fate”“随便来”时默认新手模式。
+- 开局表勾选了新手模式，或玩家写明第一次玩、不了解 Fate 时启用。
 - 新手模式不把术语知识当解谜前提；危险不能来自玩家不知道“御主/令咒/真名/宝具”等专有名词。
 - 专有名词首次影响行动时，只给一句与下一步选择相关的场内解释；禁止百科式灌输。
 - 不建议新人第一次直接进入复杂 FSF 多阵营中心或从者开局，除非用户明确要求。
@@ -259,7 +259,7 @@ tools/                 # 工具定义与注册
   lookup/              # 世界数据查询工具
 
 prompts/                # GM prompt 分层模块
-skills/                # 玩家可调用技能，如 start-game
+skills/start-game/     # 开局规则
 host/                  # pi-durable 宿主、后台任务、HTTP 服务
 web/                   # 浏览器 UI（独立 tsconfig，DOM lib）
 scripts/               # 打包/发布脚本
@@ -497,8 +497,8 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 
 ## 修改提示词 / 数据 / 引擎时的规则
 
-- **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进原则在 `principles.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`。顺序写在 `engine/prompt-assembly/injection.ts`。固定规则都进 system prompt，每次请求末尾只放随回合变化的 state 投影和几行 `final-check.md`；不要往末尾加固定规则。投影出错必须抛出，不得换成一句提示继续结算。
-- **改 `/skill:start-game`** → 它只处理新游戏/重新开始/创建角色，一轮内完成初始化和开场。选项由 Web 表单收集，字段只在 `engine/core/campaign/opening-fields.ts` 声明（类型、可见范围、是否记进幕后账本），各世界线的身份与专属选项在 `world-data/opening-scenarios.ts`；校验、网页控件和 GM 材料都由声明得出，不要另写。写入 state 的规则在 `engine/core/campaign/opening-sheet.ts`，原作人物的着落由 `engine/core/campaign/canon-role.ts` 逐条核对：`world-data/canon-roles.ts` 里的人照清单，玩家另写的人由玩家或 GM 列出，缺一条都不能开局。改字段时同步 skill 阶段 2 的表格。必须保持public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
+- **改 GM prompt** → 保持模块分工：`settlement/system.md` 与 `render/system.md` 只放身份与最高契约；世界边界在 `world-context.md`；硬规则在 `hard-rules.md`；工具路由在 `tool-policy.md`；剧情推进原则在 `principles.md`；渲染在 `render/protocol.md`；输入解释在 `input-guide.md`；输出格式在 `output-contract.md`；怎么写对白、感情和时间经过属于渲染器，结算规则只管事情会不会发生。顺序写在 `engine/prompt-assembly/injection.ts`。固定规则都进 system prompt，每次请求末尾只放随回合变化的 state 投影和几行 `final-check.md`；不要往末尾加固定规则。投影出错必须抛出，不得换成一句提示继续结算。
+- **改开局规则（`skills/start-game/`）** → 它只处理新游戏/重新开始/创建角色，一轮内完成初始化和开场。选项由 Web 表单收集，字段只在 `engine/core/campaign/opening-fields.ts` 声明（类型、可见范围、是否记进幕后账本），各世界线的身份与专属选项在 `world-data/opening-scenarios.ts`；校验、网页控件和 GM 材料都由声明得出，不要另写。写入 state 的规则在 `engine/core/campaign/opening-sheet.ts`，原作人物的着落由 `engine/core/campaign/canon-role.ts` 逐条核对：`world-data/canon-roles.ts` 里的人照清单，玩家另写的人由玩家或 GM 列出，缺一条都不能开局。改字段时同步 `SKILL.md` 里「读取选择」的表格。只属于某条世界线的规矩写进 `world-data/campaign-presets.ts` 的 `openingNotes`，不要写进通用规则；消息由 `openingMessage` 拼出，只带这一局用得上的部分。必须保持public/secrets/player knowledge 分层、protagonist 从者真名防泄露、新手模式。
 - **改开局助手** → 它只能查设定（本地和资料站）和改表，碰不到 Game State，也不能开始游戏；对话存在 `OpeningChatDoc`，结算、渲染和导演都不得读取。玩家发来的图片另存在 `OpeningImageDoc`，同样只给助手看，网页只收编号。网页和助手都按字段路径提交改动，规则在 `engine/core/campaign/opening-edits.ts`：玩家写过的字段只能变成建议，不合格的取值退回给模型。对话流程在 `host/opening-desk.ts`，规则文本在 `prompts/setup/system.md`，字段说明由声明生成。
 - **新增工具** → 在 `tools/registry.ts` 注册；description 写成紧凑的「一行用途 + 使用边界 bullet + 禁区 bullet」，避免「必须调用场景/严禁行为」长清单诱导模型过度推理。工具应是领域事件，不是状态栏 setter。不要在当前工具契约里提旧字段、旧 kind 或旧入口。
 - **模型常犯错** → 先写回归测试或 JSONL 统计复现，再加工具拒绝/领域 invariant/schema 约束/迁移。不要只补 prompt。

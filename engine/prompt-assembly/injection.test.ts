@@ -15,14 +15,12 @@ interface UserMessage {
   timestamp: number;
 }
 
-void test("buildSettlementSystemPrompt keeps skills without the coding-agent identity", () => {
+void test("buildSettlementSystemPrompt has no coding-agent identity", () => {
   const systemPrompt = buildSettlementSystemPrompt();
 
   assert.match(systemPrompt, /Type-Moon \(Fate\) directed-narrative/);
   assert.match(systemPrompt, /settlement director/);
   assert.match(systemPrompt, /submit_direction_packet/);
-  assert.match(systemPrompt, /- start-game：/);
-  assert.match(systemPrompt, /先用 read_skill 读取全文/);
   assert.doesNotMatch(systemPrompt, /expert coding assistant|Available tools:|Pi documentation/);
   assert.doesNotMatch(systemPrompt, /narrator \(GM\)/u);
   assert.doesNotMatch(systemPrompt, /Internal Check Module|Final Output Contract/);
@@ -39,7 +37,6 @@ void test("buildSettlementSystemPrompt carries every fixed rule and no render ru
     "tool_policy",
     "hard_rules",
     "direction_contract",
-    "skills",
   ]);
 });
 
@@ -62,7 +59,7 @@ void test("isCompleteSettlementRequest needs both the fixed rules and the turn i
 
 void test("injectSettlementContext omits runtime projections before state initialization", () => {
   resetState();
-  const messages: UserMessage[] = [createUserMessage("/skill:start-game")];
+  const messages: UserMessage[] = [createUserMessage("开局")];
 
   const injected = injectSettlementContext<UserMessage>(messages, {
     hasInitializedState: false,

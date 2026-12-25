@@ -5,7 +5,6 @@ import { overrideLockedFactToolDefinition } from "./debug/override-locked-fact.t
 import { resetStateToolDefinition } from "./debug/reset-state.ts";
 import { readCanonWikiToolDefinition, searchCanonWikiToolDefinition } from "./lookup/canon-wiki.ts";
 import { lookupToolDefinition } from "./lookup/lookup.ts";
-import { readSkillToolDefinition } from "./lookup/read-skill.ts";
 import { searchProseToolDefinition } from "./lookup/search-prose.ts";
 import { commitTurnToolDefinition } from "./settlement/commit-turn.ts";
 import { configureCampaignToolDefinition } from "./settlement/configure-campaign.ts";
@@ -56,7 +55,6 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   searchCanonWikiToolDefinition,
   readCanonWikiToolDefinition,
   searchProseToolDefinition,
-  readSkillToolDefinition,
 ];
 
 /**

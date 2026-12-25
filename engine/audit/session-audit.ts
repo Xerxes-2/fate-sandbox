@@ -55,7 +55,6 @@ const READ_ONLY_TOOLS = new Set([
   "lookup",
   "search_canon_wiki",
   "read_canon_wiki",
-  "read_skill",
   "search_prose",
   "get_state_schema",
 ]);

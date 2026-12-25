@@ -10,7 +10,6 @@ import { buildGmBrief } from "../core/state/public-projection.ts";
 import { getBackstageResults, getPublicState, getState } from "../core/state/state-store.ts";
 import { isRecord } from "../core/utils/typebox-validation.ts";
 import { isSettlementReminder } from "./settlement-reminder.ts";
-import { formatSkillCatalog, loadSkills } from "./skill-library.ts";
 
 export interface TextMessage {
   role: "user";
@@ -62,7 +61,6 @@ export function buildSettlementSystemPrompt(): string {
   return [
     readPromptFile("prompts/settlement/system.md").trim(),
     ...SETTLEMENT_RULES.map(formatRule),
-    wrapInTag("skills", formatSkillCatalog(loadSkills())),
   ].join("\n\n");
 }
 

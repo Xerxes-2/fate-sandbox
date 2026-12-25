@@ -7,9 +7,13 @@ import {
   parseOpeningDraft,
   sealOpeningSheet,
 } from "../core/campaign/opening-sheet.ts";
-import { openingBriefing, openingInvocation, openingOptions } from "./opening-request.ts";
+import {
+  openingBriefing,
+  openingInvocation,
+  openingMessage,
+  openingOptions,
+} from "./opening-request.ts";
 import { parseSkillInvocation } from "./skill-invocation.ts";
-import { expandSkillInvocation } from "./skill-library.ts";
 
 const seal = (draft: object): OpeningSheet => sealOpeningSheet(parseOpeningDraft(draft));
 const visible = (sheet: OpeningSheet): string => openingInvocation(sheet).argumentsText ?? "";
@@ -122,10 +126,26 @@ void test("the canon character reaches only the GM", () => {
   assert.match(visible(sheet), /性别：男/u);
   assert.doesNotMatch(visible(sheet), /英灵卫宫/u);
 
-  const message = expandSkillInvocation(invocation, openingBriefing(sheet));
+  const message = openingMessage(sheet);
   assert.match(message, /真名：.*英灵卫宫/u);
   assert.doesNotMatch(openingBriefing(sheet), /两仪式/u);
   assert.deepEqual(parseSkillInvocation(message), invocation);
+});
+
+void test("the opening message carries only the rules this game needs", () => {
+  const seraph = openingMessage(seal({ presetId: "extra_2032_seraph", roleId: "servant" }));
+  assert.match(seraph, /主角的初始化：从者/u);
+  assert.match(seraph, /月之圣杯战争预选/u);
+  assert.doesNotMatch(seraph, /主角的初始化：人类|八骑体制|大圣杯迷宫/u);
+
+  const fuyuki = openingMessage(seal({}));
+  assert.match(fuyuki, /主角的初始化：人类/u);
+  assert.doesNotMatch(fuyuki, /主角的初始化：从者|本世界线的注意事项\n/u);
+});
+
+void test("worldline notes never reach the opening form", () => {
+  const options = JSON.stringify(openingOptions());
+  assert.doesNotMatch(options, /openingNotes|月之圣杯战争预选/u);
 });
 
 void test("a character outside the vetted list asks the GM to research the ties", () => {

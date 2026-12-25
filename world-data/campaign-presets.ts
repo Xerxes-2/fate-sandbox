@@ -33,6 +33,8 @@ export interface CampaignPreset {
   openingMode: OpeningMode;
   premise: string;
   openingHooks?: OpeningHooks;
+  /** 这条世界线开局时要守的规矩，只发给 GM；含剧透，不得进网页的选项。 */
+  openingNotes?: readonly string[];
   activeRuleSetIds: RuleSetId[];
   timezone: TimeZoneId;
   startedAt: string;
@@ -45,6 +47,19 @@ export interface CampaignPreset {
     startingFunds: number;
   };
 }
+
+const NO_GRAIL_WAR_NOTES = [
+  "没有令咒、从者、七骑规则；不要把圣杯战争结构带入。",
+  "战斗仍用 resolve_combat_exchange，但对手是死徒/鬼种/魔术师/怪异，不是 Servant 阶位对决。",
+  "原作主角线是否已发生/正在发生由玩家的选择决定，不要默认玩家替代原作主角。",
+] as const;
+
+const TOKYO_WAR_NOTES = [
+  "东京圣杯战争是八骑体制，不要把冬木七骑结构直接套用。",
+  "蒼銀（第一次）和 OVA（第二次）共用 `prototype` 时间线但年代不同。",
+  "不要默认「兽」必然觉醒或爱歌必然以特定形态回归。",
+  "不要混用 FSN/FZ 角色关系到 Prototype 世界线。",
+] as const;
 
 export const CAMPAIGN_PRESETS = {
   fsn_2004_fuyuki: {
@@ -88,6 +103,11 @@ export const CAMPAIGN_PRESETS = {
       human:
         "斯诺菲尔德市警署接到第三通失踪报告的那个早上，警车的无线电里混进了不属于任何频道的低频杂音。",
     },
+    openingNotes: [
+      "FSF preset 只是提供斯诺菲尔德战争结构。",
+      "不要强制原作理查一世行动覆盖玩家从者。",
+      "不要强制后续原作事件自动发生。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "America/Denver",
     startedAt: "2008-06-03T03:00:00.000Z",
@@ -116,6 +136,15 @@ export const CAMPAIGN_PRESETS = {
       human:
         "早晨的月海原学园，上课铃刚响，走廊里的学生说着和昨天一模一样的话。这是预选第四天，也是最后一天，多数人不知道这里不是真的学校；指明从某一轮开始时，换成二楼布告栏前，几名御主正盯着新贴出的对战表。",
     },
+    openingNotes: [
+      "没有写「从哪里开始」，或写了预选时，先用 `lookup` 查「月之圣杯战争预选」，从第四天早晨虚假的学园日常开场。这时御主还没有令咒和从者：不写 `roles` 的 master，不登记从者，也不向玩家说破；玩家写明的令咒、从者和记忆状况，留到契约成立时兑现。",
+      "召唤的时点照该条目的次序：人偶战败、被宣布落选、仍不放弃 → 从者现身 → 应答后令咒浮现 → 从者打倒敌方人偶 → 昏倒。开场那一轮不要写到这里。",
+      "主角是从者时，开场就在从者现身的那一刻：初始化后先把场景地点改到通路尽头的大厅；登记的御主此时还没有令咒，等对方应答、契约成立时用 `change-contract` 写入，并带 `newCommandSpells: 3`。",
+      "写了从第几轮开始时，主角已有令咒和从者，对手按「月之圣杯战争七回战结构」排，从对战表公布写起。",
+      "EXTRA preset 只是提供 Moon Cell / SE.RA.PH 月之圣杯战争结构。",
+      "玩家选御主又没写姓名时，主角就叫岸波白野，引擎会写进参数；玩家选从者又没写御主是谁时，御主就是岸波白野。Servant、记忆缺损程度和回合位置仍由玩家的选择决定。",
+      "不要把冬木七骑规则、Fate/EXTRA CCC、FGO SE.RA.PH 或 EXTELLA 后续设定自动混入。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "moon-cell-seraph"],
     timezone: "UTC",
     startedAt: "2032-01-01T08:00:00.000Z",
@@ -144,6 +173,14 @@ export const CAMPAIGN_PRESETS = {
       human:
         "从异变之前开始时：月海原学园的午后，走廊里和平常一样吵闹，直到尽头的学生一个接一个被黑影吞掉，没有人来得及喊出声。从旧校舍醒来或进入迷宫开始时：你在一栋陈旧的木造校舍里，身边是同样被卷来的学生和御主，谁也说不清怎么回去；窗外立着一棵巨大的樱树。",
     },
+    openingNotes: [
+      "没有写「从哪里开始」，或写了异变之前时，先用 `lookup` 查「月之里侧事件开端」，从保健室救樱开场。御主已有令咒和从者，但从者要到主角回应那个声音时才现身，在此之前不要让从者在场；也不向玩家说破即将发生的异变。",
+      "写了在旧校舍醒来或进入迷宫时，初始化后先把场景地点改到月之裏側的旧校舍或樱树前，从者在场。",
+      "CCC preset 是 Moon Cell 月之裏側 / 旧校舍 / Sakura Labyrinth 异常结构，不是普通 128 人 tournament。",
+      "玩家没写御主的姓名时，御主就叫岸波白野；不要默认已选择尼禄、无铭、玉藻前或吉尔伽美什。",
+      "不要把 CCC FoxTail、FGO SE.RA.PH、EXTELLA 或后续 Sakura Five 设定自动混入。",
+      "eros / 情念主题必须服务隐私、记忆、欲望、控制和选择代价；不要写成无意义卖肉。",
+    ],
     activeRuleSetIds: [
       "fate-worldview-filter",
       "fate-rank-combat",
@@ -255,6 +292,7 @@ export const CAMPAIGN_PRESETS = {
       human:
         "时钟塔的走廊比外面冷三度。公告栏上又多了一张失踪启事——这个月第四张了。二世教室的门半开着，里面传来讲义的声音。",
     },
+    openingNotes: NO_GRAIL_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Europe/London",
     startedAt: "2003-10-13T08:00:00.000Z",
@@ -279,6 +317,7 @@ export const CAMPAIGN_PRESETS = {
       human:
         "回三咲的末班公交上，窗外的月亮把整条河照成白的。下车时站台路灯灭了一盏——灯罩内侧沾了一片半干的黑色粘液。",
     },
+    openingNotes: NO_GRAIL_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2000-10-16T07:30:00.000Z",
@@ -303,6 +342,7 @@ export const CAMPAIGN_PRESETS = {
       human:
         "总谷市的地铁早高峰，手机推送了第三条「夜间袭击事件」。出站后人行道上有一小片被围起来的深色痕迹，清洁车已经到了但迟迟不动手。",
     },
+    openingNotes: NO_GRAIL_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2021-10-18T07:30:00.000Z",
@@ -327,6 +367,7 @@ export const CAMPAIGN_PRESETS = {
       human:
         "伽蓝堂事务所的门铃响了。橙子正用小刀削木偶的手指，头也没抬说「请进」。桌上有一份晨报，角落的标题是「观布子高楼坠落事件·第五例」。",
     },
+    openingNotes: NO_GRAIL_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1998-09-14T10:00:00.000Z",
@@ -351,6 +392,7 @@ export const CAMPAIGN_PRESETS = {
       human:
         "山坡上的洋馆在十二月的雾里只剩一个轮廓。按了三次门铃没人应，但二楼的窗户亮着光。推门进去的时候闻到了烤面包的味道和一股极淡的焦糊气。",
     },
+    openingNotes: NO_GRAIL_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1989-12-04T09:00:00.000Z",
@@ -377,6 +419,7 @@ export const CAMPAIGN_PRESETS = {
       servant:
         "灵基凝聚在东京的某条后巷；八骑——比通常多一骑。夜风带着现代都市的废气和另一个从者的残留魔力。",
     },
+    openingNotes: TOKYO_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1991-02-14T09:00:00.000Z",
@@ -405,6 +448,7 @@ export const CAMPAIGN_PRESETS = {
       human:
         "东京某区的便利店夜班，监控画面里有一帧：两个人形从三号楼天台跳到五号楼，中间隔了十二米的车道。",
     },
+    openingNotes: TOKYO_WAR_NOTES,
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1999-03-01T09:00:00.000Z",
@@ -433,6 +477,11 @@ export const CAMPAIGN_PRESETS = {
       human:
         "江户街头的早市还没收摊，两国桥方向传来一声闷响，水花澆过桥栏。鱼贩抬头看了一眼，说今天是第三回了。",
     },
+    openingNotes: [
+      "江户「盈月之仪」不是冬木圣杯战争的照搬；仪式基盘、参赛规则、游离从者都有差异。",
+      "术式、魔术基盘与物资获取应符合 1651 年江户的时代感，不要搬入现代体系。",
+      "currency=`custom`，单位为「文」，经济规模与现代日圆不可直接换算。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1651-06-15T06:00:00.000Z",
@@ -461,6 +510,11 @@ export const CAMPAIGN_PRESETS = {
       human:
         "空袭结束后的黎明，废墟里的砖堆下露出一小截金属棱角，凉的，没有被火烤过的痕迹。周围的砖头全烧红了，只有这块冷得扳手。",
     },
+    openingNotes: [
+      "1945 年帝都战时环境：空袭、物资统制、灯火管制是常态，不是背景装饰。",
+      "军部介入改变了御主招募与从者运用方式，不要套用冬木式私人决斗。",
+      "赤城奏丈的穿越机制不应被玩家自由复用。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1945-03-10T06:00:00.000Z",
@@ -485,6 +539,11 @@ export const CAMPAIGN_PRESETS = {
       custom:
         "放学后的穗群原学园，伊莉雅的书包拉链卡住了——然后一根银色的棒状物从天上掉下来，直直插在操场中央。红宝石的声音从里面传出来。",
     },
+    openingNotes: [
+      "本世界线没有正式圣杯战争；核心机制是职阶卡回收与魔法少女变身。",
+      "基调以轻松日常为基底，严肃度应渐进上升，不要开局即黑暗。",
+      "不要过早揭示美游身世或平行世界真相。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-09-01T07:00:00.000Z",
@@ -509,6 +568,11 @@ export const CAMPAIGN_PRESETS = {
       custom:
         "Ahnenerbe 咖啡厅的门铃响了第 147 次。Saber 跟 Arcueid 一人捏着蛋糕盘子的一边僵在那里，Lancer 趴在地上，今天第二回了。",
     },
+    openingNotes: [
+      "纯喜剧模式。`activeRuleSetIds` 只有 `custom`，没有战斗/经济严肃规则。",
+      "不得产生真正的角色死亡或不可逆伤害。",
+      "跨作品角色可以自由互动，不需要世界观逻辑解释。",
+    ],
     activeRuleSetIds: ["custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-01-01T10:00:00.000Z",
@@ -535,6 +599,12 @@ export const CAMPAIGN_PRESETS = {
       human:
         "探索队的通讯水晶在三小时前碎了，最后一个同伴的喊声也消失了很久。手电筒照在石壁上，石头泛着不该有的蓝色。拐角后面传来四足踏水的声音，节奏很慢，在靠近。",
     },
+    openingNotes: [
+      "迷宫是封闭空间，不要写成开放世界；出口获得应是剧情目标。",
+      "从者宝具受迷宫环境和魔力限制，不要允许无限制使用。",
+      "资源管理（魔力、食物、治疗）是核心压力源。",
+      "Labyrinth 的 Saber / 诺玛 / 沙条爱歌开局是 canon-sensitive：Saber 的严格召唤者、爱歌憑依时点、实际御主、外部可见外貌、自我镜像外貌、名字公开程度、Prototype 危险性是否被其他从者理解，都必须在开场前查清。不要只凭“爱歌憑依诺玛”一句摘要开局。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-02-01T00:00:00.000Z",
@@ -559,6 +629,9 @@ export const CAMPAIGN_PRESETS = {
       custom:
         "开局问答确认年代、城市、圣杯战争是否存在及其规模、主角类型和起始地点后，再生成具体入口锚点。",
     },
+    openingNotes: [
+      "时间、地点、货币都是占位；初始化时用 `campaign.title` 和 `campaign.premise` 填入玩家的世界设定。",
+    ],
     activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "UTC",
     startedAt: "2000-01-01T00:00:00.000Z",

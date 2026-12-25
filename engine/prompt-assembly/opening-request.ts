@@ -1,5 +1,3 @@
-import type { SkillInvocation } from "./skill-invocation.ts";
-
 import { CAMPAIGN_PRESETS, getCampaignPreset } from "../../world-data/campaign-presets.ts";
 import { OPENING_SCENARIOS, type OpeningScenario } from "../../world-data/opening-scenarios.ts";
 import { canonRolesOf } from "../core/campaign/canon-role.ts";
@@ -20,6 +18,8 @@ import {
 } from "../core/campaign/opening-sheet.ts";
 import { isoToLocalTime } from "../core/utils/date-time.ts";
 import { chosenCanonRoleBriefing, openSeatBriefing } from "./canon-role-briefing.ts";
+import { readPromptFile } from "./injection.ts";
+import { expandSkillInvocation, type SkillInvocation } from "./skill-invocation.ts";
 
 interface OpeningOption {
   id: string;
@@ -85,6 +85,25 @@ export function openingInvocation(sheet: OpeningSheet): SkillInvocation {
   return { name: "start-game", argumentsText: lines.join("\n") };
 }
 
+/** 开局时提交给结算器的整条消息，规则只带这一局用得上的部分。 */
+export function openingMessage(sheet: OpeningSheet): string {
+  const recipe = sheet.role.kind === "servant" ? "servant" : "human";
+  const rules = [
+    readPromptFile("skills/start-game/SKILL.md").trim(),
+    readPromptFile(`skills/start-game/${recipe}.md`).trim(),
+    worldlineNotes(sheet),
+    openingBriefing(sheet),
+  ].filter((text) => text !== "");
+  return expandSkillInvocation(openingInvocation(sheet), rules.join("\n\n"));
+}
+
+function worldlineNotes({ presetId }: OpeningSheet): string {
+  const notes = getCampaignPreset(presetId).openingNotes ?? [];
+  return notes.length === 0
+    ? ""
+    : ["## 本世界线的注意事项", "", ...notes.map((note) => `- ${note}`)].join("\n");
+}
+
 /** 随开局规则交给 GM 的材料；含剧透，不进玩家输入。 */
 export function openingBriefing(sheet: OpeningSheet): string {
   return [privateSheetBriefing(sheet), canonBriefing(sheet)]
@@ -107,7 +126,7 @@ function privateSheetBriefing(sheet: OpeningSheet): string {
         "",
         ...lines.map((line) => `- ${line}`),
         "",
-        "主角的真名、宝具、技能和参数由引擎写入，不用再登记。列出的人物要在阶段 4 的 C 步全部登记，写了「想要什么」的照此填 `agenda`；标明在场的，开场就在场。",
+        "主角的真名、宝具、技能和参数由引擎写入，不用再登记。列出的人物要在「登记人物」一步全部登记，写了「想要什么」的照此填 `agenda`；标明在场的，开场就在场。",
       ].join("\n");
 }
 

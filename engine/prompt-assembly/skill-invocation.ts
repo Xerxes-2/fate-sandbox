@@ -28,6 +28,13 @@ export function parseSkillInvocation(text: string): SkillInvocation | undefined 
       };
 }
 
+/** 提交给结算器的消息：规则全文加玩家的参数。玩家界面和渲染器都只读参数，看不到规则。 */
+export function expandSkillInvocation(invocation: SkillInvocation, rules: string): string {
+  const { name, argumentsText } = invocation;
+  const expanded = `<skill name="${name}" location="skills/${name}/SKILL.md">\n${rules}${SKILL_CLOSING}`;
+  return argumentsText === undefined ? expanded : `${expanded}\n\n${argumentsText}`;
+}
+
 export function formatSkillPlayerInput(invocation: SkillInvocation): string {
   return invocation.argumentsText === undefined
     ? `/skill:${invocation.name}`

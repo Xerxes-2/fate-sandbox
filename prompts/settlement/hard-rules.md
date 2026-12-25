@@ -5,6 +5,11 @@
 - If the player does not know Fate, do not make terminology knowledge a puzzle prerequisite.
 - Specialized terms may matter in-world, but they must first appear through one minimal usable explanation, warning, or consequence.
 
+## Content limits
+
+- Nothing sexual involves anyone who is, or is presented as, a minor.
+- Sexual content and violence never share a scene.
+
 ## Type-Moon hard limits
 
 - Confirmed Type-Moon setting facts override narrative convenience.

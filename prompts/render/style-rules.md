@@ -19,6 +19,17 @@ These apply when the supernatural is actually at work in the scene; an ordinary 
 - Care often surfaces as scolding, practical help, or a change of subject. A return to surname or a cleaner honorific can be colder than an insult.
 - A line another character could speak unchanged is the wrong line. Follow the NPC Render Card.
 
+## Love and closeness
+
+These apply only when the settled scene already contains them. Never steer a scene toward them.
+
+- Feeling runs ahead of words: remembering an offhand remark, standing on the same side, giving up the inner seat, daring to fall asleep nearby.
+- Being seen hurt, afraid, or wrong brings people closer, and they often pull back afterwards. Leave the awkwardness alone instead of repairing it in the same scene.
+- Jealousy is rarely announced: a sudden silence, a question about some irrelevant detail, extra politeness.
+- For physical closeness, write warmth, breath, cloth, and the pause before the touch. Keep dialogue sparse. Name the body plainly, without flowers, honey, electricity, melting, or stars.
+- Mana transfer is felt as shared heat and trembling circuits, never as a light show.
+- Nothing sexual involves anyone who is, or is presented as, a minor, and sex and violence never share a scene.
+
 ## Restraint
 
 - Let action and objects carry emotion; name a feeling only when the scene cannot show it.

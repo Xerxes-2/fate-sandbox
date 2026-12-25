@@ -65,7 +65,7 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     "初始化新游戏 Game State 的单入口 recipe：重置 state、配置 campaign、写 protagonist、设在场 actor、必要时配 protagonist 从者隐藏真名。\n\n" +
     "【使用边界】\n" +
     "- 玩家在开局表里写明的内容由引擎直接写入，参数里与之不同的值不生效\n" +
-    "- /skill:start-game 已定好时间线/主角身份/开场，进正式剧情前一次性建立可运行 state\n" +
+    "- 只在开局时用，进正式剧情前一次性建立可运行 state\n" +
     "- protagonist 是从者/非人现界者且真名/宝具尚未公开\n\n" +
     "禁区：\n" +
     "- 用它续局、修档或剧情中重置后果\n" +
