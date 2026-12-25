@@ -20,9 +20,7 @@ export function configureCampaign(
   const preset = getCampaignPreset(input.presetId);
   const title = input.title ?? preset.title;
   const timeline = input.timeline ?? preset.timeline;
-  const openingMode = input.openingMode ?? preset.openingMode;
   const premise = input.premise ?? preset.premise;
-  const activeRuleSetIds = input.activeRuleSetIds ?? preset.activeRuleSetIds;
   const timezone = input.timezone ?? preset.timezone;
   const startedAt = normalizeIsoInstant(input.startedAt ?? preset.startedAt, "startedAt");
   const currentAt = normalizeIsoInstant(
@@ -37,9 +35,7 @@ export function configureCampaign(
   draft.public.campaign = {
     title,
     timeline,
-    openingMode,
     premise,
-    activeRuleSetIds,
   };
   draft.public.clock.startedAt = startedAt;
   draft.public.clock.currentAt = currentAt;

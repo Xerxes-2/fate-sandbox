@@ -18,17 +18,6 @@ export function stringEnumSchema<const T extends readonly string[]>(values: T) {
   return Type.Unsafe<T[number]>({ enum: [...values] });
 }
 
-export const RULE_SET_IDS = [
-  "fate-worldview-filter",
-  "fate-rank-combat",
-  "jpy-2004-economy",
-  "moon-cell-seraph",
-  "moon-cell-far-side",
-  "custom",
-] as const;
-export const RULE_SET_ID_SCHEMA = stringEnumSchema(RULE_SET_IDS);
-export type RuleSetId = Static<typeof RULE_SET_ID_SCHEMA>;
-
 export const TIMELINE_IDS = [
   "fz",
   "fsn",
@@ -65,10 +54,6 @@ export type TimeZoneId = Static<typeof TIMEZONE_ID_SCHEMA>;
 export const CURRENCY_CODES = ["JPY", "USD", "custom"] as const;
 export const CURRENCY_CODE_SCHEMA = stringEnumSchema(CURRENCY_CODES);
 export type CurrencyCode = Static<typeof CURRENCY_CODE_SCHEMA>;
-
-export const OPENING_MODES = ["random", "selected", "custom"] as const;
-export const OPENING_MODE_SCHEMA = stringEnumSchema(OPENING_MODES);
-export type OpeningMode = Static<typeof OPENING_MODE_SCHEMA>;
 
 export const BOUNDARY_KINDS = ["normal", "bounded-field", "reality-marble", "otherworld"] as const;
 export const BOUNDARY_KIND_SCHEMA = stringEnumSchema(BOUNDARY_KINDS);

@@ -18,7 +18,7 @@ const DELTAS_PER_CHECKPOINT = 50;
  */
 export const GameStateDoc = defineDoc<{ state: JsonObject | null }>({
   kind: "fate.game-state",
-  version: 4,
+  version: 5,
   scope: "conversation",
   history: "rewindable",
   fork: "asOf",

@@ -5,8 +5,6 @@ import { Compile } from "typebox/compile";
 
 import {
   CURRENCY_CODE_SCHEMA,
-  OPENING_MODE_SCHEMA,
-  RULE_SET_ID_SCHEMA,
   SITUATION_KIND_SCHEMA,
   TIMELINE_ID_SCHEMA,
   TIMEZONE_ID_SCHEMA,
@@ -23,9 +21,7 @@ export const CONFIGURE_CAMPAIGN_INPUT_SCHEMA = Type.Object({
   presetId: Type.String({ minLength: 1 }),
   title: Type.Optional(Type.String({ minLength: 1 })),
   timeline: Type.Optional(TIMELINE_ID_SCHEMA),
-  openingMode: Type.Optional(OPENING_MODE_SCHEMA),
   premise: Type.Optional(Type.String({ minLength: 1 })),
-  activeRuleSetIds: Type.Optional(Type.Array(RULE_SET_ID_SCHEMA)),
   timezone: Type.Optional(TIMEZONE_ID_SCHEMA),
   startedAt: Type.Optional(Type.String({ minLength: 1 })),
   currentAt: Type.Optional(Type.String({ minLength: 1 })),

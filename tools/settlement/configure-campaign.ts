@@ -55,9 +55,7 @@ export const configureCampaignToolDefinition: FateToolDefinition = {
     timeline: Type.Optional(
       Type.String({ description: "fsn / fsf / extra / extra-ccc / custom 等" }),
     ),
-    openingMode: Type.Optional(Type.String({ description: "random / selected / custom" })),
     premise: Type.Optional(Type.String()),
-    activeRuleSetIds: Type.Optional(Type.Array(Type.String())),
     timezone: Type.Optional(Type.String({ description: "Asia/Tokyo / America/Denver / UTC" })),
     startedAt: Type.Optional(Type.String({ description: "UTC ISO instant" })),
     currentAt: Type.Optional(Type.String({ description: "UTC ISO instant" })),

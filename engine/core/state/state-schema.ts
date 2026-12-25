@@ -38,13 +38,7 @@ import {
   NON_NEGATIVE_INTEGER_SCHEMA,
   nullable,
 } from "./schema-primitives.ts";
-import {
-  OPENING_MODE_SCHEMA,
-  RULE_SET_ID_SCHEMA,
-  stringEnumSchema,
-  TIMELINE_ID_SCHEMA,
-  TIMEZONE_ID_SCHEMA,
-} from "./state-enum-schemas.ts";
+import { stringEnumSchema, TIMELINE_ID_SCHEMA, TIMEZONE_ID_SCHEMA } from "./state-enum-schemas.ts";
 
 /**
  * State 反序列化边界 schema 的组合根：领域状态片段住在各自领域的
@@ -70,9 +64,7 @@ export const STATE_META_SCHEMA = Type.Object({
 export const CAMPAIGN_STATE_SCHEMA = Type.Object({
   title: NON_EMPTY_STRING_SCHEMA,
   timeline: TIMELINE_ID_SCHEMA,
-  openingMode: OPENING_MODE_SCHEMA,
   premise: NON_EMPTY_STRING_SCHEMA,
-  activeRuleSetIds: Type.Array(RULE_SET_ID_SCHEMA),
 });
 
 export const CLOCK_STATE_SCHEMA = Type.Object({

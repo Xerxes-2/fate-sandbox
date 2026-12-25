@@ -47,29 +47,6 @@ export function isoToLocalTime(isoTime: string, timezone: TimeZoneId): string {
     .toString({ smallestUnit: "minute" });
 }
 
-export function advanceIsoTime(isoTime: string, minutes: number): string {
-  return parseInstant(isoTime, "推进时间")
-    .add({ minutes })
-    .toString({ smallestUnit: "millisecond" });
-}
-
-export function diffMinutes(fromIso: string, toIso: string): number {
-  const from = parseInstant(fromIso, "起始时间");
-  const to = parseInstant(toIso, "结束时间");
-  const duration = from.until(to, { largestUnit: "minutes", smallestUnit: "minutes" });
-  return duration.minutes;
-}
-
-export function isDifferentGameDate(
-  beforeIso: string,
-  afterIso: string,
-  timezone: TimeZoneId = DEFAULT_TIME_ZONE,
-): boolean {
-  const beforeDate = toGamePlainDate(beforeIso, timezone);
-  const afterDate = toGamePlainDate(afterIso, timezone);
-  return !beforeDate.equals(afterDate);
-}
-
 export function formatHumanTime(
   isoTime: string,
   timezone: TimeZoneId = DEFAULT_TIME_ZONE,
@@ -108,10 +85,6 @@ function parseInstant(isoTime: string, fieldName: string): Temporal.Instant {
   } catch (error) {
     throw new Error(`无法解析${fieldName}: ${isoTime}`, { cause: error });
   }
-}
-
-function toGamePlainDate(isoTime: string, timezone: TimeZoneId): Temporal.PlainDate {
-  return parseInstant(isoTime, "游戏日期").toZonedDateTimeISO(timezone).toPlainDate();
 }
 
 function readDateTimePart(

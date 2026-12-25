@@ -1,8 +1,6 @@
 import type {
   CurrencyCode,
   LocationState,
-  OpeningMode,
-  RuleSetId,
   SituationKind,
   TimelineId,
   TimeZoneId,
@@ -30,12 +28,10 @@ export interface CampaignPreset {
   id: string;
   title: string;
   timeline: TimelineId;
-  openingMode: OpeningMode;
   premise: string;
   openingHooks?: OpeningHooks;
   /** 只在开局那一轮有用的规矩，只发给 GM；含剧透，不得进网页的选项。整局有效的写进 `world-rules.ts`。 */
   openingNotes?: readonly string[];
-  activeRuleSetIds: RuleSetId[];
   timezone: TimeZoneId;
   startedAt: string;
   currentAt: string;
@@ -57,7 +53,6 @@ export const CAMPAIGN_PRESETS = {
     id: "fsn_2004_fuyuki",
     title: "Fate/stay night 叙事",
     timeline: "fsn",
-    openingMode: "selected",
     premise: "2004 年冬木，圣杯战争即将开幕；玩家角色身份与卷入方式由开局确认。",
     openingHooks: {
       master:
@@ -66,7 +61,6 @@ export const CAMPAIGN_PRESETS = {
         "灵基凝聚的瞬间，召唤阵的蓝光打在地下室的水泥墙上；魔力供给细如游丝——面前的人类御主魔力量极低。",
       human: "放学后的冬木大桥，对岸新都方向冒着橘红色的烟柱，但晚间新闻只播了天气预报。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "jpy-2004-economy"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-01-30T07:00:00.000Z",
     currentAt: "2004-01-30T07:00:00.000Z",
@@ -83,7 +77,6 @@ export const CAMPAIGN_PRESETS = {
     id: "fsf_2008_snowfield",
     title: "Fate/strange Fake 叙事",
     timeline: "fsf",
-    openingMode: "selected",
     premise:
       "2008 年斯诺菲尔德，虚假圣杯战争与真实从者机制交叠；具体替换角色与阵营关系由开局确认。",
     openingHooks: {
@@ -94,7 +87,6 @@ export const CAMPAIGN_PRESETS = {
       human:
         "斯诺菲尔德市警署接到第三通失踪报告的那个早上，警车的无线电里混进了不属于任何频道的低频杂音。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "America/Denver",
     startedAt: "2008-06-03T03:00:00.000Z",
     currentAt: "2008-06-03T03:00:00.000Z",
@@ -111,7 +103,6 @@ export const CAMPAIGN_PRESETS = {
     id: "extra_2032_seraph",
     title: "Fate/EXTRA 叙事",
     timeline: "extra",
-    openingMode: "selected",
     premise:
       "2032 年，Moon Cell 内部的霊子虚构世界 SE.RA.PH 举行月之圣杯战争，舞台是月海原学园。御主与从者一对一淘汰，败者死亡。日期是开局占位。主角此刻知道多少，以剧情已经写到的为准，旁白不替主角说破。",
     openingHooks: {
@@ -129,7 +120,6 @@ export const CAMPAIGN_PRESETS = {
       "写了从第几轮开始时，主角已有令咒和从者，对手按「月之圣杯战争七回战结构」排，从对战表公布写起。",
       "玩家选御主又没写姓名时，主角就叫岸波白野，引擎会写进参数；玩家选从者又没写御主是谁时，御主就是岸波白野。Servant、记忆缺损程度和回合位置仍由玩家的选择决定。",
     ],
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "moon-cell-seraph"],
     timezone: "UTC",
     startedAt: "2032-01-01T08:00:00.000Z",
     currentAt: "2032-01-01T08:00:00.000Z",
@@ -146,7 +136,6 @@ export const CAMPAIGN_PRESETS = {
     id: "extra_ccc_2032_far_side",
     title: "Fate/EXTRA CCC 叙事",
     timeline: "extra-ccc",
-    openingMode: "selected",
     premise:
       "2032 年，月之圣杯战争期间，Moon Cell 发生致命异常，月海原学园的御主、从者与 NPC 被卷了进去。日期是开局占位。主角此刻知道多少，以剧情已经写到的为准，旁白不替主角说破。",
     openingHooks: {
@@ -161,12 +150,6 @@ export const CAMPAIGN_PRESETS = {
       "没有写「从哪里开始」，或写了异变之前时，先用 `lookup` 查「月之里侧事件开端」，从保健室救樱开场。御主已有令咒和从者，但从者要到主角回应那个声音时才现身，在此之前不要让从者在场；也不向玩家说破即将发生的异变。",
       "写了在旧校舍醒来或进入迷宫时，初始化后先把场景地点改到月之裏側的旧校舍或樱树前，从者在场。",
       "玩家没写御主的姓名时，御主就叫岸波白野；不要默认已选择尼禄、无铭、玉藻前或吉尔伽美什。",
-    ],
-    activeRuleSetIds: [
-      "fate-worldview-filter",
-      "fate-rank-combat",
-      "moon-cell-seraph",
-      "moon-cell-far-side",
     ],
     timezone: "UTC",
     startedAt: "2032-01-01T15:00:00.000Z",
@@ -184,7 +167,6 @@ export const CAMPAIGN_PRESETS = {
     id: "fz_1994_fuyuki",
     title: "Fate/Zero 叙事",
     timeline: "fz",
-    openingMode: "selected",
     premise:
       "1994 年冬木，第四次圣杯战争即将开幕；七位御主多为老谋深算的成年魔术师，战争气质比第五次更冷酷。玩家角色身份与卷入方式由开局确认。",
     openingHooks: {
@@ -194,7 +176,6 @@ export const CAMPAIGN_PRESETS = {
         "召唤阵的光芒收敛后，一座陌生的日式仓库；御主站在阵前，周围残留着浓重的魔力余韵。这场战争的空气比通常更冷。",
       human: "冬木市新都的酒吧里，电视播着深夜新闻——连续纵火事件第三天了。窗外有人影掠过屋顶。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1994-01-24T10:00:00.000Z",
     currentAt: "1994-01-24T10:00:00.000Z",
@@ -211,7 +192,6 @@ export const CAMPAIGN_PRESETS = {
     id: "ha_2004_fuyuki",
     title: "Fate/hollow ataraxia 叙事",
     timeline: "fsn",
-    openingMode: "selected",
     premise:
       "第五次圣杯战争结束半年后的冬木，表面是平稳日常，底下有未解释的异象与反复的四日异闻。日常与怪异的配比、存留角色的状态由开局确认。",
     openingHooks: {
@@ -220,7 +200,6 @@ export const CAMPAIGN_PRESETS = {
         "契约的维持感完好，但记忆有半拍延迟——昨天发生了什么？御主正在楼下叫你吃早饭，声音和平时一样。",
       human: "商店街的鱼贩说今天是星期二，但你的手机显示星期四。柳洞寺的方向今天总觉得有些亮。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "jpy-2004-economy"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-10-08T07:00:00.000Z",
     currentAt: "2004-10-08T07:00:00.000Z",
@@ -237,7 +216,6 @@ export const CAMPAIGN_PRESETS = {
     id: "apocrypha_2004_trifas",
     title: "Fate/Apocrypha 叙事",
     timeline: "apocrypha",
-    openingMode: "selected",
     premise:
       "2000 年代罗马尼亚特里凡，大圣杯被千界树阵营夺取，红黑两阵营各七骑的大圣杯战争即将开打。阵营归属、裁定者与具体参战者由开局确认；日期是开局占位。",
     openingHooks: {
@@ -248,7 +226,6 @@ export const CAMPAIGN_PRESETS = {
       human:
         "布加勒斯特飞特里凡的末班巴士上，窗外的天空亮了一下。那道光从地面往天上去，拖了很长的尾迹。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Europe/Bucharest",
     startedAt: "2004-07-01T18:00:00.000Z",
     currentAt: "2004-07-01T18:00:00.000Z",
@@ -265,7 +242,6 @@ export const CAMPAIGN_PRESETS = {
     id: "case_files_2003_london",
     title: "君主·埃尔梅罗二世事件簿 叙事",
     timeline: "case-files",
-    openingMode: "selected",
     premise:
       "2003 年伦敦时钟塔，魔术世界的阶级、派阀与谜案交织；没有圣杯战争，主调是魔术谜题与政治周旋。玩家身份（学生/外来者/事件关系人）由开局确认。",
     openingHooks: {
@@ -274,7 +250,6 @@ export const CAMPAIGN_PRESETS = {
         "时钟塔的走廊比外面冷三度。公告栏上又多了一张失踪启事——这个月第四张了。二世教室的门半开着，里面传来讲义的声音。",
     },
     openingNotes: NO_GRAIL_WAR_NOTES,
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Europe/London",
     startedAt: "2003-10-13T08:00:00.000Z",
     currentAt: "2003-10-13T08:00:00.000Z",
@@ -291,7 +266,6 @@ export const CAMPAIGN_PRESETS = {
     id: "tsukihime_2000_misaki",
     title: "月姬（原作）叙事",
     timeline: "tsukihime-2000",
-    openingMode: "selected",
     premise:
       "世纪之交的三咲市，连续猎奇事件流言四起，夜晚的街道不再安全。死徒、真祖与退魔世家的阴影在日常之下涌动；玩家身份与卷入方式由开局确认。日期是开局占位。",
     openingHooks: {
@@ -299,7 +273,6 @@ export const CAMPAIGN_PRESETS = {
         "回三咲的末班公交上，窗外的月亮把整条河照成白的。下车时站台路灯灭了一盏——灯罩内侧沾了一片半干的黑色粘液。",
     },
     openingNotes: NO_GRAIL_WAR_NOTES,
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2000-10-16T07:30:00.000Z",
     currentAt: "2000-10-16T07:30:00.000Z",
@@ -316,7 +289,6 @@ export const CAMPAIGN_PRESETS = {
     id: "tsukihime_2021_souya",
     title: "月姬 -A piece of blue glass moon- 叙事",
     timeline: "tsukihime-2021",
-    openingMode: "selected",
     premise:
       "现代都市总谷，连续猎奇事件登上新闻，城市的夜被戏称为「吸血鬼出没」。重制版世界观：场景更都市化，代行者与埋葬机关的压力更近。玩家身份由开局确认；日期是开局占位。",
     openingHooks: {
@@ -324,7 +296,6 @@ export const CAMPAIGN_PRESETS = {
         "总谷市的地铁早高峰，手机推送了第三条「夜间袭击事件」。出站后人行道上有一小片被围起来的深色痕迹，清洁车已经到了但迟迟不动手。",
     },
     openingNotes: NO_GRAIL_WAR_NOTES,
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2021-10-18T07:30:00.000Z",
     currentAt: "2021-10-18T07:30:00.000Z",
@@ -341,7 +312,6 @@ export const CAMPAIGN_PRESETS = {
     id: "knk_1998_mifune",
     title: "空之境界 叙事",
     timeline: "kara-no-kyoukai",
-    openingMode: "selected",
     premise:
       "1998 年观布子市，超常事件以都市怪谈的形态零星发生；伽蓝的魔术与直死之魔眼的问题都在事务所半径内。玩家身份（事务所委托人/卷入者/旁观者）由开局确认。",
     openingHooks: {
@@ -349,7 +319,6 @@ export const CAMPAIGN_PRESETS = {
         "伽蓝堂事务所的门铃响了。橙子正用小刀削木偶的手指，头也没抬说「请进」。桌上有一份晨报，角落的标题是「观布子高楼坠落事件·第五例」。",
     },
     openingNotes: NO_GRAIL_WAR_NOTES,
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1998-09-14T10:00:00.000Z",
     currentAt: "1998-09-14T10:00:00.000Z",
@@ -366,7 +335,6 @@ export const CAMPAIGN_PRESETS = {
     id: "mahoyo_1989_misaki",
     title: "魔法使之夜 叙事",
     timeline: "mahoyo",
-    openingMode: "selected",
     premise:
       "1980 年代末的三咲市，坤波尔拉坎的魔法使与见习魔术师住在山上洋馆；现代化浪潮与神秘的退潮互相拉扯。玩家身份与入局方式由开局确认。",
     openingHooks: {
@@ -374,7 +342,6 @@ export const CAMPAIGN_PRESETS = {
         "山坡上的洋馆在十二月的雾里只剩一个轮廓。按了三次门铃没人应，但二楼的窗户亮着光。推门进去的时候闻到了烤面包的味道和一股极淡的焦糊气。",
     },
     openingNotes: NO_GRAIL_WAR_NOTES,
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1989-12-04T09:00:00.000Z",
     currentAt: "1989-12-04T09:00:00.000Z",
@@ -391,7 +358,6 @@ export const CAMPAIGN_PRESETS = {
     id: "prototype_fragments_1991_tokyo",
     title: "Fate/Prototype 蒼銀のフラグメンツ 叙事",
     timeline: "prototype",
-    openingMode: "selected",
     premise:
       "1991 年东京，第一次东京圣杯战争；八骑从者体制，沙条爱歌以异常资质参战，「兽」的预兆笼罩战局。玩家角色身份与阵营由开局确认。",
     openingHooks: {
@@ -400,7 +366,6 @@ export const CAMPAIGN_PRESETS = {
       servant:
         "灵基凝聚在东京的某条后巷；八骑——比通常多一骑。夜风带着现代都市的废气和另一个从者的残留魔力。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1991-02-14T09:00:00.000Z",
     currentAt: "1991-02-14T09:00:00.000Z",
@@ -417,7 +382,6 @@ export const CAMPAIGN_PRESETS = {
     id: "prototype_199x_tokyo",
     title: "Fate/Prototype 叙事",
     timeline: "prototype",
-    openingMode: "selected",
     premise:
       "199X 年东京，第二次东京圣杯战争；沙条绫香与男性 Saber（亚瑟王）的搭档，第一次战争的遗留阴影与爱歌的残响仍在。玩家角色身份与卷入方式由开局确认。",
     openingHooks: {
@@ -428,7 +392,6 @@ export const CAMPAIGN_PRESETS = {
       human:
         "东京某区的便利店夜班，监控画面里有一帧：两个人形从三号楼天台跳到五号楼，中间隔了十二米的车道。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1999-03-01T09:00:00.000Z",
     currentAt: "1999-03-01T09:00:00.000Z",
@@ -445,7 +408,6 @@ export const CAMPAIGN_PRESETS = {
     id: "samurai_1651_edo",
     title: "Fate/Samurai Remnant 叙事",
     timeline: "samurai-remnant",
-    openingMode: "selected",
     premise:
       "1651 年（庆安四年）江户，「盈月之仪」即将展开；七组御主与从者之外还有逸れのサーヴァント在暗中行动。玩家角色身份与立场由开局确认。",
     openingHooks: {
@@ -456,7 +418,6 @@ export const CAMPAIGN_PRESETS = {
       human:
         "江户街头的早市还没收摊，两国桥方向传来一声闷响，水花澆过桥栏。鱼贩抬头看了一眼，说今天是第三回了。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1651-06-15T06:00:00.000Z",
     currentAt: "1651-06-15T06:00:00.000Z",
@@ -473,7 +434,6 @@ export const CAMPAIGN_PRESETS = {
     id: "redline_1945_teito",
     title: "Fate/type Redline 帝都圣杯奇谭 叙事",
     timeline: "redline",
-    openingMode: "selected",
     premise:
       "1945 年帝都（东京），太平洋战争末期的帝都圣杯战争；军部、魔术师与从者在空袭废墟间交锋。玩家角色身份与卷入方式由开局确认。",
     openingHooks: {
@@ -484,7 +444,6 @@ export const CAMPAIGN_PRESETS = {
       human:
         "空袭结束后的黎明，废墟里的砖堆下露出一小截金属棱角，凉的，没有被火烤过的痕迹。周围的砖头全烧红了，只有这块冷得扳手。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "1945-03-10T06:00:00.000Z",
     currentAt: "1945-03-10T06:00:00.000Z",
@@ -501,14 +460,12 @@ export const CAMPAIGN_PRESETS = {
     id: "prisma_2004_fuyuki",
     title: "Fate/kaleid liner 魔法少女伊莉雅 叙事",
     timeline: "prisma-illya",
-    openingMode: "selected",
     premise:
       "平行世界的冬木市，第四次圣杯战争被卫宫切嗣提前拆解，圣杯系统未完成启动。职阶卡散落于镜面世界，远坂凛与露维亚受命回收。伊莉雅作为普通小学生被卷入魔法少女日常。玩家角色身份与卷入方式由开局确认。",
     openingHooks: {
       custom:
         "放学后的穗群原学园，伊莉雅的书包拉链卡住了——然后一根银色的棒状物从天上掉下来，直直插在操场中央。红宝石的声音从里面传出来。",
     },
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-09-01T07:00:00.000Z",
     currentAt: "2004-09-01T07:00:00.000Z",
@@ -525,14 +482,12 @@ export const CAMPAIGN_PRESETS = {
     id: "carnival_phantasm",
     title: "幻想嘉年华 叙事",
     timeline: "carnival-phantasm",
-    openingMode: "selected",
     premise:
       "型月全明星喜剧世界——FSN、月姬等作品角色在 Ahnenerbe 咖啡厅为据点的搞笑空间共存；没有真正的死亡与严肃战争，只有无限的闹剧与吐槽。角色组合与闹剧方向由开局确认。",
     openingHooks: {
       custom:
         "Ahnenerbe 咖啡厅的门铃响了第 147 次。Saber 跟 Arcueid 一人捏着蛋糕盘子的一边僵在那里，Lancer 趴在地上，今天第二回了。",
     },
-    activeRuleSetIds: ["custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-01-01T10:00:00.000Z",
     currentAt: "2004-01-01T10:00:00.000Z",
@@ -549,7 +504,6 @@ export const CAMPAIGN_PRESETS = {
     id: "labyrinth_fuyuki_grail",
     title: "Fate/Labyrinth 叙事",
     timeline: "labyrinth",
-    openingMode: "selected",
     premise:
       "科巴克·阿尔卡特拉斯的第七迷宫中的亚种圣杯战争。多数从者无御主——亚种圣杯直接将英灵拉入迷宫实体化，仅维持最低限度现界；Saber 是例外：探索队全灭后诺玛成功召唤阿尔托莉雅，召唤完成同时被沙条爱歌憑依，随后由爱歌以御主身份同行。玩家可扮演四骑中任一、沙条爱歌或诺玛；扮演 Saber 时，原作前半部默认御主是占据诺玛身体的爱歌。",
     openingHooks: {
@@ -561,7 +515,6 @@ export const CAMPAIGN_PRESETS = {
     openingNotes: [
       "Labyrinth 的 Saber / 诺玛 / 沙条爱歌开局是 canon-sensitive：Saber 的严格召唤者、爱歌憑依时点、实际御主、外部可见外貌、自我镜像外貌、名字公开程度、Prototype 危险性是否被其他从者理解，都必须在开场前查清。不要只凭“爱歌憑依诺玛”一句摘要开局。",
     ],
-    activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "custom"],
     timezone: "Asia/Tokyo",
     startedAt: "2004-02-01T00:00:00.000Z",
     currentAt: "2004-02-01T00:00:00.000Z",
@@ -578,7 +531,6 @@ export const CAMPAIGN_PRESETS = {
     id: "custom_worldline",
     title: "自定义世界线叙事",
     timeline: "custom",
-    openingMode: "custom",
     premise:
       "型月世界观下的自定义世界线：年代、城市、是否有圣杯战争及其规模全部由开局问答确认；本 preset 的时间、地点、货币仅为占位，初始化时应被覆盖。",
     openingHooks: {
@@ -588,7 +540,6 @@ export const CAMPAIGN_PRESETS = {
     openingNotes: [
       "时间、地点、货币都是占位；初始化时用 `campaign.title` 和 `campaign.premise` 填入玩家的世界设定。",
     ],
-    activeRuleSetIds: ["fate-worldview-filter", "custom"],
     timezone: "UTC",
     startedAt: "2000-01-01T00:00:00.000Z",
     currentAt: "2000-01-01T00:00:00.000Z",

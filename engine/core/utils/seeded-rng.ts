@@ -25,16 +25,6 @@ export function seededRandomInt(state: State, bound: number): number {
 }
 
 /**
- * 从 state 生成一个 [0, 1) 浮点数。副作用同上。
- */
-export function seededRandomFloat(state: State): number {
-  const s = initXoshiro128ss(state.meta.rngSeed, state.meta.rngCounter);
-  const raw = xoshiro128ss(s);
-  state.meta.rngCounter += 1;
-  return (raw >>> 0) / 0x100000000;
-}
-
-/**
  * 生成一个新的随机 seed（不使用 state，用于初始化）。
  */
 export function generateSeed(): number {

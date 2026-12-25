@@ -115,9 +115,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       campaign: {
         title: "Fate 叙事",
         timeline: "fsn",
-        openingMode: "selected",
         premise: "2004 年冬木，玩家角色的身份与卷入方式尚待开局确认。",
-        activeRuleSetIds: ["fate-worldview-filter", "fate-rank-combat", "jpy-2004-economy"],
       },
       clock: {
         startedAt: INITIAL_CURRENT_TIME,

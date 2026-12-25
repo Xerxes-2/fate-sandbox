@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createInitialState } from "../state/state-store.ts";
-import { generateSeed, seededRandomFloat, seededRandomInt } from "./seeded-rng.ts";
+import { generateSeed, seededRandomInt } from "./seeded-rng.ts";
 
 void test("seededRandomInt is deterministic for same seed and counter", () => {
   const state1 = createInitialState();
@@ -71,17 +71,6 @@ void test("different seeds produce different sequences", () => {
 
   // Extremely unlikely to be all equal
   assert.notDeepEqual(results1, results2);
-});
-
-void test("seededRandomFloat produces values in [0, 1)", () => {
-  const state = createInitialState();
-  state.meta.rngSeed = 99;
-  state.meta.rngCounter = 0;
-
-  for (let i = 0; i < 100; i++) {
-    const value = seededRandomFloat(state);
-    assert.ok(value >= 0 && value < 1, `value ${value} out of range`);
-  }
 });
 
 void test("generateSeed produces a number", () => {
