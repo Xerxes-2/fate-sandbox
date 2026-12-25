@@ -52,7 +52,7 @@ import {
   readTurns,
   settledTurns,
 } from "./branch.ts";
-import { createBackstageDirector, createDirectorTask } from "./director-task.ts";
+import { advanceBackstage, createDirectorTask, type DirectorTask } from "./director-task.ts";
 import { GameStateDoc, OpeningSheetDoc, TurnEntry, writeGameState } from "./documents.ts";
 import { toJsonObject } from "./json.ts";
 import { requireModel } from "./model-text.ts";
@@ -101,7 +101,7 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     : TOOL_DEFINITIONS;
   const digestTask = createDigestTask(host);
   const renderTask = createRenderTask({ ...host, slots }, digestTask);
-  const directorTask = createDirectorTask(host.models);
+  const directorTask = createDirectorTask(host);
 
   const toolRuntime = async (
     definition: FateToolDefinition,
@@ -112,7 +112,6 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     const openingDraft = await readOpeningDraft(api, api.conversationId, context);
     return definition.execute(args, {
       signal: context.abortSignal ?? new AbortController().signal,
-      backstage: createBackstageDirector(directorTask, api, context),
       wiki: host.wiki,
       openingDraft,
       deliveredTurns: async () =>
@@ -129,7 +128,7 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
   const extension = defineExtension({
     name: "fate",
     tools: definitions.map((definition) =>
-      bindTool(definition, slots, (args, api, context) =>
+      bindTool(definition, { slots, directorTask }, (args, api, context) =>
         toolRuntime(definition, args, api, context),
       ),
     ),
@@ -187,7 +186,7 @@ type BoundExecute = (args: unknown, api: ToolExecutionApi, context: Context) => 
 /** 把领域工具绑定到当前分支的状态槽，并让状态与结果原子落盘。 */
 function bindTool(
   definition: FateToolDefinition,
-  slots: StateSlots,
+  { slots, directorTask }: { slots: StateSlots; directorTask: DirectorTask },
   execute: BoundExecute,
 ): ToolRegistration {
   return defineTool<object>({
@@ -213,6 +212,9 @@ function bindTool(
             const inputId = settlesTurn
               ? await unsettledInput(tx, api.conversationId, context)
               : undefined;
+            if (settlesTurn) {
+              await advanceBackstage(tx, directorTask, slot, api.conversationId);
+            }
             if (slot.revision !== revision) {
               await writeGameState(tx, api.conversationId, slot.state);
             }

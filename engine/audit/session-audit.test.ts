@@ -5,15 +5,12 @@ import test from "node:test";
 
 import {
   auditSession,
-  measureBackstageLedger,
   measureLint,
-  measureParallelLine,
   measureTimeCoverage,
   renderAuditReport,
 } from "./session-audit.ts";
 
 const ELAPSED_5 = { kind: "elapsed", elapsedMinutes: 5, reason: "对话" };
-const ELAPSED_45 = { kind: "elapsed", elapsedMinutes: 45, reason: "休整" };
 const PLAIN_PROSE = "她合上门，走廊重新陷入安静。脚步声停在第三级台阶。";
 
 function call(name: string, args: unknown = {}, accepted = true): AuditToolCall {
@@ -70,70 +67,12 @@ void test("measureLint also scans settlement text the player never saw", () => {
   assert.equal(lint.blockFindings.length, 1);
 });
 
-void test("measureParallelLine computes trigger hit ratio", () => {
-  const report = measureParallelLine(
-    turnsOf(
-      { toolCalls: [commit(ELAPSED_45), call("run_parallel_line")] },
-      { toolCalls: [commit(ELAPSED_45)] },
-    ),
-  );
-  assert.equal(report.calls, 1);
-  assert.equal(report.triggeredTurns, 2);
-  assert.equal(report.triggeredTurnsWithCall, 1);
-});
-
-void test("beat complete triggers parallel-line expectation", () => {
-  const beat = { kind: "complete-beat" };
-  const report = measureParallelLine(turnsOf({ toolCalls: [commit(ELAPSED_5, [beat])] }));
-  assert.equal(report.triggeredTurns, 1);
-  assert.equal(report.triggeredTurnsWithCall, 0);
-});
-
-// ---------- backstage 账本 ----------
-
-void test("measureBackstageLedger reads outcome + open ledger from secrets snapshot", () => {
-  const report = measureBackstageLedger({
-    backstageReviewLog: [
-      {
-        id: "r1",
-        obligationId: "o1",
-        outcome: "landed",
-        reasonCode: "candidate-landed",
-        note: "x",
-      },
-      {
-        id: "r2",
-        obligationId: "o2",
-        outcome: "no-change",
-        reasonCode: "advanced-recently",
-        note: "y",
-      },
-      {
-        id: "r3",
-        obligationId: "o3",
-        outcome: "no-change",
-        reasonCode: "actors-on-scene",
-        note: "z",
-      },
-    ],
-    backstageObligations: [{ id: "o4", trigger: "time-advance", summary: "s", createdAt: "t" }],
-  });
-  assert.equal(report.reviewed, 3);
-  assert.equal(report.byOutcome["landed"], 1);
-  assert.equal(report.byOutcome["no-change"], 2);
-  assert.equal(report.openAtEnd, 1);
-  assert.deepEqual(report.openTriggers, ["time-advance"]);
-  assert.ok(Math.abs(report.nonLandedRatio - 2 / 3) < 1e-9);
-});
-
 void test("auditSession end-to-end smoke", () => {
-  const report = auditSession({
-    turns: turnsOf({ toolCalls: [commit(ELAPSED_5)] }, { toolCalls: [commit(undefined)] }),
-    secrets: undefined,
-  });
+  const report = auditSession(
+    turnsOf({ toolCalls: [commit(ELAPSED_5)] }, { toolCalls: [commit(undefined)] }),
+  );
   assert.equal(report.turnCount, 2);
   assert.equal(report.timeCoverage.acceptedCanonicalCalls, 2);
-  assert.equal(report.backstageLedger.reviewed, 0);
   const rendered = renderAuditReport(report);
   assert.ok(rendered.includes("[时间推进覆盖率]"));
   assert.ok(rendered.includes("commit_turn"));

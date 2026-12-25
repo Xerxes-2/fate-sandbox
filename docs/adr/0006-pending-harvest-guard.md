@@ -1,6 +1,6 @@
 # Guard pending backstage candidates with a harvest ledger
 
-> Superseded by ADR 0009: candidates are now delivered automatically, so there is no harvest step. The invariant still applies: a produced candidate cannot be discarded without an explicit decision.
+> Superseded by ADR 0009: candidates are now delivered automatically, so there is no harvest step. The obligation and its tools are gone too. What remains of the invariant: a candidate stays in the ledger for at least one whole turn before a newer run may replace it.
 
 ## Problem
 

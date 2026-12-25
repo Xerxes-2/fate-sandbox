@@ -209,20 +209,21 @@ type SceneResult =
 
 ---
 
-## 后台工作进程纪律
+## 后台导演纪律
 
-后台工作进程是导演组，不是陪聊 NPC。引擎只定义宿主缝（`BackstageDirector`），由 `host/` 实现，不依赖任何子代理框架（理由见 `docs/adr/0005`、`0009`）。
+后台导演负责主角看不到的地方发生了什么，不陪聊、不写正文。目前只有这一条后台工作（理由见 `docs/adr/0005`、`0009`）。
 
-当前只有一条后台工作：
-
-- **后台平行线（异步 hermetic 导演）**：persona/契约住在 engine（`engine/core/backstage/backstage-director-persona.ts`）；`run_parallel_line` 用 `buildBackstageDirectorPrompt` 拼出 director prompt（一份规则加一份局面，原作背景取自 `world-data/timelines.json`，不另写清单），并启动一个 durable 后台任务（`host/director-task.ts`，不经主 agent loop、不阻塞，重启后继续），只输出结构化 offscreen 候选，不改 state、不面向玩家写正文。导演结束时由宿主过结构验收，候选写进 session 级的 `BackstageResultDoc`，并自动出现在下一次结算请求的后台账本里；GM 用 `adopt_backstage_candidate` 原样采用（引擎直接写账，不重抄）、用 `record_offscreen_event` 写改过的版本，或用 `resolve_backstage_line` 不采用。state 只记启动过哪些 run（`secrets.backstageRuns`，`engine/core/backstage/backstage-runs.ts`）。义务的硬阻断只在导演正在运行时放行，候选一到就恢复；失败、超时、中止都会送达一份失败结果，不算完成义务。
+- **何时启动由引擎定**（`engine/core/backstage/backstage-run.ts`）：距上次启动推进满 30 分钟，或有 Scene Beat 收口，就在本轮 packet 被接受的同一次提交里启动。不给模型启动工具，也不为此阻断回合。
+- **怎么跑**：`buildBackstageDirectorPrompt` 拼一份规则加一份局面（原作背景取自 `world-data/timelines.json`，不另写清单），`host/director-task.ts` 作为 durable 后台任务运行，不阻塞，重启后继续。导演自己选推进哪条线。
+- **产出怎么用**：过了结构验收的候选写进 session 级的 `BackstageResultDoc`，自动出现在下一次结算的后台账本里。GM 用 `adopt_backstage_candidate` 原样采用（引擎直接写账），或用 `record_offscreen_event` 写改过的版本；不采用就不用管。候选至少完整展示一个回合，之后才会被新的取代。
+- state 只记最近一次运行和留给导演的线索（`secrets.backstage`）。
 
 硬规则：
 
 - 隔离靠构造上下文，不靠 prompt：导演是一次没有工具、没有对话的模型调用。不得给它任何能读写 state 或对话的工具。
 - 它的输入输出含 hidden-canonical 内容，只能落在 gitignored 的存档里，不得发给浏览器。
 - 输出必须是 bare JSON；回程必须过 engine schema 验收（`parseParallelLineOutput`）才能回到 GM 或落地，验收失败只报字段路径、不回流裸文本。
-- 运行失败/超时/无输出不得静默当成成功；导演失败不清 backstage 义务。
+- 每次运行都必须送达一份结果；失败和超时写进服务端日志；失败、超时、中止都在下一回合重试，不得当成“无事发生”。
 - 后台事件必须归属到 actor / faction / location / consequence，并给前台一个可行动痕迹；新闻、巡逻、门响、信件不能替代事件本体。
 
 ---

@@ -1,4 +1,4 @@
-import type { AuditInput, AuditTurn } from "../engine/audit/session-audit.ts";
+import type { AuditTurn } from "../engine/audit/session-audit.ts";
 
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai";
@@ -20,7 +20,7 @@ export interface SaveContents {
   turns: PlayerTurn[];
   /** 第一次输入是开局表，不是玩家的行动。 */
   openedFromSheet: boolean;
-  audit: AuditInput;
+  audit: AuditTurn[];
   digests: ReadonlyMap<string, string>;
   /** 每个已结算回合结束时的 Game State，按回合记录的 id 索引；未经校验。 */
   states: ReadonlyMap<string, unknown>;
@@ -58,10 +58,7 @@ export async function readSave(path: string): Promise<SaveContents> {
     return {
       turns,
       openedFromSheet: (opening?.sheet ?? null) !== null,
-      audit: {
-        turns: turns.map((turn, index) => auditTurn(turn, index + 1, states[index])),
-        secrets: states.at(-1)?.["secrets"],
-      },
+      audit: turns.map((turn, index) => auditTurn(turn, index + 1, states[index])),
       digests: new Map(Object.entries(digests?.digests ?? {})),
       states: new Map<string, unknown>(
         turns.flatMap((turn, index) => {

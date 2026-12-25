@@ -9,7 +9,7 @@ import { stringEnumSchema } from "../state/state-enum-schemas.ts";
 
 /**
  * Backstage 状态树 schema（自 state-schema.ts 分拆而来）：
- * offscreen 事件账本、定时事件、义务/复盘/导演运行。
+ * offscreen 事件账本、定时事件、导演运行。
  * 状态类型在 backstage-state.ts 从这里派生，schema 是唯一事实源。
  */
 
@@ -29,35 +29,20 @@ export const SCHEDULED_EVENT_SCHEMA = Type.Object({
   summary: NON_EMPTY_STRING_SCHEMA,
 });
 
-/** 生成后台义务的触发源（v1 可检测核心集） */
-export const BACKSTAGE_TRIGGERS = ["time-advance", "beat-complete"] as const;
-
-export type BackstageTrigger = (typeof BACKSTAGE_TRIGGERS)[number];
-
-export const BACKSTAGE_OBLIGATION_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  trigger: stringEnumSchema(BACKSTAGE_TRIGGERS),
-  summary: NON_EMPTY_STRING_SCHEMA,
-  createdAt: ISO_INSTANT_SCHEMA,
-});
-
-/** 一次已启动、尚未审查的后台导演运行；结果不在 state 里，由宿主按 runId 提供。 */
-export const BACKSTAGE_RUN_SCHEMA = Type.Object({
-  runId: NON_EMPTY_STRING_SCHEMA,
-  lineId: NON_EMPTY_STRING_SCHEMA,
-  startedAt: ISO_INSTANT_SCHEMA,
-});
-
-/** 后台义务的处理结果：landed=落地候选；no-change/blocked=经审查的显式无推进 */
-export const BACKSTAGE_RESOLUTION_OUTCOMES = ["landed", "no-change", "blocked"] as const;
-
-export type BackstageResolutionOutcome = (typeof BACKSTAGE_RESOLUTION_OUTCOMES)[number];
-
-export const BACKSTAGE_REVIEW_ENTRY_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  obligationId: NON_EMPTY_STRING_SCHEMA,
-  outcome: stringEnumSchema(BACKSTAGE_RESOLUTION_OUTCOMES),
-  reasonCode: NON_EMPTY_STRING_SCHEMA,
-  note: NON_EMPTY_STRING_SCHEMA,
-  reviewedAt: ISO_INSTANT_SCHEMA,
+/** 后台导演的运行与留给它的线索，见 backstage-run.ts。 */
+export const BACKSTAGE_SCHEMA = Type.Object({
+  /** 最近一次运行；还没启动过时为 null。结果不在 state 里，由宿主按 runId 提供。 */
+  run: Type.Union([
+    Type.Object({
+      runId: NON_EMPTY_STRING_SCHEMA,
+      startedAt: ISO_INSTANT_SCHEMA,
+      /** open=结算器未必看过；offered=已完整展示过一个回合；settled=已采用 */
+      status: stringEnumSchema(["open", "offered", "settled"]),
+    }),
+    Type.Null(),
+  ]),
+  /** 上次启动之后有 Scene Beat 收口。 */
+  beatCompleted: Type.Boolean(),
+  /** GM 留给下一次推演的一句话。 */
+  note: Type.Union([NON_EMPTY_STRING_SCHEMA, Type.Null()]),
 });

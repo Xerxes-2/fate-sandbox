@@ -88,7 +88,7 @@ void test("injectSettlementContext appends the turn's state and the final check"
   assert.doesNotMatch(texts[1] ?? "", /active beat 收口/);
   assert.match(texts[2] ?? "", /<backstage_ledger>/);
   assert.match(texts[2] ?? "", /仅 GM 可见/);
-  assert.match(texts[2] ?? "", /后台平行线账本/);
+  assert.match(texts[2] ?? "", /后台账本/);
   assert.match(texts[3] ?? "", /<presence_impressions>/);
   assert.match(texts[4] ?? "", /<final_check>/);
 });
@@ -124,7 +124,7 @@ void test("buildRendererSystemPrompt assembles clean-room continuation stack", (
   // 渲染器看不到工具/机械模块
   assert.doesNotMatch(prompt, /<tool_policy>|<hard_rules>|<mechanical_state>|<direction_contract>/);
   // secret 防火墙：GM-only 后台账本绝不可进渲染器（Pass B）
-  assert.doesNotMatch(prompt, /<backstage_ledger>|后台平行线账本/);
+  assert.doesNotMatch(prompt, /<backstage_ledger>|后台账本/);
 });
 
 void test("buildRendererSystemPrompt adds opening guidance only for the first prose", () => {

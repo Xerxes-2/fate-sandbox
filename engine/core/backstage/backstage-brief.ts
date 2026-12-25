@@ -1,13 +1,13 @@
 /**
- * 给结算器看的后台账本：让 GM 在写这一回合之前就知道幕后欠着什么、有什么候选。
+ * 给结算器看的后台账本：让 GM 在写这一回合之前就知道幕后有什么候选、什么事到期。
  * 内容全部含剧透，只能进结算请求，不得并入 public 投影或渲染器输入。
  */
 
 import type { State } from "../state/state.ts";
-import type { ParallelLineOutput } from "./parallel-line-output-schema.ts";
+import type { DirectorEvent } from "./parallel-line-output-schema.ts";
 
 import { concealedFacts, undisclosedNames } from "../secrets/secret-facts.ts";
-import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
+import { type BackstageResults, openCandidate } from "./backstage-run.ts";
 import { npcLedgerLines, standingSecretLines } from "./npc-ledger.ts";
 import { collectDueNotices, formatScheduledEvent } from "./scheduled-event.ts";
 
@@ -15,34 +15,9 @@ import { collectDueNotices, formatScheduledEvent } from "./scheduled-event.ts";
 const UNDISCLOSED_FACT_LIMIT = 12;
 
 export function buildBackstageGmBrief(state: State, results: BackstageResults): string {
-  const obligations = state.secrets.backstageObligations;
-  const { running, ready, failed } = groupBackstageRuns(state, results);
-  const scheduledEvents = state.secrets.scheduledEvents;
-
-  const lines: string[] = [];
-
-  if (obligations.length > 0) {
-    lines.push(
-      `未完成后台义务 ${obligations.length} 条（没有导演在运行时会硬阻断 canonical commit）：`,
-    );
-    for (const obligation of obligations) {
-      lines.push(`- ${obligation.summary}`);
-    }
-  }
-
-  for (const { run, result } of ready) {
-    lines.push(...formatCandidate(run.lineId, result.candidate));
-  }
-  for (const { run, reason } of failed) {
-    lines.push(
-      `后台线 ${run.lineId} 的导演运行失败：${reason}。没有候选，义务未清；可以重新 run_parallel_line。`,
-    );
-  }
-  for (const run of running) {
-    lines.push(
-      `后台线 ${run.lineId} 的导演正在运行（起于 ${run.startedAt}）；完成后候选会自动出现在这里，不必等待。`,
-    );
-  }
+  const candidate = openCandidate(state, results);
+  const { scheduledEvents } = state.secrets;
+  const lines: string[] = candidate === undefined ? [] : formatCandidate(candidate);
 
   if (scheduledEvents.length > 0) {
     lines.push(`幕后定时事件 ${scheduledEvents.length} 个：`);
@@ -69,14 +44,9 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
     }
   }
 
-  if (lines.length === 0) {
-    lines.push(
-      "后台平行线账本：当前无未清义务、无进行中的导演。需要时用 run_parallel_line 起一条后台线。",
-    );
-  }
   lines.push(...formatStandingSecrets(state), ...formatNpcLedger(state));
 
-  return lines.join("\n");
+  return lines.length === 0 ? "当前没有幕后事项。" : lines.join("\n");
 }
 
 function formatStandingSecrets(state: State): string[] {
@@ -100,14 +70,10 @@ function formatNpcLedger(state: State): string[] {
 }
 
 /** 候选已通过结构验收；是否成为 canonical 事实由 GM 决定。 */
-function formatCandidate(lineId: string, candidate: ParallelLineOutput): string[] {
-  if (candidate.kind === "nothing") {
-    return [
-      `后台线 ${lineId} 的导演认为此刻无事发生：${candidate.reason}。同意就用 resolve_backstage_line。`,
-    ];
-  }
+function formatCandidate(candidate: DirectorEvent): string[] {
   return [
-    `后台候选待审查｜line ${lineId}`,
+    "后台候选（导演推演的幕后动向，采用之前不算发生过）：",
+    `- lineId: ${candidate.lineId}`,
     `- actorIds: ${candidate.actorIds.join(", ")}`,
     `- summary: ${candidate.summary}`,
     ...candidate.facts.map(
@@ -117,6 +83,6 @@ function formatCandidate(lineId: string, candidate: ParallelLineOutput): string[
     `- hiddenNames: ${candidate.hiddenNames.join("、") || "(none)"}`,
     `- futureHooks: ${candidate.futureHooks.join("；") || "(none)"}`,
     `- 主角可能看到的表象（只有这些可以写给玩家）: ${candidate.visibleTraces.join("；") || "(none)"}`,
-    "- 原样采用：adopt_backstage_candidate。要改动：record_offscreen_event，lineId 相同。不采用：resolve_backstage_line。",
+    "- 原样采用：adopt_backstage_candidate。要改动：record_offscreen_event，lineId 相同。不采用就不用管。",
   ];
 }

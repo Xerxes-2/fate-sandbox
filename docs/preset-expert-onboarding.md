@@ -96,7 +96,7 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 - `scripts/render-bench.ts`（用法见文件头，例如 `node scripts/render-bench.ts --turns 1 --rounds 3`）：从存档取历史回合，做多模型 × 多轮 × 盲样渲染对比。会产生模型费用。
 - 它的结果写到本地的 `docs/render-bench/<timestamp>/turn-NN/`（不进 git）：`baseline.md` 是当时交付的正文，各模型目录下是 `round-N.md`，`blind/` 里是匿名样本和揭盲用的 `key.json`。
 - `docs/spikes/two-pass/`：双 pass 的早期实测样本（turn-52/55/57 的 input/baseline/rendered），早于现在的 packet 契约，只作参考。
-- `pnpm audit:session`：对存档做叙事纪律回归，包括时间推进覆盖率、工具调用与错误、正文 lint、**未揭示秘密泄漏**和后台义务的处理情况。
+- `pnpm audit:session`：对存档做叙事纪律回归，包括时间推进覆盖率、工具调用与错误、正文 lint和**未揭示秘密泄漏**。
 
 可以扩展评测，加入 NPC 声音区分度、意象重复率或节奏曲线等指标，也可以给盲样加评审模型。新增指标应能在本地脚本中复现。
 

@@ -66,15 +66,7 @@ export type {
   TrueNameState,
   WoundState,
 } from "../actor/actor-state.ts";
-export type {
-  BackstageObligation,
-  BackstageRun,
-  BackstageResolutionOutcome,
-  BackstageReviewEntry,
-  BackstageTrigger,
-  OffscreenEvent,
-  ScheduledEvent,
-} from "../backstage/backstage-state.ts";
+export type { BackstageRun, OffscreenEvent, ScheduledEvent } from "../backstage/backstage-state.ts";
 export type { DebtState, EconomyState, MoneyPurse } from "../economy/economy-state.ts";
 export type { HookState, HookStatus } from "../memory/hook-schema.ts";
 export type {

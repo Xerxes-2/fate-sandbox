@@ -1,5 +1,5 @@
 /**
- * 后台导演产出的结构验收。候选只带引擎自己不知道的内容：线名、时段、世界线都由引擎掌握，
+ * 后台导演产出的结构验收。候选只带引擎自己不知道的内容：时段和世界线由引擎掌握，
  * 不让导演再报一遍。
  */
 
@@ -16,6 +16,7 @@ import { OFFSCREEN_EVENT_CONTENT, OFFSCREEN_FACT_INPUT_SCHEMA } from "./offscree
 
 const EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("event"),
+  lineId: Type.String({ minLength: 1 }),
   ...OFFSCREEN_EVENT_CONTENT,
   // 没有事实的候选等于没有内容可拦截，也没有内容可落地。
   facts: Type.Array(OFFSCREEN_FACT_INPUT_SCHEMA, { minItems: 1 }),
@@ -27,7 +28,8 @@ const NOTHING_SCHEMA = Type.Object({
   reason: Type.String({ minLength: 1 }),
 });
 
-export type ParallelLineOutput = Static<typeof EVENT_SCHEMA> | Static<typeof NOTHING_SCHEMA>;
+export type DirectorEvent = Static<typeof EVENT_SCHEMA>;
+export type ParallelLineOutput = DirectorEvent | Static<typeof NOTHING_SCHEMA>;
 
 const COMPILED_KIND = Compile(stringEnumSchema(["event", "nothing"]));
 const COMPILED_EVENT = Compile(EVENT_SCHEMA);

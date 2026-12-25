@@ -3,6 +3,7 @@ import type { FateParams, PublicActorState } from "../engine/core/state/state.ts
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { nextBackstageStep } from "../engine/core/backstage/backstage-run.ts";
 import { buildGmBrief } from "../engine/core/state/public-projection.ts";
 import { cloneState, commitState, getState, resetState } from "../engine/core/state/state-store.ts";
 import { commitTurnTool } from "../tools/settlement/commit-turn.ts";
@@ -192,22 +193,12 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   });
   assert.equal(getState().public.obligations.length, 0);
 
-  // ---- backstage 义务流程：大时间推进 → 义务 → 阻塞 → offscreen 处理 ----
+  // ---- 大段时间推进 + 幕后事件 ----
   commitTurnTool({
     summary: "守夜数小时。",
     time: { kind: "elapsed", elapsedMinutes: 45, reason: "守夜到深夜。" },
     events: [],
   });
-  assert.equal(getState().secrets.backstageObligations.length > 0, true);
-  assert.throws(
-    () =>
-      commitTurnTool({
-        summary: "义务未清就推进。",
-        time: { kind: "elapsed", elapsedMinutes: 1, reason: "应被拒绝。" },
-        events: [],
-      }),
-    /backstage/i,
-  );
   recordOffscreenEventTool({
     lineId: "caster-line",
     actorIds: ["caster"],
@@ -222,7 +213,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     hiddenNames: [],
     futureHooks: ["夜间靠近柳洞寺会先遇到结界痕迹。"],
   });
-  assert.equal(getState().secrets.backstageObligations.length, 0);
+  assert.equal(getState().secrets.offscreenEventLog.length, 1);
 
   // ---- 悬念账本 + 幕后定时事件 ----
   const hookText = textOf(updateHookTool({ kind: "open", label: "监督者的私心" }));
@@ -309,8 +300,8 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     ],
   });
   assert.equal(getState().public.scene.storyWindow?.title, "返回据点整备");
-  // beat-complete 本身是 backstage 触发器：收口后应新增一条义务，再完成一次处理流程。
-  assert.equal(getState().secrets.backstageObligations.length, 1);
+  // beat 收口后，这一回合结束时就该让幕后走一步。
+  assert.equal(nextBackstageStep(getState(), new Map()), "start");
   recordOffscreenEventTool({
     lineId: "church-line",
     actorIds: ["tohsaka-rin"],
@@ -327,7 +318,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   });
   const final = getState();
   assert.equal(final.public.obligations.length, 0);
-  assert.equal(final.secrets.backstageObligations.length, 0);
   // GM brief 全量投影可构建，且不携带任何未揭示秘密字符串。
   const brief = buildGmBrief(final.public);
   assert.equal(brief.includes("家族遗训要求独占圣杯情报"), false);

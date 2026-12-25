@@ -13,9 +13,7 @@ import {
 } from "../actor/actor-schema.ts";
 import { OPTIONAL_PROTAGONIST_GENDER_SCHEMA } from "../actor/protagonist-gender.ts";
 import {
-  BACKSTAGE_OBLIGATION_SCHEMA,
-  BACKSTAGE_RUN_SCHEMA,
-  BACKSTAGE_REVIEW_ENTRY_SCHEMA,
+  BACKSTAGE_SCHEMA,
   OFFSCREEN_EVENT_SCHEMA,
   SCHEDULED_EVENT_SCHEMA,
 } from "../backstage/backstage-state-schema.ts";
@@ -155,19 +153,7 @@ export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   scheduledEvents: Type.Array(SCHEDULED_EVENT_SCHEMA),
   /** 玩家未确认的关系信号与误判，只给 结算器和后台导演 使用 */
   relationshipSignals: Type.Array(RELATIONSHIP_SIGNAL_SCHEMA),
-  /**
-   * 后台世界推进义务账本（backlog #5 完整流程）：触发器命中时生成，
-   * 下一 canonical turn 前必须处理完成（延迟硬阻断）。与 public obligations 独立。
-   */
-  backstageObligations: Type.Array(BACKSTAGE_OBLIGATION_SCHEMA),
-  /** 后台义务的审查记录：candidate 落地 / no-change / blocked 都在此留痕，不污染 public */
-  backstageReviewLog: Type.Array(BACKSTAGE_REVIEW_ENTRY_SCHEMA),
-  /** 后台压力计数：跨回合的连续无代价计数器 */
-  /**
-   * 已启动、尚无定论的后台导演运行。结果由宿主按 runId 送达；候选到达后，落地或不采用
-   * 才会清除这一条，已产出的候选不会静默丢失。
-   */
-  backstageRuns: Type.Array(BACKSTAGE_RUN_SCHEMA),
+  backstage: BACKSTAGE_SCHEMA,
 });
 
 export const STATE_SCHEMA = Type.Object({

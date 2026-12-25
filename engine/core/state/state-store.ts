@@ -1,4 +1,4 @@
-import type { BackstageResults } from "../backstage/backstage-runs.ts";
+import type { BackstageResults } from "../backstage/backstage-run.ts";
 import type { HumanActorState, PublicGameState, State } from "./state.ts";
 
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -179,9 +179,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       offscreenEventLog: [],
       scheduledEvents: [],
       relationshipSignals: [],
-      backstageObligations: [],
-      backstageReviewLog: [],
-      backstageRuns: [],
+      backstage: { run: null, beatCompleted: false, note: null },
     },
   };
 }

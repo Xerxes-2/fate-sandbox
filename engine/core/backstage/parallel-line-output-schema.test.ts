@@ -20,9 +20,6 @@ void test("nothing needs a reason", () => {
 void test("a malformed answer names the field at fault", () => {
   assert.throws(() => parseParallelLineOutput("只有文字"), /没有返回 JSON/u);
   assert.throws(() => parseParallelLineOutput('{"kind":"progress"}'), /kind 必须是允许值之一/u);
-  const { summary: _summary, ...incomplete } = {
-    summary: "",
-    ...backstageCandidate("caster"),
-  };
+  const { summary: _summary, ...incomplete } = backstageCandidate("caster");
   assert.throws(() => parseParallelLineOutput(JSON.stringify(incomplete)), /summary/u);
 });

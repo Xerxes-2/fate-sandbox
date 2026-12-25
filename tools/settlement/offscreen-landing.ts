@@ -2,27 +2,22 @@ import type { OffscreenEventInput } from "../../engine/core/backstage/offscreen-
 import type { State } from "../../engine/core/state/state.ts";
 import type { ToolResult } from "../runtime/tool-result.ts";
 
-import { settleOldestBackstageObligation } from "../../engine/core/backstage/backstage-obligation.ts";
-import { clearBackstageLine } from "../../engine/core/backstage/backstage-runs.ts";
+import { openCandidate, setRunStatus } from "../../engine/core/backstage/backstage-run.ts";
 import { recordOffscreenEvent } from "../../engine/core/backstage/offscreen-event.ts";
+import { getBackstageResults } from "../../engine/core/state/state-store.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
-/** 幕后事件落地：不论是 GM 自己写的还是采用的候选，都算完成一条后台义务。 */
+/** 幕后事件落地。写的正是候选那条线时，候选就有了定论，不再展示。 */
 export function landOffscreenEvent(selectEvent: (draft: State) => OffscreenEventInput): ToolResult {
   return runDomainEventTool({
     execute: (draft) => {
       const event = selectEvent(draft);
-      const result = recordOffscreenEvent(draft, event);
-      settleOldestBackstageObligation(draft, {
-        outcome: "landed",
-        reasonCode: "candidate-landed",
-        note: event.summary,
-      });
-      // 该 line 已有定论：对应的运行（含仍在跑的）不再需要审查。
-      clearBackstageLine(draft, event.lineId);
-      return { result };
+      if (openCandidate(draft, getBackstageResults())?.lineId === event.lineId) {
+        setRunStatus(draft, "settled");
+      }
+      return recordOffscreenEvent(draft, event);
     },
-    message: ({ result }) =>
+    message: (result) =>
       [
         `幕后事件已记录：${result.eventId}`,
         ...result.facts.map(

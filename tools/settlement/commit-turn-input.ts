@@ -27,16 +27,22 @@ const DOMAIN_BY_KIND: ReadonlyMap<unknown, TurnCommitEvent["kind"]> = new Map([
   ...MEMORY_EVENT_KINDS.map((kind) => [kind, "memory"] as const),
 ]);
 
-export function parseTurnCommitInput(params: unknown): TurnCommitInput {
+export function parseTurnCommitInput(
+  params: unknown,
+): TurnCommitInput & { backstageNote: string | undefined } {
   if (!isRecord(params) || !Array.isArray(params["events"])) {
     throw new Error("commit_turn 参数必须是对象，且 events 必须是数组。");
   }
   const time = parseTurnTimePolicySchema(params["time"], "time");
-  const { summary } = params;
+  const { summary, backstageNote } = params;
   return {
     summary: typeof summary === "string" && summary.trim().length > 0 ? summary : time.reason,
     time,
     events: params["events"].map((event, index) => parseTurnEvent(event, `events[${index}]`)),
+    backstageNote:
+      typeof backstageNote === "string" && backstageNote.trim() !== ""
+        ? backstageNote.trim()
+        : undefined,
   };
 }
 

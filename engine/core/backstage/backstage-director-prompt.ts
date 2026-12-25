@@ -17,30 +17,23 @@ import { BACKSTAGE_DIRECTOR_PERSONA } from "./backstage-director-persona.ts";
 import { npcLedgerLines, standingSecretLines } from "./npc-ledger.ts";
 import { offscreenTimeRange } from "./offscreen-event.ts";
 
-export interface BackstageLineRequest {
-  lineId: string;
-  /** 启动后本回合还会推进多少分钟。 */
-  elapsedMinutes: number;
-  /** GM 对这条线的要求，以及本回合刚发生、还没有提交的事。 */
-  note?: string;
-}
-
-const RECENT_EVENT_LIMIT = 6;
+const RECENT_EVENT_LIMIT = 8;
 const RECENT_PUBLIC_EVENT_LIMIT = 5;
 const RECENT_SIGNAL_LIMIT = 8;
+const RECENT_TURN_LIMIT = 6;
 
-export function buildBackstageDirectorPrompt(state: State, request: BackstageLineRequest): string {
+export function buildBackstageDirectorPrompt(state: State): string {
   const { campaign, scene } = state.public;
+  const { note } = state.secrets.backstage;
   return [
     BACKSTAGE_DIRECTOR_PERSONA,
     section("这一局", [
       `${campaign.title}：${campaign.premise}`,
       ...worldRules(campaign.timeline).map((rule) => `- ${rule}`),
     ]),
-    section("这条线", [
-      `line：${request.lineId}`,
-      `时段：${formatTimeWindow(state, request)}`,
-      ...(request.note === undefined ? [] : [`GM 的要求：${request.note}`]),
+    section("这一次", [
+      `时段：${formatTimeWindow(state)}`,
+      ...(note === null ? [] : [`GM 的要求：${note}`]),
     ]),
     section(
       "不得发生",
@@ -50,7 +43,7 @@ export function buildBackstageDirectorPrompt(state: State, request: BackstageLin
     section("NPC 账本", npcLedgerLines(state)),
     section("已登记的人物", actorLines(state)),
     section("关系", relationshipLines(state)),
-    section("最近的幕后事件（从旧到新）", recentEventLines(state, request.lineId)),
+    section("最近的幕后事件（从旧到新）", recentEventLines(state)),
     section("主角这边（幕后的人未必知道）", protagonistSideLines(state)),
     section("世界线资料（原作背景；与上面不一致时以上面为准）", [
       timelineNotes(campaign.timeline) ?? "",
@@ -65,13 +58,12 @@ function section(title: string, lines: readonly string[]): string {
   return body.length === 0 ? "" : [`# ${title}`, ...body].join("\n");
 }
 
-function formatTimeWindow(state: State, request: BackstageLineRequest): string {
+/** 从最近一件幕后事件到现在；这段时间世界一直在走。 */
+function formatTimeWindow(state: State): string {
   const { timezone } = state.public.clock;
-  const { start, end } = offscreenTimeRange(state, request.lineId);
-  const from = Temporal.Instant.from(start);
-  const until = Temporal.Instant.from(end).add({ minutes: request.elapsedMinutes });
-  const minutes = Math.round(until.since(from).total("minutes"));
-  return `${formatHumanTime(start, timezone).display} 到 ${formatHumanTime(until.toString(), timezone).display}，共 ${minutes} 分钟`;
+  const { start, end } = offscreenTimeRange(state, state.secrets.offscreenEventLog.at(-1));
+  const minutes = Math.round(Temporal.Instant.from(end).since(start).total("minutes"));
+  return `${formatHumanTime(start, timezone).display} 到 ${formatHumanTime(end, timezone).display}，共 ${minutes} 分钟`;
 }
 
 function actorLines(state: State): string[] {
@@ -102,14 +94,10 @@ function signalOrder({ id }: RelationshipSignal): number {
   return Number(/-(\d+)$/u.exec(id)?.[1] ?? 0);
 }
 
-/** 这条线自己的上一件事总要在场，哪怕它早已不算最近。 */
-function recentEventLines(state: State, lineId: string): string[] {
-  const log = state.secrets.offscreenEventLog;
-  const recent = log.slice(-RECENT_EVENT_LIMIT);
-  const previous = log.findLast((event) => event.lineId === lineId);
-  const events =
-    previous === undefined || recent.includes(previous) ? recent : [previous, ...recent];
-  return events.flatMap((event) => eventLines(state, event));
+function recentEventLines(state: State): string[] {
+  return state.secrets.offscreenEventLog
+    .slice(-RECENT_EVENT_LIMIT)
+    .flatMap((event) => eventLines(state, event));
 }
 
 function eventLines(state: State, event: OffscreenEvent): string[] {
@@ -124,7 +112,7 @@ function eventLines(state: State, event: OffscreenEvent): string[] {
 }
 
 function protagonistSideLines(state: State): string[] {
-  const { scene, memory } = state.public;
+  const { scene, memory, turnLog } = state.public;
   const { region, site, detail } = scene.location;
   return [
     `地点：${[region, site, detail].filter((part) => part.length > 0).join(" · ")}`,
@@ -135,6 +123,7 @@ function protagonistSideLines(state: State): string[] {
       .map(({ text }) => `- 公开的事：${text}`),
     ...memory.eventLog
       .slice(-RECENT_PUBLIC_EVENT_LIMIT)
-      .map(({ title, summary }) => `- 刚发生：${title}，${summary}`),
+      .map(({ title, summary }) => `- 大事：${title}，${summary}`),
+    ...turnLog.slice(-RECENT_TURN_LIMIT).map(({ summary }) => `- 刚发生：${summary}`),
   ];
 }

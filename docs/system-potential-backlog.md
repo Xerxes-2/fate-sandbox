@@ -43,7 +43,6 @@
 - **#6**：按当前地点和在场人物，自动把 2 到 3 条相关旧记忆放进 state brief。现在只能由 GM 主动调用 `recall_memory`。
 - **#8**：审计还不读悬念账本，查不出账本之外反复出现的悬念。
 - **#13**：渲染器更早的回合滑出摘要层后就看不到了，可以加一层篇章级摘要。
-- **#17**：审计统计后台压力类型的连续重复率。
 
 ## 已落地
 
@@ -53,7 +52,7 @@
 | 2   | 悬念账本             | `engine/core/memory/hooks.ts`、`update_hook`。同时施压的悬念有上限，复现必须带来新状态                                                                          |
 | 3   | 幕后定时事件         | `engine/core/backstage/scheduled-event.ts`、`update_hook`。最初的阵营时钟已删除，改为到期提醒                                                                   |
 | 4   | 回合义务账本         | `engine/core/turn/obligations.ts`。战斗裁决的后果没有落地时，`commit_turn` 拒绝提交                                                                             |
-| 5   | 后台平行线           | `run_parallel_line` 装配输入，`host/director-task.ts` 运行，`parallel-line-output-schema.ts` 验收；义务见 `backstage-obligation.ts`（ADR 0005、0006、0009）     |
+| 5   | 后台导演             | `engine/core/backstage/backstage-run.ts` 决定何时启动，`host/director-task.ts` 运行，`parallel-line-output-schema.ts` 验收（ADR 0005、0009）                    |
 | 6   | NPC 印象卡与记忆检索 | `engine/core/actor/actor-impression.ts`、`engine/core/memory/memory-recall.ts`，工具是 `update_npc` 和 `recall_memory`                                          |
 | 8   | 存档审计             | `pnpm audit:session`，指标在 `engine/audit/session-audit.ts`                                                                                                    |
 | 9   | 确定性随机源         | `engine/core/utils/seeded-rng.ts`                                                                                                                               |
@@ -63,7 +62,6 @@
 | 13  | 渲染侧分层历史       | `engine/render/render-turn.ts`：近期回合用全文，更早的用一行摘要；摘要由 `host/render-task.ts` 的后台任务写入，缺失时退回 packet 的机械摘要                     |
 | 15  | NPC 动机与认知边界   | `engine/core/actor/actor-agenda.ts`、`update_npc`                                                                                                               |
 | 16  | 关系信号账本         | `engine/core/actor/relationship-signal.ts`、`update_npc`                                                                                                        |
-| 17  | 各世界线的后台压力表 | `world-data/timeline-pressure-palettes.ts`，由后台导演的输入装配读取                                                                                            |
 | 18  | Windows 启动脚本     | `start.ps1` 与 `start.sh` 都只启动 `host/main.ts`                                                                                                               |
 | 20  | 旧正文搜索           | `engine/session-chronology/prose-search.ts`、`search_prose`。GM 按关键词查当前分支的正文原文，补上没有记账的细节                                                |
 

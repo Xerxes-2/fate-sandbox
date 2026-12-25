@@ -213,11 +213,9 @@ function buildPresenceImpressionsText(): string {
 /** GM-only 后台账本（secret 层）：只进结算请求，勿接入 public-projection 或渲染器。 */
 function buildBackstageLedgerText(): string {
   return [
-    "后台平行线账本（仅 GM 可见的决策参考；含隐藏信息，绝不得渲染给玩家、不得泄入正文）：",
+    "后台账本（仅 GM 可见的决策参考；含隐藏信息，绝不得渲染给玩家、不得泄入正文）：",
     "",
     buildBackstageGmBrief(getState(), getBackstageResults()),
-    "",
-    "有候选待审查时，先决定落地或不采用，再起新线。",
   ].join("\n");
 }
 

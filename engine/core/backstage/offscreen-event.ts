@@ -25,7 +25,10 @@ export function recordOffscreenEvent(
     id: eventId,
     lineId: input.lineId,
     actorIds: [...input.actorIds],
-    timeRange: offscreenTimeRange(draft, input.lineId),
+    timeRange: offscreenTimeRange(
+      draft,
+      draft.secrets.offscreenEventLog.findLast(({ lineId }) => lineId === input.lineId),
+    ),
     summary: input.summary,
     hiddenNames: input.hiddenNames.filter((name) => !isPublic(name)),
     futureHooks: [...input.futureHooks],
@@ -54,12 +57,14 @@ export function recordOffscreenEvent(
 }
 
 /**
- * 幕后事件覆盖的时段由游戏时钟推出，不由模型填写：从这条线上次推进到现在。
- * 没有历史的线最多回看一天，且不早于开局。
+ * 幕后事件覆盖的时段由游戏时钟推出，不由模型填写：从上一件事到现在。
+ * 没有上一件事时最多回看一天，且不早于开局。
  */
-export function offscreenTimeRange(state: State, lineId: string): OffscreenEvent["timeRange"] {
+export function offscreenTimeRange(
+  state: State,
+  previous: OffscreenEvent | undefined,
+): OffscreenEvent["timeRange"] {
   const { startedAt, currentAt } = state.public.clock;
-  const previous = state.secrets.offscreenEventLog.findLast((event) => event.lineId === lineId);
   if (previous !== undefined) {
     return { start: previous.timeRange.end, end: currentAt };
   }

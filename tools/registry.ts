@@ -12,10 +12,8 @@ import { initializeNewGameToolDefinition } from "./settlement/initialize-new-gam
 import { recallMemoryToolDefinition } from "./settlement/recall-memory.ts";
 import { recordOffscreenEventToolDefinition } from "./settlement/record-offscreen-event.ts";
 import { recordSecretToolDefinition } from "./settlement/record-secret.ts";
-import { resolveBackstageLineToolDefinition } from "./settlement/resolve-backstage-line.ts";
 import { resolveCombatExchangeToolDefinition } from "./settlement/resolve-combat-exchange.ts";
 import { retireActorToolDefinition } from "./settlement/retire-actor.ts";
-import { runParallelLineToolDefinition } from "./settlement/run-parallel-line.ts";
 import { submitDirectionPacketToolDefinition } from "./settlement/submit-direction-packet.ts";
 import { updateHookToolDefinition } from "./settlement/update-hook.ts";
 import { updateNpcToolDefinition } from "./settlement/update-npc.ts";
@@ -33,9 +31,7 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   updateNpcToolDefinition,
   upsertActorToolDefinition,
   resolveCombatExchangeToolDefinition,
-  runParallelLineToolDefinition,
   adoptBackstageCandidateToolDefinition,
-  resolveBackstageLineToolDefinition,
   submitDirectionPacketToolDefinition,
   updateHookToolDefinition,
   lookupToolDefinition,

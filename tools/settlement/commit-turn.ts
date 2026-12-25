@@ -4,20 +4,14 @@ import type { ToolResult } from "../runtime/tool-result.ts";
 
 import { Type } from "typebox";
 
-import {
-  assertNoOpenBackstageObligation,
-  recordCanonicalTurnForBackstage,
-} from "../../engine/core/backstage/backstage-obligation.ts";
-import { dropFailedBackstageRuns } from "../../engine/core/backstage/backstage-runs.ts";
-import { getBackstageResults } from "../../engine/core/state/state-store.ts";
+import { recordTurnForDirector } from "../../engine/core/backstage/backstage-run.ts";
 import { commitTurn } from "../../engine/core/turn/turn-commit.ts";
 import { TURN_EVENT_INPUT_SCHEMA } from "../../engine/core/turn/turn-event-schema.ts";
 import { parseTurnCommitInput } from "./commit-turn-input.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 import { timePolicySchema } from "./time-policy-tool-schema.ts";
 
-// complete-beat 事件就是 beat 边界信号。
-function turnHasBeatBoundary(events: readonly TurnCommitEvent[]): boolean {
+function completesBeat(events: readonly TurnCommitEvent[]): boolean {
   return events.some((event) => event.kind === "scene" && event.event.kind === "complete-beat");
 }
 
@@ -25,14 +19,10 @@ export function commitTurnTool(params: unknown): ToolResult {
   const input = parseTurnCommitInput(params);
   return runDomainEventTool({
     execute: (draft) => {
-      // 延迟硬阻断：上一轮触发的后台推进义务无人处理时拒绝本次 canonical turn。
-      const backstageResults = getBackstageResults();
-      assertNoOpenBackstageObligation(draft, backstageResults);
-      dropFailedBackstageRuns(draft, backstageResults);
       const result = commitTurn(draft, input);
-      recordCanonicalTurnForBackstage(draft, {
-        elapsedMinutes: input.time.elapsedMinutes,
-        beatBoundary: turnHasBeatBoundary(input.events),
+      recordTurnForDirector(draft, {
+        beatCompleted: completesBeat(input.events),
+        note: input.backstageNote,
       });
       return result;
     },
@@ -72,6 +62,12 @@ export const commitTurnToolDefinition: FateToolDefinition = {
     ),
     time: timePolicySchema(),
     events: Type.Array(TURN_EVENT_INPUT_SCHEMA),
+    backstageNote: Type.Optional(
+      Type.String({
+        description:
+          "可选：留给后台导演下一次推演的一句话，想让谁动起来、什么不能发生。玩家看不到；局面引擎会自动附上，不要重复",
+      }),
+    ),
   }),
   execute: async (params) => commitTurnTool(params),
 };

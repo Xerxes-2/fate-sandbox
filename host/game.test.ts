@@ -62,6 +62,10 @@ function lastSettlement(faux: FauxModels): string {
   return JSON.stringify(last?.messages);
 }
 
+function directorRequests(faux: FauxModels): number {
+  return faux.requests.filter((request) => request.pass === "director").length;
+}
+
 function minuteOfDay(statusMarkdown: string): number {
   const [, hours, minutes] = /(\d+):(\d+)/u.exec(statusMarkdown) ?? [];
   return Number(hours) * 60 + Number(minutes);
@@ -619,59 +623,50 @@ void test("aborting the render keeps the settlement and allows rendering later",
   await game.close();
 });
 
-void test("a backstage candidate reaches the next settlement by itself and never the browser", async () => {
+void test("time passing starts the director, and its candidate reaches the GM but never the browser", async () => {
   const faux = createFauxModels();
   const { game } = await openFauxGame(faux);
-  const lineId = "caster-ryudou";
-  faux.script.director.push(fauxAssistantMessage(JSON.stringify(backstageCandidate(lineId))));
-  faux.script.settlement.push(
-    initializeServant(),
-    callTool("run_parallel_line", {
-      lineId,
-      elapsedMinutes: 60,
-    }),
-    submitPacket(),
-  );
+  faux.script.director.push(fauxAssistantMessage(JSON.stringify(backstageCandidate("caster"))));
+  faux.script.settlement.push(initializeServant(), submitPacket());
   await play(game, "开局");
+  assert.equal(directorRequests(faux), 0);
+  faux.script.settlement.push(spendTime(45), submitPacket());
+  await play(game, "守夜");
+  assert.equal(directorRequests(faux), 1);
+
   faux.script.settlement.push(submitPacket());
   const view = await play(game, "继续");
-  assert.match(lastSettlement(faux), /后台候选待审查｜line caster-ryudou/);
-  assert.match(lastSettlement(faux), /抽取沉睡住户的魔力/);
+  assert.match(lastSettlement(faux), /后台候选.*lineId: caster-ryudou/u);
+  assert.match(lastSettlement(faux), /抽取沉睡住户的魔力/u);
   assert.ok(!JSON.stringify(view).includes("沉睡住户"));
 
-  // 回到候选送达之前再走一次：新分支同样能拿到结果。
-  const second = view.turns[1];
-  assert.ok(second);
-  await game.rewind(second.inputId);
-  faux.script.settlement.push(
-    callTool("resolve_backstage_line", {
-      outcome: "no-change",
-      reasonCode: "advanced-recently",
-      note: "本轮不采用。",
-    }),
-    submitPacket(),
-  );
+  // 回到候选送达之前再走一次：新分支同样能拿到结果，采用后不再展示。
+  const third = view.turns[2];
+  assert.ok(third);
+  await game.rewind(third.inputId);
+  faux.script.settlement.push(callTool("adopt_backstage_candidate", {}), submitPacket());
   await play(game, "换个做法");
-  assert.doesNotMatch(lastSettlement(faux), /后台候选待审查/);
+  assert.doesNotMatch(lastSettlement(faux), /后台候选/u);
+  assert.match(lastSettlement(faux), /结界外扩/u);
+  assert.equal(directorRequests(faux), 1);
   await game.close();
 });
 
-void test("a director that answers garbage is reported instead of running forever", async () => {
+void test("a director that answers garbage is reported and tried again on the next turn", async () => {
   const faux = createFauxModels();
-  const { game } = await openFauxGame(faux);
-  faux.script.director.push(fauxAssistantMessage("我先想一想"));
-  faux.script.settlement.push(
-    initializeServant(),
-    callTool("run_parallel_line", {
-      lineId: "caster-ryudou",
-      elapsedMinutes: 60,
-    }),
-    submitPacket(),
+  const { game, warnings } = await openFauxGame(faux);
+  faux.script.director.push(
+    fauxAssistantMessage("我先想一想"),
+    fauxAssistantMessage(JSON.stringify(backstageCandidate("caster"))),
   );
+  faux.script.settlement.push(initializeServant(), spendTime(45), submitPacket());
   await play(game, "开局");
   faux.script.settlement.push(submitPacket());
   await play(game, "继续");
-  assert.match(lastSettlement(faux), /caster-ryudou 的导演运行失败：候选未通过结构验收/);
+  assert.match(warnings.join("\n"), /后台导演没有产出候选.*候选未通过结构验收/u);
+  faux.script.settlement.push(submitPacket());
+  await play(game, "再继续");
+  assert.match(lastSettlement(faux), /后台候选/u);
   await game.close();
 });
 
