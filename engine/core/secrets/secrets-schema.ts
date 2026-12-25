@@ -5,7 +5,6 @@ import { Compile } from "typebox/compile";
 
 import { NOBLE_PHANTASM_SCHEMA } from "../actor/actor-schema.ts";
 import {
-  ISO_INSTANT_SCHEMA,
   NON_EMPTY_STRING_ARRAY_SCHEMA,
   NON_EMPTY_STRING_SCHEMA,
   nullable,
@@ -88,13 +87,6 @@ export const SECRET_FACT_SCHEMA = Type.Object({
   ]),
   /** 出自哪个幕后事件；开局或 record_secret 登记的为 null。 */
   sourceEventId: nullable(NON_EMPTY_STRING_SCHEMA),
-});
-
-export const SECRET_EVENT_MEMORY_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  time: ISO_INSTANT_SCHEMA,
-  summary: NON_EMPTY_STRING_SCHEMA,
-  relatedActorIds: NON_EMPTY_STRING_ARRAY_SCHEMA,
 });
 
 export const ACTOR_AGENDA_STATE_SCHEMA = Type.Object({

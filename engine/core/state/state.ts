@@ -63,7 +63,7 @@ export type {
 } from "../actor/actor-state.ts";
 export type { BackstageRun, OffscreenEvent, ScheduledEvent } from "../backstage/backstage-state.ts";
 export type { DebtState, EconomyState, MoneyPurse } from "../economy/economy-state.ts";
-export type { HookState, HookStatus } from "../memory/hook-schema.ts";
+export type { HookState } from "../memory/hook-schema.ts";
 export type {
   CampaignMemory,
   DailyEventMemory,
@@ -75,7 +75,6 @@ export type {
   ActorAgendaState,
   ActorKnowledgeLens,
   SecretActorState,
-  SecretEventMemory,
   SecretFact,
 } from "../secrets/secrets-state.ts";
 export type {

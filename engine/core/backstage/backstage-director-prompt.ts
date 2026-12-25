@@ -103,7 +103,7 @@ function recentEventLines(state: State): string[] {
 function eventLines(state: State, event: OffscreenEvent): string[] {
   const end = formatHumanTime(event.timeRange.end, state.public.clock.timezone).display;
   return [
-    `- ${event.lineId}｜${end}｜${event.actorIds.join("、")}｜${event.summary}`,
+    `- ${[event.lineId, end, event.actorIds.join("、"), event.summary].filter(Boolean).join("｜")}`,
     ...state.secrets.facts
       .filter(({ sourceEventId }) => sourceEventId === event.id)
       .map(({ text, knownBy }) => `  - 知情：${knownBy.join("、")}｜${text}`),

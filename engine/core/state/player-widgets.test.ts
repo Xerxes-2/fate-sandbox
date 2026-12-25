@@ -129,43 +129,19 @@ void test("buildRelationsMarkdown shows recent relationship signals", () => {
 
 // ─── /hooks ──────────────────────────────────────────────────────
 
-void test("buildHooksMarkdown shows hooks by category", () => {
+void test("buildHooksMarkdown shows the latest progress and keeps closed ones apart", () => {
   const draft = createInitialState();
+  const at = draft.public.clock.currentAt;
   draft.public.hooks.push(
-    {
-      id: "h1",
-      label: "柳洞寺结界异变",
-      status: "active",
-      lastSurfacedAt: "",
-      surfaceCount: 3,
-      lastNovelty: "",
-    },
-    {
-      id: "h2",
-      label: "教会地下室",
-      status: "parked",
-      lastSurfacedAt: "",
-      surfaceCount: 1,
-      lastNovelty: "",
-    },
-    {
-      id: "h3",
-      label: "初遇 Lancer",
-      status: "paid",
-      lastSurfacedAt: "",
-      surfaceCount: 2,
-      lastNovelty: "",
-    },
+    { id: "h1", label: "柳洞寺异变", isOpen: true, progress: [{ at, text: "山门封闭" }] },
+    { id: "h2", label: "初遇 Lancer", isOpen: false, progress: [{ at, text: "他先退走" }] },
   );
 
-  const md = buildHooksMarkdown(draft.public);
+  const [open = "", closed = ""] = buildHooksMarkdown(draft.public).split("### 已了结");
 
-  assert.match(md, /活跃/);
-  assert.match(md, /柳洞寺结界异变/);
-  assert.match(md, /暂搁/);
-  assert.match(md, /教会地下室/);
-  assert.match(md, /已结/);
-  assert.match(md, /初遇 Lancer/);
+  assert.match(open, /柳洞寺异变（最新：山门封闭）/);
+  assert.doesNotMatch(open, /Lancer/);
+  assert.match(closed, /初遇 Lancer（最新：他先退走）/);
 });
 
 void test("buildHooksMarkdown shows empty message", () => {
@@ -206,14 +182,7 @@ void test("buildJournalMarkdown shows events and turn log", () => {
 
 void test("buildRecapMarkdown shows campaign overview", () => {
   const draft = createInitialState();
-  draft.public.hooks.push({
-    id: "h1",
-    label: "柳洞寺结界",
-    status: "active",
-    lastSurfacedAt: "",
-    surfaceCount: 2,
-    lastNovelty: "",
-  });
+  draft.public.hooks.push({ id: "h1", label: "柳洞寺结界", isOpen: true, progress: [] });
   draft.public.memory.eventLog.push({
     id: "evt-1",
     time: "2004-01-30T10:00:00.000Z",

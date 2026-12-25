@@ -5,10 +5,11 @@
  * 每个函数返回 Markdown 字符串，由 Web 面板渲染。
  */
 
-import type { PublicGameState } from "./state.ts";
+import type { HookState, PublicGameState } from "./state.ts";
 
 import { actorDisplayName } from "../actor/actor-display.ts";
 import { recentPlayerKnownRelationshipSignals } from "../actor/relationship-signal.ts";
+import { describeHook } from "../memory/hooks.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 
 // ─── /relations ──────────────────────────────────────────────────
@@ -108,56 +109,19 @@ export function buildRelationsMarkdown(publicState: PublicGameState): string {
 
 // ─── /hooks ──────────────────────────────────────────────────────
 
-const HOOK_STATUS_LABELS: Record<string, string> = {
-  active: "🔴 进行中",
-  parked: "⏸️ 暂搁",
-  paid: "✅ 已兑现",
-  escalated: "⚡ 已升级",
-  retired: "🔒 已退场",
-};
-
 export function buildHooksMarkdown(publicState: PublicGameState): string {
-  const sections: string[] = ["## 未了的事", ""];
+  const open = publicState.hooks.filter(({ isOpen }) => isOpen);
+  const closed = publicState.hooks.filter(({ isOpen }) => !isOpen);
+  return [
+    "## 未了的事",
+    "",
+    ...(open.length === 0 ? ["暂时没有未了的事。"] : open.map(hookLine)),
+    ...(closed.length === 0 ? [] : ["", "### 已了结", "", ...closed.map(hookLine)]),
+  ].join("\n");
+}
 
-  const hooks = publicState.hooks;
-  if (hooks.length === 0) {
-    sections.push("暂时没有未了的事。");
-    return sections.join("\n").trimEnd();
-  }
-
-  const active = hooks.filter((h) => h.status === "active" || h.status === "escalated");
-  const parked = hooks.filter((h) => h.status === "parked");
-  const resolved = hooks.filter((h) => h.status === "paid" || h.status === "retired");
-
-  if (active.length > 0) {
-    sections.push("### 活跃", "");
-    for (const hook of active) {
-      const label = HOOK_STATUS_LABELS[hook.status] ?? hook.status;
-      sections.push(`- ${label} **${hook.label}**（出现 ${hook.surfaceCount} 次）`);
-    }
-    sections.push("");
-  }
-
-  if (parked.length > 0) {
-    sections.push("### 暂搁", "");
-    for (const hook of parked) {
-      sections.push(
-        `- ${HOOK_STATUS_LABELS["parked"]} **${hook.label}**（出现 ${hook.surfaceCount} 次）`,
-      );
-    }
-    sections.push("");
-  }
-
-  if (resolved.length > 0) {
-    sections.push("### 已结", "");
-    for (const hook of resolved) {
-      const label = HOOK_STATUS_LABELS[hook.status] ?? hook.status;
-      sections.push(`- ${label} **${hook.label}**`);
-    }
-    sections.push("");
-  }
-
-  return sections.join("\n").trimEnd();
+function hookLine(hook: HookState): string {
+  return `- ${describeHook(hook)}`;
 }
 
 // ─── /journal ────────────────────────────────────────────────────
@@ -256,17 +220,9 @@ export function buildRecapMarkdown(publicState: PublicGameState): string {
     sections.push("");
   }
 
-  // Active hooks
-  const activeHooks = publicState.hooks.filter(
-    (hook) => hook.status === "active" || hook.status === "escalated",
-  );
-  if (activeHooks.length > 0) {
-    sections.push("### 未了的事", "");
-    for (const hook of activeHooks) {
-      const label = hook.status === "escalated" ? "⚡" : "🔴";
-      sections.push(`- ${label} ${hook.label}`);
-    }
-    sections.push("");
+  const openHooks = publicState.hooks.filter(({ isOpen }) => isOpen);
+  if (openHooks.length > 0) {
+    sections.push("### 未了的事", "", ...openHooks.map(hookLine), "");
   }
 
   // Current scene

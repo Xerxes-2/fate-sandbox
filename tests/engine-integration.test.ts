@@ -217,7 +217,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   const hookText = textOf(updateHookTool({ kind: "open", label: "监督者的私心" }));
   const hookId = /hook-[\w-]+/u.exec(hookText)?.[0];
   assert.ok(hookId, `无法从 update_hook 输出提取 hookId：${hookText}`);
-  updateHookTool({ kind: "surface", hookId, novelty: "言峰深夜出现在商店街尽头。" });
+  updateHookTool({ kind: "update", hookId, progress: "言峰深夜出现在商店街尽头。" });
   updateHookTool({ kind: "schedule", dueInMinutes: 720, summary: "柳洞寺大结界完成" });
   assert.equal(getState().secrets.scheduledEvents.length, 1);
 

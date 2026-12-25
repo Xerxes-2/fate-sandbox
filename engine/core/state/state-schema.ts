@@ -22,11 +22,7 @@ import { ECONOMY_STATE_SCHEMA } from "../economy/economy-schema.ts";
 import { HOOK_STATE_SCHEMA } from "../memory/hook-schema.ts";
 import { CAMPAIGN_MEMORY_SCHEMA } from "../memory/memory-schema.ts";
 import { SCENE_STATE_SCHEMA } from "../scene/scene-schema.ts";
-import {
-  SECRET_ACTOR_STATE_SCHEMA,
-  SECRET_FACT_SCHEMA,
-  SECRET_EVENT_MEMORY_SCHEMA,
-} from "../secrets/secrets-schema.ts";
+import { SECRET_ACTOR_STATE_SCHEMA, SECRET_FACT_SCHEMA } from "../secrets/secrets-schema.ts";
 import { LOCATION_STATE_SCHEMA } from "../turn/turn-time-schema.ts";
 import { normalizeIsoInstant } from "../utils/date-time.ts";
 import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.ts";
@@ -124,7 +120,6 @@ export const PUBLIC_GAME_STATE_SCHEMA = Type.Object({
   exchanges: Type.Array(COMBAT_EXCHANGE_RECORD_SCHEMA),
   /** 裁决已出、尚未落地的强制状态变更；canonical commit 前必须清空 */
   obligations: Type.Array(TURN_OBLIGATION_SCHEMA),
-  /** 未了的事：hook budget 从 prompt 自觉变成领域对象（backlog #2） */
   hooks: Type.Array(HOOK_STATE_SCHEMA),
   /** 玩家已知的关系信号证据链；只记录行为证据，不写隐藏内心判词 */
   relationshipSignals: Type.Array(RELATIONSHIP_SIGNAL_SCHEMA),
@@ -141,7 +136,6 @@ export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   actorStates: Type.Record(Type.String(), SECRET_ACTOR_STATE_SCHEMA),
   /** 所有还不是人人知道的事，见 secret-facts.ts */
   facts: Type.Array(SECRET_FACT_SCHEMA),
-  secretEventLog: Type.Array(SECRET_EVENT_MEMORY_SCHEMA),
   offscreenEventLog: Type.Array(OFFSCREEN_EVENT_SCHEMA),
   /** 幕后定时事件：越过 dueAt 后 canonical commit 会在返回值里列出待处理项 */
   scheduledEvents: Type.Array(SCHEDULED_EVENT_SCHEMA),
@@ -210,9 +204,6 @@ function normalizeStateDatesInPlace(state: State): void {
     dailySummary.endDate = normalizeIsoInstant(dailySummary.endDate, "dailySummary.endDate");
   }
 
-  for (const event of state.secrets.secretEventLog) {
-    event.time = normalizeIsoInstant(event.time, "secretEvent.time");
-  }
   for (const event of state.secrets.offscreenEventLog) {
     event.timeRange.start = normalizeIsoInstant(
       event.timeRange.start,

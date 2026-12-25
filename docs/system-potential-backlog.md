@@ -49,7 +49,7 @@
 | #   | 内容                 | 现在的位置                                                                                                                                                      |
 | --- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | 正文机械 lint        | `engine/audit/lint-rules.ts`，渲染与审计共用。只收“出现即错误”的模式，措辞品味归 `prompts/render/style-rules.md`；本地附加规则放 `prompts/user/prose-lint.json` |
-| 2   | 悬念账本             | `engine/core/memory/hooks.ts`、`update_hook`。同时施压的悬念有上限，复现必须带来新状态                                                                          |
+| 2   | 悬念账本             | `engine/core/memory/hooks.ts`、`update_hook`。记下、写进展、了结；同时未了的有上限                                                                              |
 | 3   | 幕后定时事件         | `engine/core/backstage/scheduled-event.ts`、`update_hook`。最初的阵营时钟已删除，改为到期提醒                                                                   |
 | 4   | 回合义务账本         | `engine/core/turn/obligations.ts`。战斗裁决的后果没有落地时，`commit_turn` 拒绝提交                                                                             |
 | 5   | 后台导演             | `engine/core/backstage/backstage-run.ts` 决定何时启动，`host/director-task.ts` 运行，`parallel-line-output-schema.ts` 验收（ADR 0005、0009）                    |

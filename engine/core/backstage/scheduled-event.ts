@@ -2,7 +2,7 @@
  * 幕后定时事件：约定在未来某个游戏内时刻发生的事。
  *
  * 入口是 update_hook，但内容属于秘密，存在 secrets.scheduledEvents 里，不进公开的
- * “未了的事”。到期后由 canonical commit 的返回值和幕后简报提醒，GM 无需自行记忆。
+ * “未了的事”。到期后由 commit_turn 的返回值和幕后简报提醒，GM 无需自行记忆。
  */
 
 import type { ScheduledEvent, State } from "../state/state.ts";
@@ -12,6 +12,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { formatHumanTime } from "../utils/date-time.ts";
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString, assertNonNegativeInteger } from "../utils/typebox-validation.ts";
+import { recordOffscreenEvent } from "./offscreen-event.ts";
 
 export function scheduleEvent(draft: State, dueInMinutes: number, summary: string): ScheduledEvent {
   const event: ScheduledEvent = {
@@ -23,7 +24,7 @@ export function scheduleEvent(draft: State, dueInMinutes: number, summary: strin
   return event;
 }
 
-/** 到期处理：结果记入 secretEventLog 后移除。 */
+/** 到期处理：结果成为一件幕后事件，后台导演下一次推演会读到。 */
 export function resolveScheduledEvent(
   draft: State,
   eventId: string,
@@ -31,11 +32,13 @@ export function resolveScheduledEvent(
 ): ScheduledEvent {
   const outcomeValue = assertNonEmptyString(outcome, "outcome");
   const event = requireScheduledEvent(draft, eventId);
-  draft.secrets.secretEventLog.push({
-    id: createId(draft, "secret-event"),
-    time: draft.public.clock.currentAt,
-    summary: `[scheduled:${event.summary}] ${outcomeValue}`,
-    relatedActorIds: [],
+  recordOffscreenEvent(draft, {
+    lineId: event.id,
+    actorIds: [],
+    summary: `${event.summary}：${outcomeValue}`,
+    facts: [],
+    hiddenNames: [],
+    futureHooks: [],
   });
   draft.secrets.scheduledEvents = draft.secrets.scheduledEvents.filter(
     (entry) => entry.id !== event.id,
@@ -48,9 +51,7 @@ export function postponeScheduledEvent(
   draft: State,
   eventId: string,
   dueInMinutes: number,
-  reason: string,
 ): ScheduledEvent {
-  assertNonEmptyString(reason, "reason");
   const event = requireScheduledEvent(draft, eventId);
   event.dueAt = dueInstant(draft, dueInMinutes);
   return event;
@@ -68,7 +69,7 @@ export function collectDueNotices(state: State): string[] {
     .filter((event) => Temporal.Instant.compare(Temporal.Instant.from(event.dueAt), now) <= 0)
     .map(
       (event) =>
-        `⏰ 幕后定时事件已到期（${event.id}）：${event.summary}。用 update_hook 处理：已经发生用 resolve-due，有理由延后用 postpone-due。`,
+        `⏰ 幕后定时事件已到期（${event.id}）：${event.summary}。用 update_hook 处理：已经发生用 resolve-due，延后用 postpone-due。`,
     );
 }
 

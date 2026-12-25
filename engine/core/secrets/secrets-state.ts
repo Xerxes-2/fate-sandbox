@@ -4,7 +4,6 @@ import type {
   ACTOR_AGENDA_STATE_SCHEMA,
   ACTOR_KNOWLEDGE_LENS_SCHEMA,
   SECRET_ACTOR_STATE_SCHEMA,
-  SECRET_EVENT_MEMORY_SCHEMA,
   SECRET_FACT_SCHEMA,
 } from "./secrets-schema.ts";
 
@@ -19,4 +18,3 @@ export type SecretActorState = Static<typeof SECRET_ACTOR_STATE_SCHEMA>;
 export type SecretFact = Static<typeof SECRET_FACT_SCHEMA>;
 export type ActorAgendaState = Static<typeof ACTOR_AGENDA_STATE_SCHEMA>;
 export type ActorKnowledgeLens = Static<typeof ACTOR_KNOWLEDGE_LENS_SCHEMA>;
-export type SecretEventMemory = Static<typeof SECRET_EVENT_MEMORY_SCHEMA>;

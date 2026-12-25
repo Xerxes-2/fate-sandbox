@@ -21,7 +21,6 @@ void test("scheduled events go through update_hook but never reach public state"
     kind: "postpone-due",
     eventId: event.id,
     dueInMinutes: 240,
-    reason: "校门有人值守",
   });
   assert.notEqual(getState().secrets.scheduledEvents[0]?.dueAt, event.dueAt);
   updateHookTool({ kind: "resolve-due", eventId: event.id, outcome: "代行者进入旧校舍" });

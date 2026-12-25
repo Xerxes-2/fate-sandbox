@@ -1,125 +1,68 @@
-/**
- * 未了的事（hook）账本：同时施压的数量有硬上限，再次出现、升级或了结都必须写明
- * 有什么新变化，了结的留在账本里可查。
- */
+/** 未了的事的账本：记下、写进展、了结。了结的留着可查。 */
 
 import type { HookState, State } from "../state/state.ts";
 
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 
-/** 同时施压（active + escalated）的 hook 数量上限。 */
-export const MAX_ACTIVE_HOOKS = 2;
-
-const TERMINAL_STATUSES: readonly HookState["status"][] = ["paid", "retired"];
+/** 不了结旧的就不能一直加新的。 */
+export const MAX_OPEN_HOOKS = 6;
 
 export function openHook(draft: State, label: string): HookState {
   const labelValue = assertNonEmptyString(label, "label");
-  assertActiveBudget(draft);
+  const open = draft.public.hooks.filter(({ isOpen }) => isOpen);
+  if (open.length >= MAX_OPEN_HOOKS) {
+    throw new Error(
+      `未了的事已有 ${open.length} 件：${open.map((hook) => `${hook.id}｜${hook.label}`).join("；")}。先了结不会再有下文的（close），再记新的。`,
+    );
+  }
   const hook: HookState = {
     id: createId(draft, "hook"),
     label: labelValue,
-    status: "active",
-    lastSurfacedAt: draft.public.clock.currentAt,
-    surfaceCount: 1,
-    lastNovelty: "",
+    isOpen: true,
+    progress: [],
   };
   draft.public.hooks.push(hook);
   return hook;
 }
 
-/** 复现：必须带新状态。parked hook 复现即重新 active（占预算）。 */
-export function surfaceHook(draft: State, hookId: string, novelty: string): HookState {
-  const hook = requireLiveHook(draft, hookId);
-  const noveltyValue = assertNonEmptyString(novelty, "novelty");
-  if (hook.status === "parked") {
-    assertActiveBudget(draft);
-    hook.status = "active";
-  }
-  recordSurface(draft, hook, noveltyValue);
+export function updateHook(draft: State, hookId: string, progress: string): HookState {
+  const hook = requireOpenHook(draft, hookId);
+  hook.progress.push({
+    at: draft.public.clock.currentAt,
+    text: assertNonEmptyString(progress, "progress"),
+  });
   return hook;
 }
 
-export function parkHook(draft: State, hookId: string, reason: string): HookState {
-  assertNonEmptyString(reason, "reason");
-  const hook = requireLiveHook(draft, hookId);
-  hook.status = "parked";
+export function closeHook(draft: State, hookId: string, outcome: string): HookState {
+  const hook = updateHook(draft, hookId, assertNonEmptyString(outcome, "outcome"));
+  hook.isOpen = false;
   return hook;
 }
 
-/** 升级：压力上调，算一次复现，必须带新状态。 */
-export function escalateHook(draft: State, hookId: string, novelty: string): HookState {
-  const hook = requireLiveHook(draft, hookId);
-  const noveltyValue = assertNonEmptyString(novelty, "novelty");
-  if (hook.status === "parked") {
-    assertActiveBudget(draft);
-  }
-  hook.status = "escalated";
-  recordSurface(draft, hook, noveltyValue);
-  return hook;
-}
-
-/** 兑现：hook 的承诺以可见后果落地，终态。 */
-export function payHook(draft: State, hookId: string, payoff: string): HookState {
-  const hook = requireLiveHook(draft, hookId);
-  const payoffValue = assertNonEmptyString(payoff, "payoff");
-  hook.status = "paid";
-  recordSurface(draft, hook, payoffValue);
-  return hook;
-}
-
-/** 退场：不再兑现，终态。需要理由留痕。 */
-export function retireHook(draft: State, hookId: string, reason: string): HookState {
-  const reasonValue = assertNonEmptyString(reason, "reason");
-  const hook = requireLiveHook(draft, hookId);
-  hook.status = "retired";
-  hook.lastNovelty = reasonValue;
-  return hook;
-}
-
-export function countActivePressureHooks(draft: State): number {
-  return draft.public.hooks.filter(
-    (hook) => hook.status === "active" || hook.status === "escalated",
-  ).length;
+/** 标题加最新进展；GM 简报和玩家面板共用。 */
+export function describeHook({ label, progress }: HookState): string {
+  const latest = progress.at(-1);
+  return latest === undefined ? label : `${label}（最新：${latest.text}）`;
 }
 
 export function formatHookLedger(hooks: readonly HookState[]): string | undefined {
-  const live = hooks.filter((hook) => !TERMINAL_STATUSES.includes(hook.status));
-  if (live.length === 0) return undefined;
-  const entries = live
-    .map((hook) => `${hook.id}｜[${hook.status}] ${hook.label}（出现 ${hook.surfaceCount} 次）`)
-    .join("；");
+  const open = hooks.filter(({ isOpen }) => isOpen);
+  if (open.length === 0) return undefined;
+  const entries = open.map((hook) => `${hook.id}｜${describeHook(hook)}`).join("；");
   return `未了的事：${entries}。有实际进展时用 update_hook 记录；不必每轮都提。`;
 }
 
-function recordSurface(draft: State, hook: HookState, novelty: string): void {
-  hook.lastSurfacedAt = draft.public.clock.currentAt;
-  hook.surfaceCount += 1;
-  hook.lastNovelty = novelty;
-}
-
-function assertActiveBudget(draft: State): void {
-  const active = countActivePressureHooks(draft);
-  if (active >= MAX_ACTIVE_HOOKS) {
-    const labels = draft.public.hooks
-      .filter((hook) => hook.status === "active" || hook.status === "escalated")
-      .map((hook) => `${hook.id}｜${hook.label}`)
-      .join("；");
-    throw new Error(
-      `active hook 预算已满（${active}/${MAX_ACTIVE_HOOKS}）：${labels}。先 park / pay / retire 一条再引入新压力。`,
-    );
-  }
-}
-
-function requireLiveHook(draft: State, hookId: string): HookState {
+function requireOpenHook(draft: State, hookId: string): HookState {
   const id = assertNonEmptyString(hookId, "hookId");
   const hook = draft.public.hooks.find((entry) => entry.id === id);
   if (hook === undefined) {
     const known = draft.public.hooks.map((entry) => entry.id).join(", ") || "（无）";
-    throw new Error(`hook 不存在: ${id}。已有 hook: ${known}。`);
+    throw new Error(`未了的事不存在: ${id}。已有: ${known}。`);
   }
-  if (TERMINAL_STATUSES.includes(hook.status)) {
-    throw new Error(`hook ${id} 已是终态（${hook.status}），不能再转换；新的事请 open。`);
+  if (!hook.isOpen) {
+    throw new Error(`${id} 已经了结；新的事请用 open 另记。`);
   }
   return hook;
 }

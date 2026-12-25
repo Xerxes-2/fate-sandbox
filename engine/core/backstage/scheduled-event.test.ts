@@ -4,6 +4,7 @@ import test from "node:test";
 import { createInitialState } from "../state/state-store.ts";
 import { commitTurn } from "../turn/turn-commit.ts";
 import { advanceClock } from "../turn/turn-time.ts";
+import { buildBackstageDirectorPrompt } from "./backstage-director-prompt.ts";
 import {
   collectDueNotices,
   postponeScheduledEvent,
@@ -28,14 +29,15 @@ void test("postponing counts from now; resolving logs the outcome and removes th
   const draft = createInitialState();
   const { id } = scheduleEvent(draft, 10, "尸体被发现");
   advanceClock(draft, 20, "越过期限");
-  postponeScheduledEvent(draft, id, 60, "巡警换班延误");
+  postponeScheduledEvent(draft, id, 60);
   assert.deepEqual(collectDueNotices(draft), []);
 
   advanceClock(draft, 60, "再次到期");
   assert.equal(collectDueNotices(draft).length, 1);
   resolveScheduledEvent(draft, id, "尸体被晨跑者发现，警方封锁公园。");
   assert.deepEqual(draft.secrets.scheduledEvents, []);
-  assert.match(draft.secrets.secretEventLog.at(-1)?.summary ?? "", /警方封锁公园/);
+  assert.match(draft.secrets.offscreenEventLog.at(-1)?.summary ?? "", /尸体被发现：.*警方封锁公园/);
+  assert.match(buildBackstageDirectorPrompt(draft), /警方封锁公园/);
   assert.throws(() => resolveScheduledEvent(draft, id, "重复处理"), /不存在/);
 });
 
