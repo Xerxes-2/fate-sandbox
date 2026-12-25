@@ -224,9 +224,9 @@ export function buildRecapMarkdown(publicState: PublicGameState): string {
   sections.push(`- 地点：${location}`);
   sections.push(`- 态势：${publicState.scene.situation}`);
 
-  const activeObjectives = publicState.scene.objectives.filter((obj) => obj.status !== "resolved");
-  if (activeObjectives.length > 0) {
-    sections.push(`- 目标：${activeObjectives.map((obj) => obj.summary).join("；")}`);
+  const { objectives } = publicState.scene;
+  if (objectives.length > 0) {
+    sections.push(`- 目标：${objectives.map((obj) => obj.summary).join("；")}`);
   }
   const threats = publicState.scene.threats;
   if (threats.length > 0) {

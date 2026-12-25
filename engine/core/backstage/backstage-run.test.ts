@@ -36,10 +36,10 @@ void test("short turns add up until the backstage is due", () => {
   assert.equal(nextBackstageStep(state, NONE), "start");
 });
 
-void test("a completed beat is due at once, and starting uses up the note", () => {
+void test("settling every objective is due at once, and starting uses up the note", () => {
   const state = createInitialState();
-  recordTurnForDirector(state, { beatCompleted: true, note: "让葛木起疑" });
-  recordTurnForDirector(state, { beatCompleted: false, note: undefined });
+  recordTurnForDirector(state, { objectivesCleared: true, note: "让葛木起疑" });
+  recordTurnForDirector(state, { objectivesCleared: false, note: undefined });
   assert.equal(state.secrets.backstage.note, "让葛木起疑");
   assert.equal(nextBackstageStep(state, NONE), "start");
   recordDirectorStart(state, "run-1");

@@ -83,9 +83,7 @@ void test("injectSettlementContext appends the turn's state and the final check"
   assert.equal(injected.length, 5);
   assert.equal(texts[0], "继续。");
   assert.match(texts[1] ?? "", /<mechanical_state>/);
-  assert.match(texts[1] ?? "", /目标推进规则/);
-  assert.match(texts[1] ?? "", /当前没有 active Scene Beat/);
-  assert.doesNotMatch(texts[1] ?? "", /active beat 收口/);
+  assert.match(texts[1] ?? "", /当前目标/);
   assert.match(texts[2] ?? "", /<backstage_ledger>/);
   assert.match(texts[2] ?? "", /仅 GM 可见/);
   assert.match(texts[2] ?? "", /后台账本/);

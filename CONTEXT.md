@@ -76,20 +76,12 @@ _Avoid_: Full event log, secret memory, compaction summary
 A player-known relationship summary from an actor to the protagonist, used for GM Brief and tool decisions. It is not a full social graph; non-protagonist mechanical relationships use dedicated structures such as Master role and Servant contract.
 _Avoid_: Affection meter, relationship graph
 
-**Scene Beat**:
-A bounded player action window inside the current scene. It owns the temporary Scene Objective and Scene Threat set until the beat is completed.
-_Avoid_: Quest step, chapter, combat round
-
-**Scene Beat Lifecycle**:
-The allowed transitions for the current Scene Beat: begin or complete. It is the canonical place for Scene Objective resolution, Scene Threat cleanup, presence updates, situation changes, and optional Campaign Memory caused by beat closure.
-_Avoid_: Tool macro sequence, manual commit_turn recipe
-
 **Scene Objective**:
-A short-lived objective active in the current Scene Beat. It has an ID for tool updates but is not a campaign-wide quest record.
+A short-lived objective in the current scene, added and resolved at any time. It is not a campaign-wide quest record.
 _Avoid_: Quest, long-term goal
 
 **Scene Threat**:
-An immediate pressure or danger active in the current Scene Beat. Long-term danger belongs in Campaign Memory or actor state, not as a standing scene threat.
+An immediate pressure or danger in the current scene, cleared once it has passed. Long-term danger belongs in Campaign Memory or actor state, not as a standing scene threat.
 _Avoid_: Global danger level, threat database
 
 **Locked Fact**:
@@ -146,7 +138,7 @@ _Avoid_: Session timeline, turnLog mirror, message scanner, canonical event ledg
 
 **Narrative Turn**:
 A Session Chronology turn whose settled outcome is delivered as scene prose. Delivered Narrative Turns provide render history and prose continuity; a settled Narrative Turn may temporarily await delivery.
-_Avoid_: Scene Beat, Game State turnLog entry, prose message
+_Avoid_: Game State turnLog entry, prose message
 
 **Direct Turn**:
 A Session Chronology turn whose settled response is delivered directly for meta or out-of-character interaction rather than as scene prose. It remains part of settlement chronology but never becomes render history or narrative prose continuity.

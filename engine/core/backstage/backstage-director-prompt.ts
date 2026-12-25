@@ -37,7 +37,7 @@ export function buildBackstageDirectorPrompt(state: State): string {
     ]),
     section(
       "不得发生",
-      (scene.storyWindow?.forbiddenEscalations ?? []).map((entry) => `- ${entry}`),
+      scene.limits.map((entry) => `- ${entry}`),
     ),
     section("已定的事（与原作不同时以这里为准）", standingSecretLines(state)),
     section("NPC 账本", npcLedgerLines(state)),

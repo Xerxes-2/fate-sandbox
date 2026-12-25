@@ -1,3 +1,4 @@
+import type { State } from "../../engine/core/state/state.ts";
 import type { TurnCommitEvent } from "../../engine/core/turn/turn-commit.ts";
 import type { FateToolDefinition } from "../runtime/tool-definition.ts";
 import type { ToolResult } from "../runtime/tool-result.ts";
@@ -11,8 +12,12 @@ import { parseTurnCommitInput } from "./commit-turn-input.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 import { timePolicySchema } from "./time-policy-tool-schema.ts";
 
-function completesBeat(events: readonly TurnCommitEvent[]): boolean {
-  return events.some((event) => event.kind === "scene" && event.event.kind === "complete-beat");
+/** 眼前的目标在这一回合全部了结。 */
+function clearsObjectives(draft: State, events: readonly TurnCommitEvent[]): boolean {
+  return (
+    draft.public.scene.objectives.length === 0 &&
+    events.some(({ kind, event }) => kind === "scene" && event.kind === "resolve-objective")
+  );
 }
 
 export function commitTurnTool(params: unknown): ToolResult {
@@ -21,7 +26,7 @@ export function commitTurnTool(params: unknown): ToolResult {
     execute: (draft) => {
       const result = commitTurn(draft, input);
       recordTurnForDirector(draft, {
-        beatCompleted: completesBeat(input.events),
+        objectivesCleared: clearsObjectives(draft, input.events),
         note: input.backstageNote,
       });
       return result;
@@ -33,16 +38,14 @@ export function commitTurnTool(params: unknown): ToolResult {
 export const commitTurnToolDefinition: FateToolDefinition = {
   name: "commit_turn",
   description:
-    "每轮叙事结束时一次性提交本轮所有状态变化。把这轮里发生的各种变化——经济收支、记忆记录、角色状态、场景更新、beat 开启/收口——打包放进 events 数组。\n\n" +
+    "每轮叙事结束时一次性提交本轮所有状态变化。把这轮里发生的各种变化——经济收支、记忆记录、角色状态、场景更新——打包放进 events 数组。\n\n" +
     "时间推进：顶层 time 必填（elapsedMinutes >= 1），不写进 events。\n\n" +
     "events 每项只有一层：kind 直接写具体事件，字段与 kind 平级。示例：\n" +
     '  { kind: "spend-money", purseId: "...", amount: 900, reason: "买药" }\n' +
     '  { kind: "record-event", title: "...", summary: "..." }\n' +
-    '  { kind: "complete-beat", outcome: "..." }\n' +
-    '  { kind: "begin-beat", title: "潜入柳洞寺", purpose: "...", objectives: [...] }\n\n' +
+    '  { kind: "resolve-objective", objective: "objective-2" }\n\n' +
     "【使用边界】\n" +
-    "- Scene Beat 开启/收口只用 begin-beat / complete-beat；切换 beat 时先 complete-beat，再在后面单独写一条 begin-beat\n" +
-    "- objectives/threats 是 beat-scoped：resolve-objective 不能解决最后一个目标，收口用 complete-beat\n" +
+    "- 目标和威胁随时可以增减：做到了、放弃了或过去了就了结；换了场面，把不再适用的一并了结\n" +
     "- resolve_combat_exchange 登记的义务必须在本次 events 里落地\n" +
     "- scene-presence 写完整的在场与同行名单，不是增减；人物要先用 upsert_actor 登记\n" +
     "- 魔术师用掉 Od 用 update-magecraft-circuits，从者用掉魔力用 spend-mana\n" +

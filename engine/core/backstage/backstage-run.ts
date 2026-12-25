@@ -43,20 +43,20 @@ export function nextBackstageStep(state: State, results: BackstageResults): Back
 }
 
 function isDirectorDue(state: State): boolean {
-  const { run, beatCompleted } = state.secrets.backstage;
+  const { run, objectivesCleared } = state.secrets.backstage;
   const { startedAt, currentAt } = state.public.clock;
   const since = Temporal.Instant.from(run?.startedAt ?? startedAt);
   return (
-    beatCompleted ||
+    objectivesCleared ||
     Temporal.Instant.from(currentAt).since(since).total("minutes") >= DIRECTOR_INTERVAL_MINUTES
   );
 }
 
-/** 已经启动的运行取代上一次；留给导演的话和 beat 收口的标记都用掉了。 */
+/** 已经启动的运行取代上一次；留给导演的话和 目标了结的标记都用掉了。 */
 export function recordDirectorStart(draft: State, runId: string): void {
   draft.secrets.backstage = {
     run: { runId, startedAt: draft.public.clock.currentAt, status: "open" },
-    beatCompleted: false,
+    objectivesCleared: false,
     note: null,
   };
 }
@@ -71,10 +71,10 @@ export function setRunStatus(draft: State, status: BackstageRun["status"]): void
 /** 本回合留给下一次推演的线索。 */
 export function recordTurnForDirector(
   draft: State,
-  turn: { beatCompleted: boolean; note: string | undefined },
+  turn: { objectivesCleared: boolean; note: string | undefined },
 ): void {
   const { backstage } = draft.secrets;
-  backstage.beatCompleted ||= turn.beatCompleted;
+  backstage.objectivesCleared ||= turn.objectivesCleared;
   backstage.note = turn.note ?? backstage.note;
 }
 

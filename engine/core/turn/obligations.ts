@@ -39,9 +39,8 @@ export function settleOldestObligation(
 }
 
 const OBLIGATION_KIND_GUIDANCE: Record<TurnObligationKind, string> = {
-  "scene-objective":
-    "commit_turn 的 events（add-objective / resolve-objective / complete-beat；当前没有 beat 就用 begin-beat）",
-  "scene-threat": "commit_turn 的 events（add-threat / clear-threat，或带 threats 的 begin-beat）",
+  "scene-objective": "commit_turn 的 events（add-objective / resolve-objective）",
+  "scene-threat": "commit_turn 的 events（add-threat / clear-threat）",
   "actor-condition": "actor-condition 事件（commit_turn）",
   memory: "memory 事件（commit_turn）",
 };

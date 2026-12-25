@@ -118,7 +118,7 @@ void test("assertNoOpenObligations lists every open entry with guidance", () => 
   );
 });
 
-void test("a fight that breaks out before any beat can land by opening one", () => {
+void test("a fight that breaks out unannounced can land as an objective and a threat", () => {
   const draft = createInitialState();
   for (const kind of ["scene-objective", "scene-threat"] as const) {
     recordObligation(draft, { source: "combat-exchange", kind, summary: "交锋落点。" });
@@ -128,16 +128,8 @@ void test("a fight that breaks out before any beat can land by opening one", () 
     summary: "冲突爆发。",
     time: { kind: "elapsed", elapsedMinutes: 1, reason: "交锋" },
     events: [
-      {
-        kind: "scene",
-        event: {
-          kind: "begin-beat",
-          title: "门口的冲突",
-          purpose: "对方堵住了门",
-          objectives: ["脱身"],
-          threats: [{ summary: "对方堵门", severity: "low" }],
-        },
-      },
+      { kind: "scene", event: { kind: "add-objective", summary: "脱身" } },
+      { kind: "scene", event: { kind: "add-threat", summary: "对方堵门", severity: "low" } },
     ],
   });
 

@@ -14,22 +14,6 @@ import { recordObligation } from "../../engine/core/turn/obligations.ts";
 import { TURN_EVENT_INPUT_SCHEMA } from "../../engine/core/turn/turn-event-schema.ts";
 import { commitTurnTool, commitTurnToolDefinition } from "./commit-turn.ts";
 
-// objectives/threats 是 beat-scoped：需要在 active beat 里验证 scene objective 事件的用例先开 beat。
-// beat 开启现在走 commit_turn 的 begin-beat scene 子事件（backport lotm 8d72578）。
-function beginBeatViaTool(objectives: string[]): void {
-  commitTurnTool({
-    time: { kind: "elapsed", elapsedMinutes: 1, reason: "开启测试 beat。" },
-    events: [
-      {
-        kind: "begin-beat",
-        title: "测试 beat",
-        objectives,
-        purpose: "测试设置 beat",
-      },
-    ],
-  });
-}
-
 void test("commit_turn publishes exact schemas for discriminator-dependent scene events", () => {
   const addObjectiveSchema = findSchemaForLiteralKind(
     commitTurnToolDefinition.parameters,
@@ -40,10 +24,8 @@ void test("commit_turn publishes exact schemas for discriminator-dependent scene
     "add-threat",
   );
 
-  assert.deepEqual(addObjectiveSchema["required"], ["kind", "summary", "reason"]);
-  assert.deepEqual(addThreatSchema["required"], ["kind", "summary", "severity", "reason"]);
-  assert.doesNotMatch(JSON.stringify(addObjectiveSchema), /objectiveSummary/);
-  assert.doesNotMatch(JSON.stringify(addThreatSchema), /threatSummary/);
+  assert.deepEqual(addObjectiveSchema["required"], ["kind", "summary"]);
+  assert.deepEqual(addThreatSchema["required"], ["kind", "summary", "severity"]);
 });
 
 function findSchemaForLiteralKind(value: unknown, kind: string): Record<string, unknown> {
@@ -126,7 +108,6 @@ void test("commitTurnTool accepts travel time as the only state change", () => {
 
 void test("commitTurnTool accepts canonical non-time event kinds only", () => {
   resetState();
-  beginBeatViaTool(["占位目标"]);
 
   const result = commitTurnTool({
     summary: "添加目标。",
@@ -135,7 +116,6 @@ void test("commitTurnTool accepts canonical non-time event kinds only", () => {
       {
         kind: "add-objective",
         summary: "确认门外是否安全",
-        reason: "门外有动静",
       },
     ],
   });
@@ -146,10 +126,10 @@ void test("commitTurnTool accepts canonical non-time event kinds only", () => {
 void test("the examples in the commit_turn description pass the host's own argument check", () => {
   const { description, name, parameters } = commitTurnToolDefinition;
   const examples = description.split("\n").filter((line) => line.startsWith("  { kind:"));
-  assert.equal(examples.length, 4);
-  // 示例是 JS 写法的单行对象；补上键的引号就是 JSON，省略号换成一个占位目标。
+  assert.equal(examples.length, 3);
+  // 示例是 JS 写法的单行对象；补上键的引号就是 JSON。
   const events: JsonValue[] = examples.map((line) =>
-    JSON.parse(line.replace("[...]", '["目标"]').replace(/([{,] )(\w+):/gu, '$1"$2":')),
+    JSON.parse(line.replace(/([{,] )(\w+):/gu, '$1"$2":')),
   );
   const time = { kind: "elapsed", elapsedMinutes: 1, reason: "示例。" };
   assert.doesNotThrow(() =>
@@ -160,42 +140,24 @@ void test("the examples in the commit_turn description pass the host's own argum
   );
 });
 
-void test("complete-beat settles objective and continued-threat obligations", () => {
+function commitEvents(...events: object[]): void {
+  commitTurnTool({ time: { kind: "elapsed", elapsedMinutes: 1, reason: "测试" }, events });
+}
+
+function objectivesCleared(): boolean {
+  return getState().secrets.backstage.objectivesCleared;
+}
+
+void test("the backstage is due once the last objective is settled", () => {
   resetState();
-  beginBeatViaTool(["Reach the exit."]);
-  const draft = cloneState();
-  recordObligation(draft, {
-    source: "combat-exchange",
-    kind: "scene-objective",
-    summary: "Land the objective.",
-  });
-  recordObligation(draft, {
-    source: "combat-exchange",
-    kind: "scene-threat",
-    summary: "Preserve pressure.",
-  });
-  commitState(draft);
-
-  const result = commitTurnTool({
-    time: { kind: "elapsed", elapsedMinutes: 1, reason: "Escape succeeds at a cost." },
-    events: [
-      {
-        kind: "complete-beat",
-        outcome: "The pair reaches the exit while pursuit continues.",
-      },
-      {
-        kind: "begin-beat",
-        purpose: "Keep the pursuit alive.",
-        title: "Outside, still pursued",
-        objectives: ["Create distance."],
-        threats: [{ summary: "The pursuer takes a flanking route.", severity: "high" }],
-        situation: "escape",
-      },
-    ],
-  });
-
-  assert.match(result.content[0]?.text ?? "", /回合已提交/);
-  assert.deepEqual(getState().public.obligations, []);
+  commitEvents(
+    { kind: "add-objective", summary: "脱身" },
+    { kind: "add-objective", summary: "报信" },
+  );
+  commitEvents({ kind: "resolve-objective", objective: "脱身" });
+  assert.equal(objectivesCleared(), false);
+  commitEvents({ kind: "resolve-objective", objective: "报信" });
+  assert.equal(objectivesCleared(), true);
 });
 
 void test("commit_turn events stay one level deep with unique kinds", () => {
@@ -215,26 +177,23 @@ void test("commit_turn events stay one level deep with unique kinds", () => {
   );
 });
 
-void test("complete-beat does not erase an unlanded threat obligation", () => {
+void test("settling an objective does not erase an unlanded threat obligation", () => {
   resetState();
-  beginBeatViaTool(["Reach the exit."]);
   const draft = cloneState();
   recordObligation(draft, {
     source: "combat-exchange",
     kind: "scene-threat",
-    summary: "Preserve pressure.",
+    summary: "追兵还在。",
   });
   commitState(draft);
 
   assert.throws(
     () =>
       commitTurnTool({
-        time: { kind: "elapsed", elapsedMinutes: 1, reason: "The beat closes." },
+        time: { kind: "elapsed", elapsedMinutes: 1, reason: "测试" },
         events: [
-          {
-            kind: "complete-beat",
-            outcome: "The pair reaches the exit.",
-          },
+          { kind: "add-objective", summary: "脱身" },
+          { kind: "resolve-objective", objective: "脱身" },
         ],
       }),
     /scene-threat/,
@@ -253,12 +212,11 @@ void test("commitTurnTool does not commit state when a later domain event fails"
         events: [
           {
             kind: "clear-threat",
-            threatId: "ghost",
-            reason: "不存在的威胁",
+            threat: "ghost",
           },
         ],
       }),
-    /clear-threat/,
+    /唯一对应的威胁/,
   );
 
   // Runner 未 commitState：Game State Store 保持提交前状态。

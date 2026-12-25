@@ -21,8 +21,8 @@ import { upsertActorTool } from "../tools/settlement/upsert-actor.ts";
  * 注意：这不是 playtest。
  *
  * 本文件只验证引擎完整流程：工具层（唯一写入通道）接收合法输入后，跨领域账本
- * 是否协同落账——开局 → 场景/beat → 混合领域 commit → 记忆三层 → 战斗 →
- * backstage 义务处理 → 悬念/时钟/NPC 主动性 → 秘密防漏 → beat 收口。
+ * 是否协同落账——开局 → 场景目标 → 混合领域 commit → 记忆三层 → 战斗 →
+ * backstage 义务处理 → 悬念/时钟/NPC 主动性 → 秘密防漏 → 目标了结。
  * 模块级单测各自验证单域行为；本走查抓的是跨域回归（migration/invariant/
  * obligation 联动炸了而单域测试全绿的那类）。
  *
@@ -70,20 +70,13 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   });
   assert.ok(getState().public.scene.presentActorIds.includes("tohsaka-rin"));
 
-  // ---- beat 开启（commit_turn 的 begin-beat 子事件） ----
+  // ---- 场景目标 ----
   commitTurnTool({
     summary: "夜巡开始。",
-    time: { kind: "elapsed", elapsedMinutes: 1, reason: "开启走查 beat。" },
-    events: [
-      {
-        kind: "begin-beat",
-        title: "商店街夜巡",
-        purpose: "查明结界异常来源",
-        objectives: ["找到结界节点"],
-      },
-    ],
+    time: { kind: "elapsed", elapsedMinutes: 1, reason: "开始夜巡。" },
+    events: [{ kind: "add-objective", summary: "找到结界节点" }],
   });
-  assert.equal(getState().public.scene.storyWindow?.title, "商店街夜巡");
+  assert.equal(getState().public.scene.objectives.length, 1);
 
   // ---- 混合领域 commit：伤势 + 经济 + 威胁 + 记忆三层 ----
   commitTurnTool({
@@ -107,7 +100,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         kind: "add-threat",
         summary: "结界内侧传来令人不安的低鸣。",
         severity: "medium",
-        reason: "走查",
       },
       {
         kind: "record-event",
@@ -159,12 +151,11 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     summary: "交锋落点结算。",
     time: { kind: "elapsed", elapsedMinutes: 1, reason: "交锋后整备。" },
     events: [
-      { kind: "add-objective", summary: "掩护御主撤离后重新集结", reason: "走查" },
+      { kind: "add-objective", summary: "掩护御主撤离后重新集结" },
       {
         kind: "add-threat",
         summary: "Caster 阵地术式仍在锁定撤离路线。",
         severity: "high",
-        reason: "走查",
       },
       {
         kind: "spend-mana",
@@ -265,30 +256,22 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   );
   assert.equal(JSON.stringify(getState().public).includes("家族遗训要求独占圣杯情报"), false);
 
-  // ---- beat 收口（complete-beat 后接 begin-beat）+ 终局一致性 ----
+  // ---- 目标全部了结 + 终局一致性 ----
   commitTurnTool({
     summary: "夜巡收口。",
     time: { kind: "elapsed", elapsedMinutes: 5, reason: "撤回据点。" },
     events: [
-      {
-        kind: "complete-beat",
-        outcome: "确认结界为人为改造，凛承诺共享部分情报。",
-      },
+      { kind: "resolve-objective", objective: "找到结界节点" },
+      { kind: "resolve-objective", objective: "掩护御主撤离后重新集结" },
       {
         kind: "record-event",
         title: "商店街夜巡收官",
         summary: "确认结界异常并与凛达成临时同盟。",
       },
-      {
-        kind: "begin-beat",
-        purpose: "整备",
-        title: "返回据点整备",
-        objectives: ["处理伤口并整理线索"],
-      },
     ],
   });
-  assert.equal(getState().public.scene.storyWindow?.title, "返回据点整备");
-  // beat 收口后，这一回合结束时就该让幕后走一步。
+  assert.deepEqual(getState().public.scene.objectives, []);
+  // 目标全部了结后，这一回合结束时就该让幕后走一步。
   assert.equal(nextBackstageStep(getState(), new Map()), "start");
   recordOffscreenEventTool({
     lineId: "church-line",

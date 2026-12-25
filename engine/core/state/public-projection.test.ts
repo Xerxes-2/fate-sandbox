@@ -63,79 +63,38 @@ void test("GM brief exposes canonical actor ids for domain tools", () => {
   );
 });
 
-void test("GM brief lists only unresolved objectives", () => {
-  const draft = createInitialState();
-  const publicState = draft.public;
-  publicState.scene.objectives = [
-    { id: "obj-1", summary: "确认教会的中立立场", status: "active" },
-    { id: "obj-2", summary: "已完成的旧目标", status: "resolved" },
-    { id: "obj-3", summary: "受阻的调查", status: "blocked" },
-  ];
-
-  assert.match(buildGmBrief(publicState), /当前目标：obj-1: 确认教会的中立立场；obj-3: 受阻的调查/);
-  assert.doesNotMatch(buildGmBrief(publicState), /已完成的旧目标/);
-
-  publicState.scene.objectives = publicState.scene.objectives.map((objective) => ({
-    ...objective,
-    status: "resolved" as const,
-  }));
-  assert.match(buildGmBrief(publicState), /当前目标：无/);
-});
-
 void test("threat ids reach the GM brief; the player panel shows plain Chinese", () => {
   const draft = createInitialState();
   const publicState = draft.public;
 
   assert.match(buildGmBrief(publicState), /当前威胁：无/);
   assert.match(buildStatusMarkdown(publicState), /- 威胁：无/);
-  // 无威胁时路由提示明确禁用 clear-threat。
-  assert.match(buildGmBrief(publicState), /威胁清除规则：[^\n]*不要使用 clear-threat/);
 
   publicState.scene.threats = [
     { id: "threat-1", summary: "影子在街区徘徊", severity: "high" },
     { id: "threat-2", summary: "魔力反应残留", severity: "low" },
   ];
-  // id 露出（跟 objective 一致），供 clear-threat 用 threatId / threatSummary 寻址。
+  // id 露出（跟 objective 一致），供 clear-threat 指明是哪一条。
   assert.match(
     buildGmBrief(publicState),
-    /当前威胁：threat-1 \[high\]:影子在街区徘徊；threat-2 \[low\]:魔力反应残留/,
+    /当前威胁：threat-1 \[high\]: 影子在街区徘徊；threat-2 \[low\]: 魔力反应残留/,
   );
   assert.match(
     buildStatusMarkdown(publicState),
     /- 威胁：影子在街区徘徊（严重）；魔力反应残留（轻微）/,
   );
-  // 有威胁时路由提示教模型用 threatSummary 逐字复制。
-  assert.match(buildGmBrief(publicState), /威胁清除规则：[^\n]*threatSummary/);
 });
 
-void test("GM brief objective routing covers all three branches", () => {
-  const draft = createInitialState();
-  const publicState = draft.public;
+void test("GM brief shows objectives with ids, and scene limits only when there are any", () => {
+  const { public: publicState } = createInitialState();
+  assert.match(buildGmBrief(publicState), /当前目标：无/u);
+  assert.doesNotMatch(buildGmBrief(publicState), /不许发生/u);
 
-  // 无 active beat：objectives 是 beat-scoped，不能用 commit_turn 增删。
-  assert.match(buildGmBrief(publicState), /当前没有 active Scene Beat/);
-
-  publicState.scene.storyWindow = {
-    currentArcId: "arc-1",
-    currentBeatId: "beat-1",
-    title: "夜间的调查",
-    allowedActions: ["走访", "观察"],
-    forbiddenEscalations: ["直接战斗"],
-    completionCriteria: ["找到目击者"],
-    nextBeatHints: [],
-  };
-
-  // 有 active beat 但目标已全部解决：提示用 complete 收口。
-  publicState.scene.objectives = [{ id: "obj-1", summary: "调查异变", status: "resolved" }];
-  assert.match(buildGmBrief(publicState), /complete-beat 事件收口/);
-
-  // 有 active beat 且仍有未解决目标：局部推进用 resolve-objective，收口用 complete。
-  publicState.scene.objectives = [{ id: "obj-1", summary: "调查异变", status: "active" }];
-  const brief = buildGmBrief(publicState);
-  assert.match(brief, /active beat 收口用 complete-beat 事件/);
+  publicState.scene.objectives = [{ id: "objective-1", summary: "调查异变" }];
+  publicState.scene.limits = ["直接战斗"];
   assert.match(
-    brief,
-    /arc-1\/beat-1《夜间的调查》；允许：走访、观察；禁区：直接战斗；完成：找到目击者/,
+    buildGmBrief(publicState),
+    /这场戏不许发生：直接战斗\n当前目标：objective-1: 调查异变/u,
   );
 });
 

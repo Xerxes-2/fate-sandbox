@@ -7,10 +7,6 @@ import type { BoundaryKind } from "./state-enum-schemas.ts";
 
 export type ActorId = string;
 export type ItemId = string;
-export type SceneObjectiveId = string;
-export type SceneThreatId = string;
-export type StoryArcId = string;
-export type StoryBeatId = string;
 export type Percent = number;
 
 export interface LocationState {

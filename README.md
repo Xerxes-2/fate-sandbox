@@ -26,7 +26,7 @@ flowchart LR
 
 The runtime enforces the boundaries that prompts cannot guarantee:
 
-- **Domain events instead of raw patches.** Travel, wounds, purchases, secret reveals, scene beats, and offscreen actions enter through narrow tools with schema validation and engine invariants.
+- **Domain events instead of raw patches.** Travel, wounds, purchases, secret reveals, scene objectives, and offscreen actions enter through narrow tools with schema validation and engine invariants.
 - **Auditable time.** Every canonical turn carries an elapsed-time or travel envelope and records its start and end timestamps.
 - **Public and hidden state.** Public facts, protagonist knowledge, and hidden canonical facts remain separate. The renderer cannot reveal an unrevealed name or Noble Phantasm through prose alone.
 - **Atomic settlement.** A failed event rejects the turn batch instead of leaving a partially updated world.

@@ -46,13 +46,13 @@ export function buildGmBrief(publicState: PublicGameState): string {
     throw new Error(`GM brief failed: protagonist ${publicState.protagonistActorId} missing.`);
   }
   const time = formatHumanTime(publicState.clock.currentAt, publicState.clock.timezone);
+  const { objectives, threats } = publicState.scene;
   return [
     "[当前 GM 简报]",
     `题材与前提：${publicState.campaign.premise}`,
     `时间：${time.display}`,
     `地点：${formatPublicLocation(publicState.scene.location, { includeBoundary: true })}`,
     `态势：${publicState.scene.situation}`,
-    `剧情窗口：${formatStoryWindow(publicState)}`,
     `玩家角色：${formatActorLine(protagonist)}`,
     `玩家角色称呼：${protagonistPronounRule(publicState)}`,
     `Actor ID 索引（工具 actorId/targetActorId 必须逐字使用等号左侧 id）：${formatActorIdIndex(publicState)}`,
@@ -63,10 +63,9 @@ export function buildGmBrief(publicState: PublicGameState): string {
     ...formatDebtLines(publicState),
     `伤势/长期影响：${formatCondition(protagonist.condition)}`,
     ...formatOtherConditionLines(publicState),
-    `当前目标：${formatActiveObjectives(publicState)}`,
-    `目标推进规则：${formatObjectiveRouting(publicState)}`,
-    `当前威胁：${formatSceneThreats(publicState)}`,
-    `威胁清除规则：${formatThreatRouting(publicState)}`,
+    ...formatSceneLimits(publicState),
+    `当前目标：${joinOrNone(objectives.map(({ id, summary }) => `${id}: ${summary}`))}`,
+    `当前威胁：${joinOrNone(threats.map(({ id, severity, summary }) => `${id} [${severity}]: ${summary}`))}`,
     ...formatOpenObligationLines(publicState),
     ...formatHookLedgerLines(publicState),
     `最近关系信号：${formatRecentRelationshipSignals(publicState)}`,
@@ -96,7 +95,7 @@ export function buildStatusMarkdown(publicState: PublicGameState): string {
     `- 场景：${SITUATION_LABELS[publicState.scene.situation]}`,
     `- 在场：${formatPresentActors(publicState)}`,
     ...ownContracts(publicState),
-    `- 目标：${joinOrNone(unresolvedObjectives(publicState).map((objective) => objective.summary))}`,
+    `- 目标：${joinOrNone(publicState.scene.objectives.map(({ summary }) => summary))}`,
     `- 威胁：${joinOrNone(publicState.scene.threats.map((threat) => `${threat.summary}（${SEVERITY_LABELS[threat.severity]}）`))}`,
     "",
     buildInventoryMarkdown(publicState),
@@ -143,59 +142,12 @@ function formatPublicLocation(
   return `${base}（${location.boundary}）`;
 }
 
-function unresolvedObjectives(
-  publicState: PublicGameState,
-): PublicGameState["scene"]["objectives"] {
-  return publicState.scene.objectives.filter((objective) => objective.status !== "resolved");
-}
-
 function joinOrNone(entries: readonly string[]): string {
   return entries.length === 0 ? "无" : entries.join("；");
 }
 
-function formatActiveObjectives(publicState: PublicGameState): string {
-  return joinOrNone(
-    unresolvedObjectives(publicState).map((objective) => `${objective.id}: ${objective.summary}`),
-  );
-}
-
-function formatObjectiveRouting(publicState: PublicGameState): string {
-  const activeObjectives = unresolvedObjectives(publicState);
-  if (publicState.scene.storyWindow === null) {
-    return "当前没有 active Scene Beat；objectives 是 beat-scoped 状态，不能用 commit_turn 增删。复杂新场景先用 begin-beat 事件；普通状态变化用 commit_turn。";
-  }
-  if (activeObjectives.length === 0) {
-    return "当前 beat 的目标已全部解决；用 complete-beat 事件收口。";
-  }
-  return "active beat 收口用 complete-beat 事件；仅在局部解决非最终目标时，commit_turn 用 resolve-objective 事件 并用 objectiveSummary 逐字复制上方 summary（不能解决最后一个目标）。";
-}
-
-function formatSceneThreats(publicState: PublicGameState): string {
-  return joinOrNone(
-    publicState.scene.threats.map(
-      (threat) => `${threat.id} [${threat.severity}]:${threat.summary}`,
-    ),
-  );
-}
-
-function formatThreatRouting(publicState: PublicGameState): string {
-  if (publicState.scene.threats.length === 0) {
-    return "当前没有可清除的威胁；不要使用 clear-threat。";
-  }
-  return "用 commit_turn 局部清除威胁时，用 clear-threat 事件，并用 threatSummary 逐字复制上方威胁的 summary（或用上方方括号前的 threatId）。";
-}
-
-function formatStoryWindow(publicState: PublicGameState): string {
-  const window = publicState.scene.storyWindow;
-  if (window === null) {
-    return "未设定；复杂场景应先用 begin-beat 事件锁定 beat 边界";
-  }
-  const allowed = window.allowedActions.length === 0 ? "未列出" : window.allowedActions.join("、");
-  const forbidden =
-    window.forbiddenEscalations.length === 0 ? "未列出" : window.forbiddenEscalations.join("、");
-  const criteria =
-    window.completionCriteria.length === 0 ? "未列出" : window.completionCriteria.join("、");
-  return `${window.currentArcId}/${window.currentBeatId}《${window.title}》；允许：${allowed}；禁区：${forbidden}；完成：${criteria}`;
+function formatSceneLimits({ scene }: PublicGameState): string[] {
+  return scene.limits.length === 0 ? [] : [`这场戏不许发生：${scene.limits.join("；")}`];
 }
 
 function formatActorIdIndex(publicState: PublicGameState): string {

@@ -1,25 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { beginSceneBeat } from "../scene/scene.ts";
 import { createInitialState } from "../state/state-store.ts";
 import { commitTurn } from "./turn-commit.ts";
-
-function beginTestBeat(draft: ReturnType<typeof createInitialState>, objectives: string[]): void {
-  beginSceneBeat(draft, {
-    storyWindow: {
-      currentArcId: "B1",
-      currentBeatId: "active-beat",
-      title: "当前调查",
-      allowedActions: ["调查"],
-      forbiddenEscalations: [],
-      completionCriteria: objectives,
-      nextBeatHints: [],
-    },
-    objectives,
-    reason: "开始调查",
-  });
-}
 
 const MIN_TIME = { kind: "elapsed", elapsedMinutes: 1, reason: "推进一个最小时间单位。" } as const;
 
@@ -104,62 +87,12 @@ void test("commitTurn throws when a later domain event fails", () => {
         events: [
           {
             kind: "scene",
-            event: { kind: "clear-threat", threatId: "ghost", reason: "不存在的威胁" },
+            event: { kind: "clear-threat", threat: "ghost" },
           },
         ],
       }),
-    /clear-threat/,
+    /唯一对应的威胁/,
   );
-});
-
-void test("commitTurn resolves a non-final objective within an active beat", () => {
-  const draft = createInitialState();
-  beginTestBeat(draft, ["确认线索", "撤退"]);
-
-  commitTurn(draft, {
-    summary: "解决阶段目标。",
-    time: MIN_TIME,
-    events: [
-      {
-        kind: "scene",
-        event: {
-          kind: "resolve-objective",
-          objectiveSummary: "确认线索",
-          reason: "线索确认",
-        },
-      },
-    ],
-  });
-
-  const active = draft.public.scene.objectives.filter((o) => o.status !== "resolved");
-  assert.equal(active.length, 1);
-  assert.equal(draft.public.scene.storyWindow?.currentBeatId, "active-beat");
-});
-
-void test("commitTurn refuses to resolve the last objective of an active beat", () => {
-  const draft = createInitialState();
-  beginTestBeat(draft, ["确认线索"]);
-
-  assert.throws(
-    () =>
-      commitTurn(draft, {
-        summary: "解决最后目标。",
-        time: MIN_TIME,
-        events: [
-          {
-            kind: "scene",
-            event: {
-              kind: "resolve-objective",
-              objectiveSummary: "确认线索",
-              reason: "线索确认",
-            },
-          },
-        ],
-      }),
-    /complete-beat/,
-  );
-
-  assert.equal(draft.public.scene.storyWindow?.currentBeatId, "active-beat");
 });
 
 void test("commitTurn records presence with explicit elapsed time policy", () => {

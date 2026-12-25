@@ -41,8 +41,8 @@ export const BACKSTAGE_SCHEMA = Type.Object({
     }),
     Type.Null(),
   ]),
-  /** 上次启动之后有 Scene Beat 收口。 */
-  beatCompleted: Type.Boolean(),
+  /** 上次启动之后，眼前的目标曾经全部了结。 */
+  objectivesCleared: Type.Boolean(),
   /** GM 留给下一次推演的一句话。 */
   note: Type.Union([NON_EMPTY_STRING_SCHEMA, Type.Null()]),
 });

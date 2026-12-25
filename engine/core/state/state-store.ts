@@ -125,7 +125,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
           boundary: "normal",
         },
         situation: "daily",
-        storyWindow: null,
+        limits: [],
         presentActorIds: [actorId],
         lead: null,
         objectives: [],
@@ -173,7 +173,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
       offscreenEventLog: [],
       scheduledEvents: [],
       relationshipSignals: [],
-      backstage: { run: null, beatCompleted: false, note: null },
+      backstage: { run: null, objectivesCleared: false, note: null },
     },
   };
 }

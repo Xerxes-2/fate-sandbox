@@ -65,23 +65,8 @@ export type {
   SecretActorState,
   SecretFact,
 } from "../secrets/secrets-state.ts";
-export type {
-  SceneObjective,
-  SceneObjectiveStatus,
-  SceneState,
-  SceneThreat,
-  StoryWindowState,
-} from "../scene/scene-state.ts";
-export type {
-  ActorId,
-  ItemId,
-  LocationState,
-  Percent,
-  SceneObjectiveId,
-  SceneThreatId,
-  StoryArcId,
-  StoryBeatId,
-} from "./core-types.ts";
+export type { SceneState, SceneThreat } from "../scene/scene-state.ts";
+export type { ActorId, ItemId, LocationState, Percent } from "./core-types.ts";
 export type {
   ActorKind,
   ActorStance,

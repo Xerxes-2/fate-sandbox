@@ -131,7 +131,7 @@ type SceneResult =
 
 不要把工具设计成“把状态改一下”。工具必须表达世界里发生的事：
 
-- `commit_turn`：canonical turn 的唯一提交入口，Scene Beat 的开启与收口也在这里；顶层 `time` 是必填 turn envelope。`events` 每项只有一层，新增事件时 `kind` 必须全局唯一，不要再套对象——模型在深层嵌套里会数错括号。
+- `commit_turn`：canonical turn 的唯一提交入口；顶层 `time` 是必填 turn envelope。`events` 每项只有一层，新增事件时 `kind` 必须全局唯一，不要再套对象——模型在深层嵌套里会数错括号。
   - 场景、在场、伤势与物品、从者状态、资金、记忆都只能作为它的事件提交，没有独立工具；独立工具会绕开时间推进。
   - 资金事件有账户、有来源、有 reason；修账户名用 `rename-purse`，不要伪造 spend/gain。
 - `resolve_combat_exchange`：有对抗的行动由引擎裁决。胜算只算账上的东西（`combat-odds.ts`），结果由骰子定（`combat-exchange.ts`）；不要加让模型自由打分的参数，新的优势来源必须能在 state 里查到。同一回合同一对人只裁决一次。
@@ -213,7 +213,7 @@ type SceneResult =
 
 后台导演负责主角看不到的地方发生了什么，不陪聊、不写正文。目前只有这一条后台工作（理由见 `docs/adr/0005`、`0009`）。
 
-- **何时启动由引擎定**（`engine/core/backstage/backstage-run.ts`）：距上次启动推进满 30 分钟，或有 Scene Beat 收口，就在本轮 packet 被接受的同一次提交里启动。不给模型启动工具，也不为此阻断回合。
+- **何时启动由引擎定**（`engine/core/backstage/backstage-run.ts`）：距上次启动推进满 30 分钟，或眼前的目标全部了结，就在本轮 packet 被接受的同一次提交里启动。不给模型启动工具，也不为此阻断回合。
 - **怎么跑**：`buildBackstageDirectorPrompt` 拼一份规则加一份局面（原作背景取自 `world-data/timelines.json`，不另写清单），`host/director-task.ts` 作为 durable 后台任务运行，不阻塞，重启后继续。导演自己选推进哪条线。
 - **产出怎么用**：过了结构验收的候选写进 session 级的 `BackstageResultDoc`，自动出现在下一次结算的后台账本里。GM 用 `adopt_backstage_candidate` 原样采用（引擎直接写账），或用 `record_offscreen_event` 写改过的版本；不采用就不用管。候选至少完整展示一个回合，之后才会被新的取代。
 - state 只记最近一次运行和留给导演的线索（`secrets.backstage`）。

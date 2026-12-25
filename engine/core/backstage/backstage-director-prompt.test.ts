@@ -28,7 +28,7 @@ void test("the director reads the note, the ledgers and who knows each secret", 
   const draft = createInitialState();
   advanceClock(draft, 60, "测试");
   pushFact(draft, { id: "secret-1", text: "Caster 在吸取镇民的魔力", knownBy: ["kuzuki"] });
-  recordTurnForDirector(draft, { beatCompleted: false, note: "让葛木起疑" });
+  recordTurnForDirector(draft, { objectivesCleared: false, note: "让葛木起疑" });
   const prompt = buildBackstageDirectorPrompt(draft);
   assert.match(prompt, /，共 60 分钟/u);
   assert.match(prompt, /GM 的要求：让葛木起疑/u);
@@ -56,18 +56,10 @@ void test("the time to fill starts where the last offscreen event ended", () => 
   assert.match(prompt, /知情：lancer｜枪兵向教会复命的内情/u);
 });
 
-void test("story window bans reach the director, and empty sections are left out", () => {
+void test("scene limits reach the director, and empty sections are left out", () => {
   const draft = createInitialState();
   assert.doesNotMatch(buildBackstageDirectorPrompt(draft), /# 不得发生/u);
-  draft.public.scene.storyWindow = {
-    currentArcId: "arc-1",
-    currentBeatId: "beat-1",
-    title: "试探",
-    allowedActions: [],
-    forbiddenEscalations: ["不得开战"],
-    completionCriteria: [],
-    nextBeatHints: [],
-  };
+  draft.public.scene.limits = ["不得开战"];
   assert.match(buildBackstageDirectorPrompt(draft), /# 不得发生\n- 不得开战/u);
 });
 

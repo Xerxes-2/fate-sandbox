@@ -246,7 +246,7 @@ function outcomeLandings(
         ...(goal === "defeat"
           ? [woundLanding(opponentId, outcome === "win" ? "severe" : "moderate")]
           : []),
-        ...(draft.public.scene.storyWindow === null
+        ...(draft.public.scene.objectives.length === 0
           ? []
           : [{ kind: "scene-objective" as const, summary: `得手：${stakes.onWin}` }]),
       ];

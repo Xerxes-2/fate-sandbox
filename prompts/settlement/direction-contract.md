@@ -12,7 +12,7 @@ The packet is the only thing the renderer knows about this turn: a change you le
 
 - `playerAction` (`binding`): the settled player intent as actively performed this turn. Preserve the core meaning while completing reasonable speech, movement, reactions, and minor tactics. What `input_guide` leaves to the player stays with the player.
 - `resolvedChanges` (`binding`): every settled visible fact that landed this turn. Include time, wounds, mana, money, location, revelation, combat verdict, relationship signal, and cost when relevant. Write what the player should see, hear, feel, or infer.
-  - The player reads this list verbatim. Never mention beats, objective or threat ids, or other engine terms; opening or closing a beat is not a change the player sees. Include only what the protagonist perceived, did, or was told this turn. Offscreen events, NPC plans, and what someone will do later stay out, even when they are already settled in state.
+  - The player reads this list verbatim. Never mention objective or threat ids or other engine terms. Include only what the protagonist perceived, did, or was told this turn. Offscreen events, NPC plans, and what someone will do later stay out, even when they are already settled in state.
     - Bad: "the owner is telling her sister that he will sell the café". The protagonist was not there.
     - Good: "the café has a closed sign on the door". She can see it.
 - `npcStances` (`player-safe`): one entry per present NPC who acts on their own initiative this turn. Leave out NPCs who only listen or react; omit the field when nobody does.
