@@ -27,7 +27,7 @@ void test("a delivered candidate is shown in full; running and failed lines say 
       ["b", { kind: "failed", reason: "超时" }],
     ]),
   );
-  assert.match(brief, /候选待审查｜line caster-ryudou｜outcome=progress/);
+  assert.match(brief, /候选待审查｜line caster-ryudou/);
   assert.match(brief, /抽取沉睡住户的魔力/);
   assert.match(brief, /lancer-church 的导演运行失败：超时/);
   assert.match(brief, /archer-tower 的导演正在运行/);

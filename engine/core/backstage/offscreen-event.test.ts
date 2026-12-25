@@ -26,9 +26,7 @@ void test("offscreen events records secret offscreen events outside the public G
     ],
     hiddenNames: [],
     futureHooks: ["玩家靠近柳洞寺外围时可能被 Lancer 发现。"],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "servant-autonomy",
-    pressureSlotId: null,
+    createdFrom: "director",
   });
 
   assert.match(result.eventId, /^offscreen-event-/);
@@ -50,9 +48,7 @@ void test("offscreen events rejects direct player-known writes", () => {
         facts: [],
         hiddenNames: [],
         futureHooks: [],
-        createdFrom: "parallel-line-subagent",
-        pressureType: "servant-autonomy",
-        pressureSlotId: null,
+        createdFrom: "director",
       }),
     /不能直接写入 player-known/,
   );
@@ -72,8 +68,6 @@ void test("offscreen events cannot end after the game clock", () => {
         hiddenNames: [],
         futureHooks: [],
         createdFrom: "gm",
-        pressureType: "servant-autonomy",
-        pressureSlotId: null,
       }),
     /只能记录已完成的幕后事件/,
   );

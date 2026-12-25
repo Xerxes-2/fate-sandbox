@@ -4,12 +4,12 @@
  * 问题：parallel-line 触发条件命中很多次，实际调用 0 次——后台世界运动只靠
  * prompt/audit 自觉，无人看守。
  *
- * 方案（纯账本 + 延迟硬阻断，全在 engine/tool 层，不依赖子代理同步调用）：
+ * 方案（纯账本 + 延迟硬阻断，全在 engine/tool 层，不依赖同步等待导演）：
  * - canonical turn 收尾时按可检测核心集评估触发器，命中即生成一条 backstage
  *   obligation（独立于 public obligations，落在 secrets）。
  * - 下一 canonical turn 开始前若仍有未完成的 obligation，硬拒绝提交。
  * - obligation 只能由显式动作完成：record_offscreen_event 落地候选（outcome=landed），
- *   或 resolve_backstage_line 记录经审查的 no-change / blocked。子代理失败不算完成。
+ *   或 resolve_backstage_line 记录经审查的 no-change / blocked。导演失败不算完成。
  */
 
 import type {

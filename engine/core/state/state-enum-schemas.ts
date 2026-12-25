@@ -90,7 +90,7 @@ export const OFFSCREEN_EVENT_VISIBILITIES = ["secret", "foreshadowed", "player-k
 export const OFFSCREEN_EVENT_VISIBILITY_SCHEMA = stringEnumSchema(OFFSCREEN_EVENT_VISIBILITIES);
 export type OffscreenEventVisibility = Static<typeof OFFSCREEN_EVENT_VISIBILITY_SCHEMA>;
 
-export const OFFSCREEN_EVENT_SOURCES = ["parallel-line-subagent", "gm", "debug"] as const;
+export const OFFSCREEN_EVENT_SOURCES = ["director", "gm", "debug"] as const;
 export const OFFSCREEN_EVENT_SOURCE_SCHEMA = stringEnumSchema(OFFSCREEN_EVENT_SOURCES);
 export type OffscreenEventSource = Static<typeof OFFSCREEN_EVENT_SOURCE_SCHEMA>;
 

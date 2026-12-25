@@ -68,8 +68,7 @@ function land(): void {
     facts: [{ text: "结界外扩", knownBy: [LINE], markers: ["结界外扩"] }],
     hiddenNames: [],
     futureHooks: [],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "servant-autonomy",
+    createdFrom: "director",
   });
 }
 
@@ -97,7 +96,7 @@ void test("no-change cannot discard a candidate that is still being written", as
     const runId = await startLine();
     assert.throws(() => resolveBackstageLineTool(NO_CHANGE), /仍在运行/);
 
-    finish(runId, { kind: "candidate", candidate: backstageCandidate(LINE, "no-change") });
+    finish(runId, { kind: "candidate", candidate: { kind: "nothing", reason: "时段太短" } });
     resolveBackstageLineTool(NO_CHANGE);
     assert.equal(state().secrets.backstageRuns.length, 0);
     assert.throws(() => resolveBackstageLineTool(NO_CHANGE), /无需 resolve_backstage_line/);

@@ -23,9 +23,7 @@ void test("offscreen events accepts opaque offscreen actor ids", () => {
     ],
     hiddenNames: [],
     futureHooks: ["玩家夜探柳洞寺时可能察觉远处视线。"],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "servant-autonomy",
-    pressureSlotId: null,
+    createdFrom: "director",
   });
 
   const event = draft.secrets.offscreenEventLog[0];

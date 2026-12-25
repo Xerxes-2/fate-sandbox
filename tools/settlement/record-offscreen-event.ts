@@ -60,14 +60,14 @@ function assertNotPlayerKnown(params: unknown): void {
 export const recordOffscreenEventToolDefinition: FateToolDefinition = {
   name: "record_offscreen_event",
   description:
-    "写入玩家不可见或仅预示的幕后事件；用于平行线 subagent 候选落地。\n\n" +
+    "写入玩家不可见或仅预示的幕后事件；也用于后台导演的候选落地。\n\n" +
     "【使用边界】\n" +
-    "- 平行线 subagent 返回的 offscreen/secret 事件要成为 canonical secret state\n" +
+    "- 采用后台账本里的候选\n" +
     "- NPC 阵营在视野外侦察/准备/转移/调结界/传令\n" +
     "- 保存 future hooks 但暂不入 public memory\n\n" +
     "禁区：\n" +
     "- 写入 player-known（公开事实用 commit_turn 的记忆事件）\n" +
-    "- 把 privateSummary 原样展示给玩家\n" +
+    "- 把 summary 或 facts 展示给玩家\n" +
     "- 越过剧情窗口或违反 forbiddenEscalations",
   parameters: Type.Object({
     lineId: Type.String(),
@@ -88,16 +88,7 @@ export const recordOffscreenEventToolDefinition: FateToolDefinition = {
       }),
     ),
     futureHooks: Type.Array(Type.String()),
-    createdFrom: Type.String({ description: "允许: parallel-line-subagent / gm / debug" }),
-    pressureType: Type.String({
-      description:
-        "canonical 后台压力类型，取自 run_parallel_line 返回的 activePressurePalette 里某个 slot 的 pressureType（如 servant-autonomy / church-supervision）",
-    }),
-    pressureSlotId: Type.Optional(
-      Type.String({
-        description: "可选：对应 pressure palette slot 的 id（如 fsn-night-servant-scouting）",
-      }),
-    ),
+    createdFrom: Type.String({ description: "允许: director / gm / debug" }),
   }),
   execute: async (params) => recordOffscreenEventTool(params),
 };

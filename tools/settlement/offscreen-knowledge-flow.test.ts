@@ -30,8 +30,7 @@ function record(
     facts: [{ text: TECHNICIAN, knownBy, markers }],
     hiddenNames,
     futureHooks: [],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "institutional",
+    createdFrom: "director",
   });
 }
 

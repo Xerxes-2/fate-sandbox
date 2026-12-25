@@ -1,22 +1,13 @@
-import type { ParallelLineOutput } from "../state/state.ts";
+import type { ParallelLineOutput } from "./parallel-line-output-schema.ts";
 
-export function backstageCandidate(
-  lineId: string,
-  outcome: ParallelLineOutput["outcome"] = "progress",
-): ParallelLineOutput {
+export function backstageCandidate(actorId: string): ParallelLineOutput {
   return {
-    lineId,
-    timelineId: "fsn",
-    actorIds: [lineId],
-    outcome,
-    privateSummary: "Caster 正在抽取沉睡住户的魔力。",
-    facts: [{ text: "结界外扩", knownBy: [lineId], markers: ["结界外扩"] }],
-    publicLeakCandidates: ["居民异常疲惫"],
+    kind: "event",
+    actorIds: [actorId],
+    summary: "Caster 正在抽取沉睡住户的魔力。",
+    facts: [{ text: "结界外扩", knownBy: [actorId], markers: ["结界外扩"] }],
     hiddenNames: [],
+    visibleTraces: ["居民异常疲惫"],
     futureHooks: [],
-    toneDriftRisk: "none",
-    genreFitNotes: [],
-    riskFlags: [],
-    optionalNarrativeSnippet: null,
   };
 }

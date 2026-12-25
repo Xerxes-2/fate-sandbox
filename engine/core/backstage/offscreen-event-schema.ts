@@ -1,3 +1,5 @@
+import type { Static } from "typebox";
+
 import type { RecordOffscreenEventInput } from "./offscreen-event.ts";
 
 import { Type } from "typebox";
@@ -20,6 +22,8 @@ export const OFFSCREEN_FACT_INPUT_SCHEMA = Type.Object({
   markers: Type.Array(Type.String({ minLength: 2, maxLength: 16 }), { minItems: 1 }),
 });
 
+export type OffscreenFactInput = Static<typeof OFFSCREEN_FACT_INPUT_SCHEMA>;
+
 export const RECORD_OFFSCREEN_EVENT_INPUT_SCHEMA = Type.Object({
   lineId: Type.String({ minLength: 1 }),
   actorIds: Type.Array(Type.String({ minLength: 1 })),
@@ -29,8 +33,6 @@ export const RECORD_OFFSCREEN_EVENT_INPUT_SCHEMA = Type.Object({
   hiddenNames: Type.Array(Type.String({ minLength: 2 })),
   futureHooks: Type.Array(Type.String({ minLength: 1 })),
   createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,
-  pressureType: Type.String({ minLength: 1 }),
-  pressureSlotId: Type.Optional(Type.String({ minLength: 1 })),
 });
 
 const RECORD_OFFSCREEN_EVENT_INPUT_VALIDATOR = Compile(RECORD_OFFSCREEN_EVENT_INPUT_SCHEMA);

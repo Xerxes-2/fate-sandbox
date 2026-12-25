@@ -222,8 +222,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     ],
     hiddenNames: [],
     futureHooks: ["夜间靠近柳洞寺会先遇到结界痕迹。"],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "servant-autonomy",
+    createdFrom: "director",
   });
   assert.equal(getState().secrets.backstageObligations.length, 0);
 
@@ -328,8 +327,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     ],
     hiddenNames: [],
     futureHooks: ["下次接触教会时态度微妙。"],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "faction-maneuver",
+    createdFrom: "director",
   });
   const final = getState();
   assert.equal(final.public.obligations.length, 0);

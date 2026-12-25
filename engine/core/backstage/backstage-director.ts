@@ -1,6 +1,4 @@
-import type { ParallelLineOutput } from "../state/state.ts";
-
-import { parseParallelLineOutput } from "./parallel-line-output-schema.ts";
+import { type ParallelLineOutput, parseParallelLineOutput } from "./parallel-line-output-schema.ts";
 
 /**
  * 后台导演的宿主缝（ADR 0005 / 0009）。

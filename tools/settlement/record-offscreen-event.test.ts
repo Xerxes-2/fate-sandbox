@@ -24,8 +24,7 @@ void test("record_offscreen_event tool persists a foreshadowed offscreen event",
     ],
     hiddenNames: [],
     futureHooks: ["夜间靠近柳洞寺时会先遭遇结界痕迹。"],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "servant-autonomy",
+    createdFrom: "director",
   });
 
   assert.equal(result.content[0]?.type, "text");

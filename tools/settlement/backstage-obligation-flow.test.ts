@@ -18,8 +18,7 @@ function landOffscreen(): void {
     facts: [{ text: "东门被监视。", knownBy: ["offscreen-actor"], markers: ["东门被监视。"] }],
     hiddenNames: [],
     futureHooks: ["可能的陷阱。"],
-    createdFrom: "parallel-line-subagent",
-    pressureType: "servant-autonomy",
+    createdFrom: "director",
   });
 }
 

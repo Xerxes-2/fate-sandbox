@@ -11,17 +11,16 @@
  * unreachable from player-facing prose. Do not wire this into public-projection.ts.
  */
 
-import type { ActorKnowledgeLens, ParallelLineOutput, SecretFact, State } from "../state/state.ts";
+import type { State } from "../state/state.ts";
+import type { ParallelLineOutput } from "./parallel-line-output-schema.ts";
 
-import { allActorAgendas, getActorKnowledgeLens } from "../secrets/secret-actor-state.ts";
-import { concealedFacts, isConcealed, undisclosedNames } from "../secrets/secret-facts.ts";
+import { concealedFacts, undisclosedNames } from "../secrets/secret-facts.ts";
 import { type BackstageResults, groupBackstageRuns } from "./backstage-runs.ts";
+import { npcLedgerLines, standingSecretLines } from "./npc-ledger.ts";
 import { collectDueNotices, formatScheduledEvent } from "./scheduled-event.ts";
 
 /** 只限制展示条数；拦截对所有未公开事实生效。 */
 const UNDISCLOSED_FACT_LIMIT = 12;
-/** 每类认知只展示最近几条，更早的给出条数。 */
-const KNOWLEDGE_LIMIT = 6;
 
 export function buildBackstageGmBrief(state: State, results: BackstageResults): string {
   const obligations = state.secrets.backstageObligations;
@@ -39,8 +38,8 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
     }
   }
 
-  for (const { result } of ready) {
-    lines.push(...formatCandidate(result.candidate));
+  for (const { run, result } of ready) {
+    lines.push(...formatCandidate(run.lineId, result.candidate));
   }
   for (const { run, reason } of failed) {
     lines.push(
@@ -88,89 +87,44 @@ export function buildBackstageGmBrief(state: State, results: BackstageResults): 
   return lines.join("\n");
 }
 
-/** 开局或登记人物时定下的秘密，例如真名、动机、原作人物的着落。 */
 function formatStandingSecrets(state: State): string[] {
-  const facts = state.secrets.facts.filter(
-    ({ sourceEventId, isPublic }) => sourceEventId === null && !isPublic,
-  );
-  return facts.length === 0
+  const lines = standingSecretLines(state);
+  return lines.length === 0
     ? []
     : [
         "已定的事（不得改口，与原作不同时以这里为准；主角没有途径得知的部分不得写给玩家；只有知情者能据此说话行动；有人得知时用 disclose_fact）：",
-        ...facts.map((fact) => `- ${standingSecretLine(state, fact)}`),
+        ...lines,
       ];
 }
 
-/** 每个 NPC 想要什么、正在做什么、知道什么；只有结算器和后台导演能看到。 */
-/** 开局表带来的内容有些主角本来就知道，没有登记知情者和短语，由 GM 按账本标题判断。 */
-function standingSecretLine(state: State, fact: SecretFact): string {
-  const { id, text, knownBy, markers } = fact;
-  return [
-    id,
-    ...(knownBy.length === 0 ? [] : [`知情：${knownBy.join("、")}`]),
-    text,
-    ...(markers.length === 0
-      ? []
-      : [
-          `短语：${markers.join("、")}`,
-          isConcealed(state, fact) ? "此刻不得写给玩家" : "可以写给玩家",
-        ]),
-  ].join("｜");
-}
-
 function formatNpcLedger(state: State): string[] {
-  const agendas = allActorAgendas(state.secrets);
-  if (agendas.length === 0) {
-    return [];
-  }
-  const present = new Set(state.public.scene.presentActorIds);
-  const entries = agendas.map((agenda) => {
-    const name = state.public.actors[agenda.actorId]?.presentation.internalName ?? agenda.actorId;
-    const lens = getActorKnowledgeLens(state.secrets, agenda.actorId);
-    return [
-      `- ${name}（${agenda.actorId}，${present.has(agenda.actorId) ? "在场" : "不在场"}）想要：${agenda.goal}｜最怕：${agenda.fear}｜正在做：${agenda.currentOrder ?? "未定"}`,
-      ...(lens === undefined ? [] : formatKnowledge(lens)),
-    ].join("\n");
-  });
-  return [
-    "NPC 账本（不得照抄给玩家）。每个人都按自己这一行行动；不在场的人也在做自己的事，做到主角面前时就让他们出现。已经问过主角的事不再追问，等不到答复就自己决定：",
-    ...entries,
-  ];
-}
-
-function formatKnowledge(lens: ActorKnowledgeLens): string[] {
-  const categories: Array<[string, readonly string[]]> = [
-    ["知道", lens.knows],
-    ["怀疑", lens.suspects],
-    ["误以为", lens.falseBeliefs],
-    ["不该知道", lens.forbiddenKnowledge],
-  ];
-  return categories
-    .filter(([, facts]) => facts.length > 0)
-    .map(([label, facts]) => {
-      const older = facts.length - KNOWLEDGE_LIMIT;
-      const suffix = older > 0 ? `（另有更早的 ${older} 条）` : "";
-      return `  - ${label}：${facts.slice(-KNOWLEDGE_LIMIT).join("；")}${suffix}`;
-    });
+  const lines = npcLedgerLines(state);
+  return lines.length === 0
+    ? []
+    : [
+        "NPC 账本（不得照抄给玩家）。每个人都按自己这一行行动；不在场的人也在做自己的事，做到主角面前时就让他们出现。已经问过主角的事不再追问，等不到答复就自己决定：",
+        ...lines,
+      ];
 }
 
 /** 候选已通过结构验收；是否成为 canonical 事实由 GM 决定。 */
-function formatCandidate(candidate: ParallelLineOutput): string[] {
-  const lands = candidate.outcome === "progress" || candidate.outcome === "escalation";
+function formatCandidate(lineId: string, candidate: ParallelLineOutput): string[] {
+  if (candidate.kind === "nothing") {
+    return [
+      `后台线 ${lineId} 的导演认为此刻无事发生：${candidate.reason}。同意就用 resolve_backstage_line。`,
+    ];
+  }
   return [
-    `后台候选待审查｜line ${candidate.lineId}｜outcome=${candidate.outcome}`,
-    `- actorIds: ${candidate.actorIds.join(", ") || "(none)"}`,
-    `- privateSummary: ${candidate.privateSummary}`,
+    `后台候选待审查｜line ${lineId}`,
+    `- actorIds: ${candidate.actorIds.join(", ")}`,
+    `- summary: ${candidate.summary}`,
     ...candidate.facts.map(
       (fact) =>
         `- fact: ${fact.text}｜knownBy=${fact.knownBy.join(", ")}｜markers=${fact.markers.join("、")}`,
     ),
     `- hiddenNames: ${candidate.hiddenNames.join("、") || "(none)"}`,
     `- futureHooks: ${candidate.futureHooks.join("；") || "(none)"}`,
-    `- publicLeakCandidates（唯一可给玩家看的表象）: ${candidate.publicLeakCandidates.join("；") || "(none)"}`,
-    `- toneDriftRisk: ${candidate.toneDriftRisk}；riskFlags: ${candidate.riskFlags.join("；") || "(none)"}`,
-    lands
-      ? "- 采用：record_offscreen_event（lineId/actorIds/hiddenNames 照抄；privateSummary→summary；facts 照抄；futureHooks→futureHooks）。不采用：resolve_backstage_line。"
-      : "- 审查确认无可落地进展：resolve_backstage_line。",
+    `- 主角可能看到的表象（只有这些可以写给玩家）: ${candidate.visibleTraces.join("；") || "(none)"}`,
+    "- 采用：record_offscreen_event，以上字段照抄。不采用：resolve_backstage_line。",
   ];
 }

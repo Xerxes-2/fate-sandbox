@@ -153,7 +153,7 @@ export const SECRET_GAME_STATE_SCHEMA = Type.Object({
   offscreenEventLog: Type.Array(OFFSCREEN_EVENT_SCHEMA),
   /** 幕后定时事件：越过 dueAt 后 canonical commit 会在返回值里列出待处理项 */
   scheduledEvents: Type.Array(SCHEDULED_EVENT_SCHEMA),
-  /** 玩家未确认的关系信号与误判，只给 GM/private resolve/subagent 使用 */
+  /** 玩家未确认的关系信号与误判，只给 结算器和后台导演 使用 */
   relationshipSignals: Type.Array(RELATIONSHIP_SIGNAL_SCHEMA),
   /**
    * 后台世界推进义务账本（backlog #5 完整流程）：触发器命中时生成，

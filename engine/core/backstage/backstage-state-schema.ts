@@ -4,7 +4,6 @@ import {
   ISO_INSTANT_SCHEMA,
   NON_EMPTY_STRING_ARRAY_SCHEMA,
   NON_EMPTY_STRING_SCHEMA,
-  nullable,
 } from "../state/schema-primitives.ts";
 import {
   OFFSCREEN_EVENT_SOURCE_SCHEMA,
@@ -28,8 +27,6 @@ export const OFFSCREEN_EVENT_SCHEMA = Type.Object({
   hiddenNames: NON_EMPTY_STRING_ARRAY_SCHEMA,
   futureHooks: NON_EMPTY_STRING_ARRAY_SCHEMA,
   createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,
-  pressureType: NON_EMPTY_STRING_SCHEMA,
-  pressureSlotId: nullable(NON_EMPTY_STRING_SCHEMA),
 });
 
 export const SCHEDULED_EVENT_SCHEMA = Type.Object({

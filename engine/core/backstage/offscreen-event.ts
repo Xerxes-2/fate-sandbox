@@ -1,11 +1,9 @@
 import type {
-  OffscreenEvent,
   OffscreenEventSource,
   OffscreenEventVisibility,
-  OffscreenFactInput,
-  SecretFact,
-  State,
-} from "../state/state.ts";
+} from "../state/state-enum-schemas.ts";
+import type { OffscreenEvent, SecretFact, State } from "../state/state.ts";
+import type { OffscreenFactInput } from "./offscreen-event-schema.ts";
 
 import { Temporal } from "@js-temporal/polyfill";
 
@@ -18,11 +16,8 @@ import { createId } from "../utils/ids.ts";
 import { assertOneOfString } from "../utils/string-enum.ts";
 import { assertIsoDateString, assertNonEmptyString } from "../utils/typebox-validation.ts";
 
-export type { OffscreenEventSource, OffscreenEventVisibility } from "../state/state.ts";
-
-export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id" | "pressureSlotId"> & {
+export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id"> & {
   facts: OffscreenFactInput[];
-  pressureSlotId?: string | null;
 };
 
 export interface RecordOffscreenEventResult {
@@ -55,11 +50,6 @@ export function recordOffscreenEvent(
     assertNonEmptyString(futureHook, "futureHooks[]"),
   );
   const createdFrom = assertOffscreenEventSource(input.createdFrom);
-  const pressureType = assertNonEmptyString(input.pressureType, "pressureType");
-  const pressureSlotId =
-    input.pressureSlotId === undefined || input.pressureSlotId === null
-      ? null
-      : assertNonEmptyString(input.pressureSlotId, "pressureSlotId");
 
   const visibleTexts = publicTexts(draft);
   const isPublic = (marker: string): boolean => visibleTexts.some((text) => text.includes(marker));
@@ -73,8 +63,6 @@ export function recordOffscreenEvent(
     hiddenNames: input.hiddenNames.filter((name) => !isPublic(name)),
     futureHooks,
     createdFrom,
-    pressureType,
-    pressureSlotId,
   });
 
   const facts = input.facts.map((fact) => {

@@ -1,3 +1,5 @@
+import type { TimelineId } from "../core/state/state-enum-schemas.ts";
+
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -83,6 +85,33 @@ const CHARACTER_PREVIEW_LENGTH = 600;
 const MIN_FUZZY_SCORE = 52;
 
 let cachedStore: WorldDataStore | null = null;
+
+/** 世界线资料的条目名；没有列出的世界线没有现成资料。 */
+const TIMELINE_ENTRIES: Partial<Record<TimelineId, string>> = {
+  fz: "FZ",
+  fsn: "FSN",
+  "case-files": "二世事件簿",
+  apocrypha: "Apocrypha",
+  fsf: "FSF",
+  extra: "Fate/EXTRA",
+  "extra-ccc": "Fate/EXTRA CCC",
+  mahoyo: "魔法使之夜",
+  "kara-no-kyoukai": "空之境界",
+  "tsukihime-2000": "月姬2000",
+  "tsukihime-2021": "月姬2021",
+  prototype: "Prototype",
+  "samurai-remnant": "Samurai Remnant",
+  redline: "type Redline",
+  "prisma-illya": "魔法少女伊莉雅",
+  "carnival-phantasm": "幻想嘉年华",
+  labyrinth: "Labyrinth",
+};
+
+/** 一条世界线的原作背景：人物、势力和不得自动发生的事。含剧透，只给幕后用。 */
+export function timelineNotes(timeline: TimelineId): string | undefined {
+  const entry = TIMELINE_ENTRIES[timeline];
+  return entry === undefined ? undefined : getWorldDataStore().timelines[entry];
+}
 
 export function lookupWorldData(request: LookupRequest): LookupResult {
   const query = normalizeQuery(request.query);

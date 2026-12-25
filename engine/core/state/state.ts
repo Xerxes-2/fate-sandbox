@@ -72,21 +72,9 @@ export type {
   BackstageResolutionOutcome,
   BackstageReviewEntry,
   BackstageTrigger,
+  OffscreenEvent,
   ScheduledEvent,
 } from "../backstage/backstage-state.ts";
-export type {
-  OffscreenEvent,
-  OffscreenFactInput,
-  OffscreenEventSource,
-  OffscreenEventVisibility,
-  ParallelLineInput,
-  ParallelLineOutput,
-  ParallelLineOutcome,
-  ParallelLinePressureSlotHint,
-  ParallelLineRecentEvent,
-  ParallelLineTimeWindow,
-  ParallelLineToneDriftRisk,
-} from "../backstage/parallel-line.ts";
 export type { DebtState, EconomyState, MoneyPurse } from "../economy/economy-state.ts";
 export type { HookState, HookStatus } from "../memory/hook-schema.ts";
 export type {
