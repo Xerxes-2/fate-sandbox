@@ -176,4 +176,12 @@ pnpm run pack:release
 dist/
 ```
 
+想要一个不依赖 Node.js 和 pnpm 的单文件程序，装好 Bun 1.5 或更高版本后运行：
+
+```bash
+pnpm build:executable   # Bun 不在 PATH 里时用 BUN=/path/to/bun 指明
+```
+
+输出在 `dist/fate-sandbox-<系统>-<架构>/`，只能为当前系统编译。存档、调试快照和 `prompts/user/prose-lint.json` 放在程序旁边。程序里没有登录界面：沿用 `~/.pi/agent` 里的 pi 登录，或用环境变量提供 API key。Bun 的 AOT 编译仍是实验功能。
+
 发布包不包含 `node_modules/`、`games/`、`runtime/`、`prompts/user/`、`docs/` 和 `*.test.ts`。

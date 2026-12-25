@@ -235,6 +235,7 @@ type SceneResult =
 - 不要提交或发布 `games/`、`runtime/` 或任何凭据。
 - 不要把 `prompts/user/` 的本地规则打进发布包。
 - `docs/` 是开发文档，不进 release zip。
+- 单文件程序由 `scripts/build-executable.ts` 编译。日常开发和测试仍用 Node；`engine/`、`tools/`、`host/` 不得静态引入 Bun 没有的 Node 接口。新增运行时读取的文件要加进脚本的内嵌清单，玩家会改的文件按数据目录读写。
 - 发布脚本会删除 `prompts/user/` 和 `*.test.ts`；不要移除这道防线。
 - `start.ps1` 必须保持 ASCII-safe / UTF-8 without BOM，避免 Windows PowerShell 编码误读。
 - README/release copy 描述项目为 experimental interactive narrative game；当前测试重点是 FSF 绫香线，但不要把具体玩家角色作为发布默认。

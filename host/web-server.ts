@@ -7,7 +7,6 @@ import type { Game } from "./game.ts";
 
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 
 import { openingValues } from "../engine/core/campaign/opening-edits.ts";
@@ -15,6 +14,7 @@ import { isRecord } from "../engine/core/utils/typebox-validation.ts";
 import { openingOptions, type OpeningOptions } from "../engine/prompt-assembly/opening-request.ts";
 import { CHAT_IMAGE_TYPE } from "./chat-image.ts";
 import { GameActionError } from "./game-action-error.ts";
+import { isStandalone } from "./standalone.ts";
 
 const WEB_DIRECTORY = join(import.meta.dirname, "..", "web");
 const MAX_BODY_BYTES = 256 * 1024;
@@ -24,7 +24,7 @@ const MAX_CHAT_BODY_BYTES = 12 * 1024 * 1024;
 const PUSH_INTERVAL_MS = 100;
 const HEARTBEAT_MS = 25_000;
 
-/** 只服务这几个文件；`.ts` 在发送前去掉类型。 */
+/** 只服务这几个文件；`.ts` 由 `browserSource` 去掉类型。 */
 const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
   "/": { file: "index.html", type: "text/html; charset=utf-8" },
   "/style.css": { file: "style.css", type: "text/css; charset=utf-8" },
@@ -438,7 +438,7 @@ async function sendAsset(
   response: ServerResponse,
   asset: { file: string; type: string },
 ): Promise<void> {
-  const source = await readFile(join(WEB_DIRECTORY, asset.file), "utf-8");
+  const source = await browserSource(asset.file);
   response.writeHead(200, {
     "content-type": asset.type,
     "cache-control": "no-cache",
@@ -446,7 +446,17 @@ async function sendAsset(
       "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "x-content-type-options": "nosniff",
   });
-  response.end(asset.file.endsWith(".ts") ? stripTypeScriptTypes(source) : source);
+  response.end(source);
+}
+
+async function browserSource(file: string): Promise<string> {
+  const source = await readFile(join(WEB_DIRECTORY, file), "utf-8");
+  if (!file.endsWith(".ts") || isStandalone()) {
+    return source;
+  }
+  // 单文件程序里的网页代码在编译前已去掉类型，而 Bun 没有这个接口，不能静态引入。
+  const { stripTypeScriptTypes } = await import("node:module");
+  return stripTypeScriptTypes(source);
 }
 
 function sendJson(response: ServerResponse, status: number, value: unknown): void {

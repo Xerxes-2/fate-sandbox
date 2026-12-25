@@ -1,23 +1,30 @@
 import { once } from "node:events";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { GameLibrary } from "./game-library.ts";
 import { DEFAULT_THINKING } from "./game.ts";
 import { loadModelSelection } from "./model-selection.ts";
+import { isStandalone, registerBundledProviders } from "./standalone.ts";
 import { createWebServer } from "./web-server.ts";
 import { createWikiClient } from "./wiki-client.ts";
 
 const DEFAULT_PORT = 4317;
-const PROJECT_ROOT = join(import.meta.dirname, "..");
+/** 玩家的文件（存档、调试快照、自己的正文规则）放在这里；单文件程序内嵌的目录是只读的。 */
+const DATA_DIRECTORY = isStandalone() ? dirname(process.execPath) : join(import.meta.dirname, "..");
 
 const warn = (message: string): void => {
   process.stderr.write(`⚠ ${message}\n`);
 };
 
+const gamesDirectory = resolve(process.env["FATE_GAMES_DIR"] ?? join(DATA_DIRECTORY, "games"));
+// 双击启动时当前目录不定，而调试快照和正文规则按相对路径读写。
+process.chdir(DATA_DIRECTORY);
+registerBundledProviders();
+
 const debugTools = process.env["FATE_DEBUG_TOOLS"]?.trim() === "1";
-const selection = await loadModelSelection(PROJECT_ROOT);
+const selection = await loadModelSelection(DATA_DIRECTORY);
 const library = new GameLibrary({
-  directory: process.env["FATE_GAMES_DIR"] ?? join(PROJECT_ROOT, "games"),
+  directory: gamesDirectory,
   models: selection.models,
   wiki: createWikiClient(fetch),
   model: selection.model,

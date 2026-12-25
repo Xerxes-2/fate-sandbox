@@ -31,6 +31,7 @@
     "start": "node --disable-warning=ExperimentalWarning host/main.ts",
     "deps:install": "pnpm install --prod",
     "pack:release": "bash scripts/package-release.sh",
+    "build:executable": "node --disable-warning=ExperimentalWarning scripts/build-executable.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",

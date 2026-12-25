@@ -220,6 +220,14 @@ pnpm run pack:release
 
 The archive appears under `dist/` and excludes dependencies, tests, local prompts, saves, runtime state, and development docs.
 
+To build a single executable that runs without Node.js or pnpm, install Bun 1.5 or later and run:
+
+```bash
+pnpm build:executable   # BUN=/path/to/bun if it is not on PATH
+```
+
+It appears under `dist/fate-sandbox-<platform>-<arch>/` and only targets the system you build on. Saves, debug snapshots, and `prompts/user/prose-lint.json` live next to the executable. It has no login screen: use an existing pi login in `~/.pi/agent` or a provider API key in the environment. Bun's ahead-of-time compiler is experimental.
+
 ## License and fan-content notice
 
 The engine, host, tools, and prompt framework use GPL-3.0-or-later. See [LICENSE](LICENSE).
