@@ -23,8 +23,6 @@ import {
   ACTOR_STANCE_SCHEMA,
   CIRCUIT_STATUS_SCHEMA,
   CONTRACT_STATUS_SCHEMA,
-  FATE_PARAM_KEY_SCHEMA,
-  MANA_SUPPLY_SCHEMA,
   REVEAL_STATUS_SCHEMA,
   SERVANT_CLASS_SCHEMA,
   stringEnumSchema,
@@ -206,11 +204,8 @@ export const SERVANT_INPUT_SCHEMA = Type.Object({
   noblePhantasms: Type.Array(NOBLE_PHANTASM_SCHEMA),
   spiritualCore: Type.Integer(),
   mana: Type.Integer(),
-  spiritualCondition: Type.String({ minLength: 1 }),
   masterActorId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
-  masterName: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
   contractStatus: stringEnumSchema(["stable", "weak", "cut", "masterless"]),
-  manaSupply: stringEnumSchema(["sufficient", "strained", "starved"]),
   currentOrder: Type.String({ minLength: 1 }),
   publicRoles: Type.Optional(Type.Array(ACTOR_ROLE_SCHEMA)),
   relationshipToProtagonist: Type.Optional(RELATIONSHIP_STATE_SCHEMA),
@@ -293,7 +288,6 @@ export const MAGECRAFT_CIRCUIT_STATE_SCHEMA = Type.Object({
   quality: FATE_RANK_OR_NONE_SCHEMA,
   od: PERCENT_SCHEMA,
   status: CIRCUIT_STATUS_SCHEMA,
-  traits: NON_EMPTY_STRING_ARRAY_SCHEMA,
 });
 
 export const MAGECRAFT_DISCIPLINE_SCHEMA = Type.Object({
@@ -328,22 +322,18 @@ export const WOUND_STATE_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
   severity: WOUND_SEVERITY_SCHEMA,
   text: NON_EMPTY_STRING_SCHEMA,
-  recoverable: Type.Boolean(),
-  treatment: nullable(NON_EMPTY_STRING_SCHEMA),
 });
 
 export const AFFLICTION_STATE_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
   source: NON_EMPTY_STRING_SCHEMA,
   text: NON_EMPTY_STRING_SCHEMA,
-  expectedDuration: nullable(NON_EMPTY_STRING_SCHEMA),
 });
 
 export const PERMANENT_EFFECT_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
   source: NON_EMPTY_STRING_SCHEMA,
   text: NON_EMPTY_STRING_SCHEMA,
-  mechanicalEffect: NON_EMPTY_STRING_SCHEMA,
 });
 
 export const CONDITION_STATE_SCHEMA = Type.Object({
@@ -370,7 +360,6 @@ export const TRUE_NAME_STATE_SCHEMA = Type.Object({
 export const SERVANT_IDENTITY_STATE_SCHEMA = Type.Object({
   className: SERVANT_CLASS_SCHEMA,
   trueName: TRUE_NAME_STATE_SCHEMA,
-  locked: Type.Literal(true),
 });
 
 export const RESOURCE_TRACK_SCHEMA = Type.Object({ value: PERCENT_SCHEMA });
@@ -378,21 +367,17 @@ export const RESOURCE_TRACK_SCHEMA = Type.Object({ value: PERCENT_SCHEMA });
 export const SERVANT_CONDITION_STATE_SCHEMA = Type.Object({
   spiritualCore: RESOURCE_TRACK_SCHEMA,
   mana: RESOURCE_TRACK_SCHEMA,
-  spiritualCondition: NON_EMPTY_STRING_SCHEMA,
   permanentDefects: Type.Array(PERMANENT_EFFECT_SCHEMA),
 });
 
 export const SERVANT_CONTRACT_STATE_SCHEMA = Type.Object({
   masterActorId: nullable(NON_EMPTY_STRING_SCHEMA),
-  masterName: nullable(NON_EMPTY_STRING_SCHEMA),
   status: CONTRACT_STATUS_SCHEMA,
-  manaSupply: MANA_SUPPLY_SCHEMA,
 });
 
 export const PARAM_MODIFIER_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
   source: NON_EMPTY_STRING_SCHEMA,
-  affectedParams: Type.Array(FATE_PARAM_KEY_SCHEMA),
   summary: NON_EMPTY_STRING_SCHEMA,
   expiresAt: nullable(ISO_INSTANT_SCHEMA),
 });
@@ -400,7 +385,6 @@ export const PARAM_MODIFIER_SCHEMA = Type.Object({
 export const SERVANT_PARAMETER_STATE_SCHEMA = Type.Object({
   base: FATE_PARAMS_SCHEMA,
   modifiers: Type.Array(PARAM_MODIFIER_SCHEMA),
-  baseLocked: Type.Literal(true),
 });
 
 export const SERVANT_SKILL_STATE_SCHEMA = Type.Object({
@@ -426,8 +410,9 @@ export const SERVANT_CORE_STATE_SCHEMA = Type.Object({
   currentOrder: NON_EMPTY_STRING_SCHEMA,
 });
 
-const ACTOR_BASE_PROPERTIES = {
+export const PUBLIC_ACTOR_STATE_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
+  kind: ACTOR_KIND_SCHEMA,
   roles: Type.Array(ACTOR_ROLE_SCHEMA),
   magecraft: nullable(MAGECRAFT_CAPABILITY_SCHEMA),
   servantForm: nullable(SERVANT_CORE_STATE_SCHEMA),
@@ -437,39 +422,7 @@ const ACTOR_BASE_PROPERTIES = {
   inventory: INVENTORY_STATE_SCHEMA,
   abilities: Type.Array(ABILITY_STATE_SCHEMA),
   relationshipToProtagonist: RELATIONSHIP_STATE_SCHEMA,
-} as const;
-
-export const HUMAN_ACTOR_STATE_SCHEMA = Type.Object({
-  ...ACTOR_BASE_PROPERTIES,
-  kind: Type.Literal("human"),
 });
-
-export const OUTSIDER_ACTOR_STATE_SCHEMA = Type.Object({
-  ...ACTOR_BASE_PROPERTIES,
-  kind: Type.Literal("outsider"),
-  sourceProfile: NON_EMPTY_STRING_SCHEMA,
-  fateTranslation: NON_EMPTY_STRING_SCHEMA,
-  restrictions: NON_EMPTY_STRING_ARRAY_SCHEMA,
-});
-
-export const SPIRIT_ACTOR_STATE_SCHEMA = Type.Object({
-  ...ACTOR_BASE_PROPERTIES,
-  kind: Type.Literal("spirit"),
-  origin: NON_EMPTY_STRING_SCHEMA,
-});
-
-export const OTHER_ACTOR_STATE_SCHEMA = Type.Object({
-  ...ACTOR_BASE_PROPERTIES,
-  kind: Type.Literal("other"),
-  nature: NON_EMPTY_STRING_SCHEMA,
-});
-
-export const PUBLIC_ACTOR_STATE_SCHEMA = Type.Union([
-  HUMAN_ACTOR_STATE_SCHEMA,
-  OUTSIDER_ACTOR_STATE_SCHEMA,
-  SPIRIT_ACTOR_STATE_SCHEMA,
-  OTHER_ACTOR_STATE_SCHEMA,
-]);
 
 export const ACTOR_IMPRESSION_SCHEMA = Type.Object({
   actorId: NON_EMPTY_STRING_SCHEMA,

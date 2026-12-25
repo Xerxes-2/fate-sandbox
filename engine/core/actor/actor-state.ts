@@ -1,6 +1,5 @@
 import type { Static } from "typebox";
 
-import type { ActorKind } from "../state/state-enum-schemas.ts";
 import type {
   ABILITY_STATE_SCHEMA,
   ACTOR_IMPRESSION_SCHEMA,
@@ -10,16 +9,13 @@ import type {
   CONDITION_STATE_SCHEMA,
   FACTION_ROLE_SCHEMA,
   FATE_PARAMS_SCHEMA,
-  HUMAN_ACTOR_STATE_SCHEMA,
   IDENTITY_STATE_SCHEMA,
   INVENTORY_STATE_SCHEMA,
   MAGECRAFT_CAPABILITY_SCHEMA,
   MAGECRAFT_CIRCUIT_STATE_SCHEMA,
   MAGECRAFT_DISCIPLINE_SCHEMA,
   MASTER_ROLE_SCHEMA,
-  OTHER_ACTOR_STATE_SCHEMA,
   OUTFIT_STATE_SCHEMA,
-  OUTSIDER_ACTOR_STATE_SCHEMA,
   PARAM_MODIFIER_SCHEMA,
   PERMANENT_EFFECT_SCHEMA,
   PRESENTATION_STATE_SCHEMA,
@@ -36,7 +32,6 @@ import type {
   SERVANT_SKILL_SCHEMA,
   SERVANT_SKILL_STATE_SCHEMA,
   SOCIAL_ROLE_SCHEMA,
-  SPIRIT_ACTOR_STATE_SCHEMA,
   TRACKED_ITEM_STATE_SCHEMA,
   TRUE_NAME_STATE_SCHEMA,
   WOUND_STATE_SCHEMA,
@@ -64,12 +59,6 @@ export type FateRankRange = `${FateRank}~${FateRank}`;
 export type FateRankOrUnknown = FateRank | "unknown";
 
 export type PublicActorState = Static<typeof PUBLIC_ACTOR_STATE_SCHEMA>;
-export type HumanActorState = Static<typeof HUMAN_ACTOR_STATE_SCHEMA>;
-export type OutsiderActorState = Static<typeof OUTSIDER_ACTOR_STATE_SCHEMA>;
-export type SpiritActorState = Static<typeof SPIRIT_ACTOR_STATE_SCHEMA>;
-export type OtherActorState = Static<typeof OTHER_ACTOR_STATE_SCHEMA>;
-/** 四个 kind 变体的公共骨架（schema 侧对应 ACTOR_BASE_PROPERTIES 展开）。 */
-export type ActorBase = Omit<HumanActorState, "kind"> & { kind: ActorKind };
 
 export type ActorRole = Static<typeof ACTOR_ROLE_SCHEMA>;
 export type MasterRole = Static<typeof MASTER_ROLE_SCHEMA>;

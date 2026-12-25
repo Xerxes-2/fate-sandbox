@@ -36,9 +36,6 @@ const UPDATE_NPC_SCHEMA = Type.Object({
         goal: Type.Optional(TEXT),
         fear: Type.Optional(TEXT),
         currentOrder: Type.Optional(nullable(TEXT)),
-        actedOffscreen: Type.Optional(
-          Type.Boolean({ description: "本轮在主角视野外自主行动过；时刻由引擎记录" }),
-        ),
       },
       {
         description: "secret：目标、最怕的代价、当前指令。只写变化的字段；首次必须有 goal 和 fear",

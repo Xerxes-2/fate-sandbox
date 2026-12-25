@@ -17,7 +17,6 @@ void test("upsertActorTool accepts omitted master fields for masterless servants
   const contract = getState().public.actors["masterless-caster"]?.servantForm?.contract;
   assert.equal(contract?.status, "masterless");
   assert.equal(contract?.masterActorId, null);
-  assert.equal(contract?.masterName, null);
 });
 
 void test("upsertActorTool normalizes placeholder master fields for masterless servants", () => {
@@ -28,14 +27,12 @@ void test("upsertActorTool normalizes placeholder master fields for masterless s
     servant: {
       ...baseMasterlessServant(),
       masterActorId: "none",
-      masterName: "无",
     },
     reason: "测试无主从者占位输入",
   });
 
   const contract = getState().public.actors["masterless-caster"]?.servantForm?.contract;
   assert.equal(contract?.masterActorId, null);
-  assert.equal(contract?.masterName, null);
 });
 
 void test("upsertActorTool defaults omitted public NPC ordinary items", () => {
@@ -188,7 +185,6 @@ void test("upsertActorTool fills omitted magecraft discipline array", () => {
           quality: "none",
           od: 100,
           status: "normal",
-          traits: undefined,
         },
         disciplines: undefined,
         affiliation: undefined,
@@ -199,7 +195,6 @@ void test("upsertActorTool fills omitted magecraft discipline array", () => {
 
   const magecraft = getState().public.actors["actor-1"]?.magecraft;
   assert.deepEqual(magecraft?.disciplines, []);
-  assert.deepEqual(magecraft?.circuits.traits, []);
   assert.equal(magecraft?.affiliation, null);
 });
 
@@ -253,9 +248,7 @@ function baseMasterlessServant(): Record<string, unknown> {
     noblePhantasms: [],
     spiritualCore: 100,
     mana: 100,
-    spiritualCondition: "完好",
     contractStatus: "masterless",
-    manaSupply: "starved",
     currentOrder: "自主行动——寻找魔力源维持现界",
   };
 }
@@ -286,8 +279,6 @@ void test("re-registering an NPC updates the public profile and keeps everything
     id: "wound-1",
     text: "左臂骨折",
     severity: "severe" as const,
-    recoverable: true,
-    treatment: null,
   };
   wounded.public.actors["zhou-liben"]?.condition.wounds.push(wound);
   commitState(wounded);

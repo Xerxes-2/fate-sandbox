@@ -550,7 +550,7 @@ function applyMagecraft(
     return magecraft;
   }
   const base = magecraft ?? {
-    circuits: { count: "未确认", quality: "none", od: 100, status: "normal", traits: [] },
+    circuits: { count: "未确认", quality: "none", od: 100, status: "normal" },
     disciplines: [],
     affiliation: null,
   };

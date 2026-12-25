@@ -166,7 +166,6 @@ export function initializeServant(): AssistantMessage {
       personalSkills: [],
       noblePhantasms: [],
       contractStatus: "masterless",
-      manaSupply: "starved",
       currentOrder: "确认召唤现场",
     },
     hiddenTrueName: { name: SECRET_TRUE_NAME },

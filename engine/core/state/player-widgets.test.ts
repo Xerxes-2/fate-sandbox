@@ -191,8 +191,6 @@ void test("buildJournalMarkdown shows events and turn log", () => {
     startedAt: "2004-01-30T09:00:00.000Z",
     endedAt: "2004-01-30T10:00:00.000Z",
     time: { kind: "elapsed", elapsedMinutes: 60, reason: "investigation" },
-    eventCount: 1,
-    resultCount: 1,
   });
 
   const md = buildJournalMarkdown(draft.public);

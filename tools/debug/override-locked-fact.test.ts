@@ -72,11 +72,8 @@ function baseServant(): Record<string, unknown> {
     noblePhantasms: [],
     spiritualCore: 100,
     mana: 100,
-    spiritualCondition: "完好",
     masterActorId: null,
-    masterName: null,
     contractStatus: "masterless",
-    manaSupply: "starved",
     currentOrder: "自主行动",
   };
 }

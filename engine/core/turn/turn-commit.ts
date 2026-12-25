@@ -1,9 +1,3 @@
-import type { ActorConditionEventResult } from "../actor/actor-condition.ts";
-import type { ScenePresenceResult } from "../actor/actor.ts";
-import type { ServantFormEventResult } from "../actor/servant.ts";
-import type { EconomyEventResult } from "../economy/economy.ts";
-import type { MemoryEventResult } from "../memory/memory.ts";
-import type { SceneEventResult } from "../scene/scene.ts";
 import type { State, TurnTimePolicy } from "../state/state.ts";
 import type { TurnCommitEvent } from "./turn-event-schema.ts";
 
@@ -27,60 +21,50 @@ export interface TurnCommitInput {
   events: TurnCommitEvent[];
 }
 
-export type TurnCommitEventResult =
-  | { kind: "scene"; result: SceneEventResult }
-  | { kind: "scene-presence"; result: ScenePresenceResult }
-  | { kind: "actor-condition"; result: ActorConditionEventResult }
-  | { kind: "servant-form"; result: ServantFormEventResult }
-  | { kind: "economy"; result: EconomyEventResult }
-  | { kind: "memory"; result: MemoryEventResult };
-
 export interface TurnCommitResult {
   message: string;
-  results: TurnCommitEventResult[];
   warnings: string[];
 }
 
 export function commitTurn(draft: State, input: TurnCommitInput): TurnCommitResult {
   const summary = assertNonEmptyString(input.summary, "summary");
   const startedAt = draft.public.clock.currentAt;
-  const timeResult = applyTurnTime(draft, input.time);
-  const results = input.events.map((event) => applyTurnEvent(draft, event));
-  // canonical commit 对账点：本轮裁决登记的义务必须在 events 里落地，
-  // 账未清则整次 commit 拒绝回滚（backlog #4）。
+  applyTurnTime(draft, input.time);
+  for (const event of input.events) {
+    applyTurnEvent(draft, event);
+  }
+  // 本轮裁决登记的义务必须在 events 里落地，账未清则整次提交回滚。
   assertNoOpenObligations(draft);
-  const timeResults = [{ kind: "scene" as const, result: timeResult }];
-  const finalResults = [...timeResults, ...results];
   appendTurnLogEntry(draft, {
     summary,
     startedAt,
     endedAt: draft.public.clock.currentAt,
     time: input.time,
-    eventCount: input.events.length,
-    resultCount: finalResults.length,
   });
   const warnings = collectWarnings(draft, input);
-  return {
-    message: formatMessage(summary, finalResults, warnings),
-    results: finalResults,
-    warnings,
-  };
+  return { message: formatMessage(summary, input.events.length, warnings), warnings };
 }
 
-function applyTurnEvent(draft: State, event: TurnCommitEvent): TurnCommitEventResult {
+function applyTurnEvent(draft: State, event: TurnCommitEvent): void {
   switch (event.kind) {
     case "scene":
-      return { kind: event.kind, result: updateScene(draft, event.event) };
+      updateScene(draft, event.event);
+      return;
     case "scene-presence":
-      return { kind: event.kind, result: setScenePresence(draft, event.event) };
+      setScenePresence(draft, event.event);
+      return;
     case "actor-condition":
-      return { kind: event.kind, result: updateActorCondition(draft, event.event) };
+      updateActorCondition(draft, event.event);
+      return;
     case "servant-form":
-      return { kind: event.kind, result: updateServantForm(draft, event.event) };
+      updateServantForm(draft, event.event);
+      return;
     case "economy":
-      return { kind: event.kind, result: updateEconomy(draft, event.event) };
+      updateEconomy(draft, event.event);
+      return;
     case "memory":
-      return { kind: event.kind, result: recordMemory(draft, event.event) };
+      recordMemory(draft, event.event);
+      return;
     default:
       throw new Error("unreachable turn commit event kind");
   }
@@ -109,12 +93,8 @@ function collectPacingWarnings(input: TurnCommitInput): string[] {
   return warnings;
 }
 
-function formatMessage(
-  summary: string,
-  results: TurnCommitEventResult[],
-  warnings: readonly string[],
-): string {
-  const lines = [`回合已提交：${summary}`, `领域事件：${results.length}`];
+function formatMessage(summary: string, eventCount: number, warnings: readonly string[]): string {
+  const lines = [`回合已提交：${summary}`, `领域事件：${eventCount}`];
   if (warnings.length > 0) {
     lines.push("检查提醒：", ...warnings.map((warning) => `- ${warning}`));
   }

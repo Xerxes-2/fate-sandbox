@@ -16,7 +16,6 @@ export interface UpsertActorAgendaInput {
   goal: string;
   fear: string;
   currentOrder: string | null;
-  lastIndependentActionAt: string | null;
 }
 
 export interface ReviseActorAgendaInput {
@@ -24,8 +23,6 @@ export interface ReviseActorAgendaInput {
   fear?: string;
   /** null 表示当前没有指令。 */
   currentOrder?: string | null;
-  /** 本轮在主角视野外自主行动过；由引擎盖上当前时刻。 */
-  actedOffscreen?: boolean;
 }
 
 export function upsertActorAgenda(state: State, input: UpsertActorAgendaInput): ActorAgendaState {
@@ -53,10 +50,6 @@ export function reviseActorAgenda(
     fear,
     currentOrder:
       input.currentOrder === undefined ? (current?.currentOrder ?? null) : input.currentOrder,
-    lastIndependentActionAt:
-      input.actedOffscreen === true
-        ? state.public.clock.currentAt
-        : (current?.lastIndependentActionAt ?? null),
   });
 }
 
@@ -113,7 +106,6 @@ function normalizeAgenda(input: UpsertActorAgendaInput): ActorAgendaState {
     fear: normalizeFact(input.fear, "fear"),
     currentOrder:
       input.currentOrder === null ? null : normalizeFact(input.currentOrder, "currentOrder"),
-    lastIndependentActionAt: input.lastIndependentActionAt,
   };
 }
 

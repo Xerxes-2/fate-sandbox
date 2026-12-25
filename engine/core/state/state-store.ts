@@ -1,5 +1,5 @@
 import type { BackstageResults } from "../backstage/backstage-run.ts";
-import type { HumanActorState, PublicGameState, State } from "./state.ts";
+import type { PublicActorState, PublicGameState, State } from "./state.ts";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -116,7 +116,6 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
         startedAt: INITIAL_CURRENT_TIME,
         currentAt: INITIAL_CURRENT_TIME,
         timezone: "Asia/Tokyo",
-        lastLongRestAt: null,
       },
       scene: {
         location: {
@@ -131,7 +130,6 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
         lead: null,
         objectives: [],
         threats: [],
-        lastResolvedAt: INITIAL_CURRENT_TIME,
       },
       actors: { [actorId]: protagonist },
       trackedItems: {},
@@ -184,7 +182,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
   };
 }
 
-function createInitialProtagonist(actorId: string): HumanActorState {
+function createInitialProtagonist(actorId: string): PublicActorState {
   return {
     id: actorId,
     kind: "human",

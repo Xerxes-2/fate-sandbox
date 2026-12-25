@@ -102,7 +102,6 @@ export const ACTOR_AGENDA_STATE_SCHEMA = Type.Object({
   goal: NON_EMPTY_STRING_SCHEMA,
   fear: NON_EMPTY_STRING_SCHEMA,
   currentOrder: nullable(NON_EMPTY_STRING_SCHEMA),
-  lastIndependentActionAt: nullable(ISO_INSTANT_SCHEMA),
 });
 
 export const ACTOR_KNOWLEDGE_LENS_SCHEMA = Type.Object({

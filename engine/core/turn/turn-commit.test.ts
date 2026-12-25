@@ -28,7 +28,7 @@ void test("commitTurn applies mandatory travel time before domain events", () =>
   const purseId = draft.public.economy.accessibleFunds[0]?.id;
   assert.ok(purseId);
 
-  const result = commitTurn(draft, {
+  commitTurn(draft, {
     summary: "移动到新都并采购基础物资。",
     time: {
       kind: "travel",
@@ -58,7 +58,6 @@ void test("commitTurn applies mandatory travel time before domain events", () =>
   assert.equal(state.public.clock.currentAt, "2004-01-30T07:40:00.000Z");
   assert.equal(state.public.scene.location.detail, "商业街");
   assert.equal(state.public.economy.accessibleFunds[0]?.amount, 46200);
-  assert.equal(result.results.length, 2);
 });
 
 void test("commitTurn accepts elapsed time as the only canonical change", () => {
@@ -71,16 +70,15 @@ void test("commitTurn accepts elapsed time as the only canonical change", () => 
   });
 
   assert.equal(draft.public.clock.currentAt, "2004-01-30T14:00:00.000Z");
-  assert.match(result.message, /领域事件：1/);
+  assert.match(result.message, /领域事件：0/);
 });
 
 void test("commitTurn accepts elapsed time without domain events", () => {
   const draft = createInitialState();
 
-  const result = commitTurn(draft, { summary: "只推进时间。", time: MIN_TIME, events: [] });
+  commitTurn(draft, { summary: "只推进时间。", time: MIN_TIME, events: [] });
 
   assert.equal(draft.public.clock.currentAt, "2004-01-30T07:01:00.000Z");
-  assert.equal(result.results.length, 1);
 });
 
 void test("commitTurn throws when a later domain event fails", () => {
@@ -124,7 +122,7 @@ void test("commitTurn resolves a non-final objective within an active beat", () 
   const draft = createInitialState();
   beginTestBeat(draft, ["确认线索", "撤退"]);
 
-  const result = commitTurn(draft, {
+  commitTurn(draft, {
     summary: "解决阶段目标。",
     time: MIN_TIME,
     events: [
@@ -142,7 +140,6 @@ void test("commitTurn resolves a non-final objective within an active beat", () 
   const active = draft.public.scene.objectives.filter((o) => o.status !== "resolved");
   assert.equal(active.length, 1);
   assert.equal(draft.public.scene.storyWindow?.currentBeatId, "active-beat");
-  assert.equal(result.results.length, 2);
 });
 
 void test("commitTurn refuses to resolve the last objective of an active beat", () => {
@@ -175,7 +172,7 @@ void test("commitTurn records presence with explicit elapsed time policy", () =>
   const draft = createInitialState();
   const playerActorId = draft.public.protagonistActorId;
 
-  const result = commitTurn(draft, {
+  commitTurn(draft, {
     summary: "凛暂时离场。",
     time: MIN_TIME,
     events: [
@@ -191,6 +188,4 @@ void test("commitTurn records presence with explicit elapsed time policy", () =>
   });
 
   assert.deepEqual(draft.public.scene.presentActorIds, [playerActorId]);
-  assert.equal(result.results[0]?.kind, "scene");
-  assert.equal(result.results[1]?.kind, "scene-presence");
 });

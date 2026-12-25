@@ -43,7 +43,6 @@ void test("the GM sees what each NPC wants, does and knows, on scene or not", ()
     goal: "把从者当成果交差",
     fear: "召出来的东西不听话",
     currentOrder: "确认召唤成功后现身",
-    lastIndependentActionAt: null,
   });
   setActorKnowledgeLens(state.secrets, "elias-cooper", {
     actorId: "elias-cooper",

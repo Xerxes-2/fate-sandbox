@@ -90,10 +90,6 @@ export const CONTRACT_STATUSES = ["stable", "weak", "cut", "masterless"] as cons
 export const CONTRACT_STATUS_SCHEMA = stringEnumSchema(CONTRACT_STATUSES);
 export type ContractStatus = Static<typeof CONTRACT_STATUS_SCHEMA>;
 
-export const MANA_SUPPLIES = ["sufficient", "strained", "starved"] as const;
-export const MANA_SUPPLY_SCHEMA = stringEnumSchema(MANA_SUPPLIES);
-export type ManaSupply = Static<typeof MANA_SUPPLY_SCHEMA>;
-
 export const ACTOR_KINDS = ["human", "outsider", "spirit", "other"] as const;
 export const ACTOR_KIND_SCHEMA = stringEnumSchema(ACTOR_KINDS);
 export type ActorKind = Static<typeof ACTOR_KIND_SCHEMA>;

@@ -40,10 +40,8 @@ export function configureCampaign(
   draft.public.clock.startedAt = startedAt;
   draft.public.clock.currentAt = currentAt;
   draft.public.clock.timezone = timezone;
-  draft.public.clock.lastLongRestAt = null;
   draft.public.scene.location = location;
   draft.public.scene.situation = situation;
-  draft.public.scene.lastResolvedAt = currentAt;
   draft.public.economy.currency = currency;
   draft.public.economy.accessibleFunds = [
     {

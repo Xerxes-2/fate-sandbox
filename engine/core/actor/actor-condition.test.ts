@@ -14,7 +14,6 @@ void test("updateActorCondition records discrete wounds", () => {
     severity: "moderate",
     text: "左臂裂伤",
     source: "Lancer 追击",
-    recoverable: true,
   });
 
   const protagonist = draft.public.actors[draft.public.protagonistActorId];
@@ -31,7 +30,7 @@ void test("updateActorCondition updates non-servant magecraft circuits", () => {
       kind: "human",
       roles: [{ kind: "social", label: "测试魔术师" }],
       magecraft: {
-        circuits: { count: "27", quality: "E", od: 30, status: "normal", traits: [] },
+        circuits: { count: "27", quality: "E", od: 30, status: "normal" },
         disciplines: [{ name: "强化", rank: "E", notes: "测试" }],
         affiliation: null,
       },
@@ -55,7 +54,7 @@ void test("updateActorCondition updates non-servant magecraft circuits", () => {
   updateActorCondition(draft, {
     kind: "update-magecraft-circuits",
     actorId: draft.public.protagonistActorId,
-    circuits: { count: "27", quality: "E", od: 12, status: "depleted", traits: ["低效率"] },
+    circuits: { count: "27", quality: "E", od: 12, status: "depleted" },
     reason: "强化魔术消耗",
   });
 
@@ -64,7 +63,7 @@ void test("updateActorCondition updates non-servant magecraft circuits", () => {
   assert.equal(actor?.magecraft?.circuits.status, "depleted");
 });
 
-void test("updateActorCondition updates wound treatment in place", () => {
+void test("updateActorCondition updates a wound in place", () => {
   const draft = createInitialState();
 
   updateActorCondition(draft, {
@@ -73,7 +72,6 @@ void test("updateActorCondition updates wound treatment in place", () => {
     severity: "minor",
     text: "右膝擦伤",
     source: "石阶滑倒",
-    recoverable: true,
   });
   const woundId = draft.public.actors[draft.public.protagonistActorId]?.condition.wounds[0]?.id;
   if (woundId === undefined) {
@@ -85,14 +83,12 @@ void test("updateActorCondition updates wound treatment in place", () => {
     actorId: draft.public.protagonistActorId,
     conditionId: woundId,
     text: "右膝擦伤——已清洁包扎",
-    treatment: "消毒棉清创，消炎软膏，新绷带包扎",
     reason: "正式处理擦伤",
   });
 
   const wounds = draft.public.actors[draft.public.protagonistActorId]?.condition.wounds;
   assert.equal(wounds?.length, 1);
   assert.equal(wounds?.[0]?.text, "右膝擦伤——已清洁包扎");
-  assert.equal(wounds?.[0]?.treatment, "消毒棉清创，消炎软膏，新绷带包扎");
 });
 
 void test("updateActorCondition resolves recovered afflictions", () => {
@@ -103,7 +99,6 @@ void test("updateActorCondition resolves recovered afflictions", () => {
     actorId: draft.public.protagonistActorId,
     text: "魔术回路近乎干涸",
     source: "连续强化",
-    expectedDuration: "睡眠一夜",
   });
   const afflictionId =
     draft.public.actors[draft.public.protagonistActorId]?.condition.afflictions[0]?.id;
@@ -132,7 +127,6 @@ void test("updateActorCondition lists available afflictions when resolve id is m
     actorId: draft.public.protagonistActorId,
     text: "魔术回路近乎干涸",
     source: "连续强化",
-    expectedDuration: "睡眠一夜",
   });
   const afflictionId =
     draft.public.actors[draft.public.protagonistActorId]?.condition.afflictions[0]?.id;
@@ -175,7 +169,6 @@ void test("updateActorCondition points to the actor that owns the missing condit
     actorId: "ayaka-sajyou",
     text: "供魔反冲疲惫",
     source: "连续供魔",
-    expectedDuration: "休息后缓解",
   });
   const afflictionId = draft.public.actors["ayaka-sajyou"]?.condition.afflictions[0]?.id;
   if (afflictionId === undefined) {

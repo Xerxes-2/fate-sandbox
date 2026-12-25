@@ -124,7 +124,6 @@ function upsertServant(
   const actor: PublicActorState = {
     id: sv.id,
     kind: "spirit",
-    origin: "圣杯召唤",
     roles: sv.publicRoles ?? [],
     magecraft: null,
     servantForm: {
@@ -134,25 +133,20 @@ function upsertServant(
           status: sv.trueNameStatus,
           display: sv.trueNameDisplay,
         },
-        locked: true,
       },
       condition: {
         spiritualCore: { value: sv.spiritualCore },
         mana: { value: sv.mana },
-        spiritualCondition: sv.spiritualCondition,
         permanentDefects: [],
       },
       contract: {
         masterActorId: normalizeServantMasterActorId(sv),
-        masterName: normalizeServantMasterName(sv),
         status: sv.contractStatus,
-        manaSupply: sv.manaSupply,
       },
       commandsReceived: [],
       parameters: {
         base: sv.parameters,
         modifiers: [],
-        baseLocked: true,
       },
       skills: {
         classSkills: sv.classSkills,
@@ -204,20 +198,6 @@ function normalizeServantMasterActorId(servant: ServantInput): ActorId | null {
     return null;
   }
   return assertNonEmptyString(servant.masterActorId, "servant.masterActorId");
-}
-
-function normalizeServantMasterName(servant: ServantInput): string | null {
-  if (servant.contractStatus !== "masterless") {
-    return assertNonEmptyString(servant.masterName, "servant.masterName");
-  }
-  if (
-    servant.masterName === undefined ||
-    servant.masterName === null ||
-    servant.masterName === "无"
-  ) {
-    return null;
-  }
-  return assertNonEmptyString(servant.masterName, "servant.masterName");
 }
 
 export function retireActor(draft: State, input: RetireActorInput): RetireActorResult {
@@ -336,8 +316,9 @@ function writeActor(draft: State, actor: PublicActorState): void {
 }
 
 function toSafePublicActor(npc: PublicNpcInput): PublicActorState {
-  const base = {
+  return {
     id: assertNonEmptyString(npc.id, "npc.id"),
+    kind: npc.kind ?? "human",
     roles: npc.publicRoles,
     magecraft: null,
     servantForm: null,
@@ -358,25 +339,6 @@ function toSafePublicActor(npc: PublicNpcInput): PublicActorState {
     abilities: [],
     relationshipToProtagonist: npc.relationshipToProtagonist,
   };
-
-  switch (npc.kind ?? "human") {
-    case "human":
-      return { ...base, kind: "human" };
-    case "outsider":
-      return {
-        ...base,
-        kind: "outsider",
-        sourceProfile: "玩家可见信息未确认",
-        fateTranslation: "玩家可见信息未确认",
-        restrictions: [],
-      };
-    case "spirit":
-      return { ...base, kind: "spirit", origin: "玩家可见信息未确认" };
-    case "other":
-      return { ...base, kind: "other", nature: "玩家可见信息未确认" };
-    default:
-      throw new Error("unreachable public npc kind");
-  }
 }
 
 function toSafePublicActorFromSkeleton(npc: PublicNpcSkeletonInput): PublicActorState {

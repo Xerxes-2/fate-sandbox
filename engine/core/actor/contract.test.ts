@@ -45,9 +45,7 @@ function setup(): void {
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 100,
-      spiritualCondition: "完好",
       contractStatus: "masterless",
-      manaSupply: "starved",
       currentOrder: "无",
     },
     reason: "登记",
@@ -70,9 +68,7 @@ function changeContract(
     actorId: SERVANT,
     contract: {
       masterActorId: MASTER,
-      masterName: "岸波白野",
       status,
-      manaSupply: "sufficient",
     },
     reason: "契约变化",
     ...extra,
@@ -155,7 +151,7 @@ void test("re-registering a master neither refills nor drops command spells", ()
 
 void test("a valid contract names a master other than the servant", () => {
   setup();
-  const contract = { masterName: null, status: "stable", manaSupply: "sufficient" } as const;
+  const contract = { status: "stable" } as const;
   for (const masterActorId of [null, SERVANT]) {
     assert.throws(() => changeContract("stable", { contract: { ...contract, masterActorId } }));
   }

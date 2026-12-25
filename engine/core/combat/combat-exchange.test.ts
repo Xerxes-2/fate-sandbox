@@ -79,7 +79,7 @@ void test("a human cannot beat a servant in good shape, whatever they bring", ()
   const { protagonistActorId } = draft.public;
   const human = actorOf(draft, protagonistActorId);
   human.magecraft = {
-    circuits: { count: "多", quality: "A", od: 100, status: "normal", traits: [] },
+    circuits: { count: "多", quality: "A", od: 100, status: "normal" },
     disciplines: [{ name: "强化", rank: "A", notes: "测试" }],
     affiliation: null,
   };
@@ -122,8 +122,6 @@ void test("wounds and exhaustion weigh on whoever carries them", () => {
     id: "w",
     severity: "severe",
     text: "左肩贯穿",
-    treatment: "无",
-    recoverable: true,
   });
   assert.equal(position(draft), "ahead");
   const mana = actorOf(draft, "saber").servantForm?.condition.mana;
@@ -185,9 +183,7 @@ void test("a command spell is taken from the master at once", () => {
   assert.ok(servant);
   servant.contract = {
     masterActorId: protagonistActorId,
-    masterName: null,
     status: "stable",
-    manaSupply: "sufficient",
   };
   resolveCombatExchange(draft, { ...INPUT, spend: "command-spell" });
   assert.deepEqual(master.roles[0], {
@@ -267,29 +263,24 @@ function servantActor(
   return {
     id,
     kind: "spirit",
-    origin: "测试英灵",
     roles: [],
     magecraft: null,
     servantForm: {
       identity: {
         className: "Saber",
         trueName: { status: "hidden", display: "Saber" },
-        locked: true,
       },
       condition: {
         spiritualCore: { value: 100 },
         mana: { value: 100 },
-        spiritualCondition: "完好",
         permanentDefects: [],
       },
       contract: {
         masterActorId: null,
-        masterName: null,
         status: "masterless",
-        manaSupply: "sufficient",
       },
       commandsReceived: [],
-      parameters: { base: parameters, modifiers: [], baseLocked: true },
+      parameters: { base: parameters, modifiers: [] },
       skills: { classSkills: [], personalSkills: [] },
       noblePhantasms,
       currentOrder: "测试交锋",

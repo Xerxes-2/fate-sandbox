@@ -74,7 +74,7 @@
 - protagonist 是否存在？`actor.id` 是否等于初始化传入的 `protagonist.actorId`，且 `public.protagonistActorId` 是否指向它？
 - scene location / situation 是否与开场一致？
 - presentActorIds 是否包含当前场景实际在场者？
-- 主角是从者时，契约里的 masterActorId/masterName 是否与御主一致？
+- 主角是从者时，契约里的 masterActorId 是否与御主一致？
 - 是否把 player-only 或 hidden-canonical 错写成 public memory？如有，先修，不要开场。
 
 ## 开场

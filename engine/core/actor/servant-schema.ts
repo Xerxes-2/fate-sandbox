@@ -5,12 +5,7 @@ import type { TypeBoxValidator } from "../utils/typebox-validation.ts";
 import { Type } from "typebox";
 import { Compile } from "typebox/compile";
 
-import {
-  CONTRACT_STATUS_SCHEMA,
-  FATE_PARAM_KEY_SCHEMA,
-  MANA_SUPPLY_SCHEMA,
-  stringEnumSchema,
-} from "../state/state-enum-schemas.ts";
+import { CONTRACT_STATUS_SCHEMA, stringEnumSchema } from "../state/state-enum-schemas.ts";
 import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
 
 /**
@@ -34,7 +29,6 @@ const SERVANT_FORM_EVENT_KIND_SCHEMA = stringEnumSchema(SERVANT_FORM_EVENT_KINDS
 export const PARAM_MODIFIER_INPUT_SCHEMA = Type.Object({
   id: Type.Optional(Type.String()),
   source: Type.String({ minLength: 1 }),
-  affectedParams: Type.Array(FATE_PARAM_KEY_SCHEMA),
   summary: Type.String({ minLength: 1 }),
   expiresAt: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
 });
@@ -43,14 +37,11 @@ export const PERMANENT_DEFECT_INPUT_SCHEMA = Type.Object({
   id: Type.Optional(Type.String()),
   source: Type.String({ minLength: 1 }),
   text: Type.String({ minLength: 1 }),
-  mechanicalEffect: Type.String({ minLength: 1 }),
 });
 
 export const SERVANT_CONTRACT_STATE_SCHEMA = Type.Object({
   masterActorId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
-  masterName: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
   status: CONTRACT_STATUS_SCHEMA,
-  manaSupply: MANA_SUPPLY_SCHEMA,
 });
 
 const SPEND_MANA_EVENT_SCHEMA = Type.Object({

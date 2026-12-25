@@ -27,7 +27,7 @@ export function normalizeMasterRoles(value: unknown, current?: MasterRole): unkn
   });
 }
 
-const CIRCUIT_KEYS = ["count", "quality", "od", "status", "traits"] as const;
+const CIRCUIT_KEYS = ["count", "quality", "od", "status"] as const;
 
 /** 只写了一部分的回路补成完整记录；什么都没写就是没有魔术能力。 */
 export function normalizeMagecraft(value: unknown): unknown {
@@ -71,12 +71,11 @@ function normalizeCircuits(value: unknown): unknown {
     quality: circuits["quality"] ?? "none",
     od: circuits["od"] ?? 100,
     status: circuits["status"] ?? "normal",
-    traits: circuits["traits"] ?? [],
   };
 }
 
 function defaultUnknownCircuits(): Record<string, unknown> {
-  return { count: "未确认", quality: "none", od: 100, status: "normal", traits: [] };
+  return { count: "未确认", quality: "none", od: 100, status: "normal" };
 }
 
 export function stripUndefined(value: unknown): unknown {

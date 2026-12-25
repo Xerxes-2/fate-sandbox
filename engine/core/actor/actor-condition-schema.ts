@@ -40,7 +40,6 @@ export const MAGECRAFT_CIRCUIT_STATE_SCHEMA = Type.Object({
   quality: FATE_RANK_OR_NONE_SCHEMA,
   od: Type.Integer({ minimum: 0 }),
   status: CIRCUIT_STATUS_SCHEMA,
-  traits: Type.Array(Type.String({ minLength: 1 })),
 });
 
 const ADD_WOUND_EVENT_SCHEMA = Type.Object({
@@ -49,7 +48,6 @@ const ADD_WOUND_EVENT_SCHEMA = Type.Object({
   severity: WOUND_SEVERITY_SCHEMA,
   text: Type.String({ minLength: 1 }),
   source: Type.String({ minLength: 1 }),
-  recoverable: Type.Boolean(),
 });
 
 const UPDATE_WOUND_EVENT_SCHEMA = Type.Object({
@@ -58,8 +56,6 @@ const UPDATE_WOUND_EVENT_SCHEMA = Type.Object({
   conditionId: Type.String({ minLength: 1 }),
   severity: Type.Optional(WOUND_SEVERITY_SCHEMA),
   text: Type.Optional(Type.String({ minLength: 1 })),
-  treatment: Type.Optional(Type.String({ minLength: 1 })),
-  recoverable: Type.Optional(Type.Boolean()),
   reason: Type.String({ minLength: 1 }),
 });
 
@@ -68,7 +64,6 @@ const ADD_AFFLICTION_EVENT_SCHEMA = Type.Object({
   actorId: Type.String({ minLength: 1 }),
   text: Type.String({ minLength: 1 }),
   source: Type.String({ minLength: 1 }),
-  expectedDuration: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
 });
 
 const ADD_PERMANENT_EFFECT_EVENT_SCHEMA = Type.Object({
@@ -76,7 +71,6 @@ const ADD_PERMANENT_EFFECT_EVENT_SCHEMA = Type.Object({
   actorId: Type.String({ minLength: 1 }),
   text: Type.String({ minLength: 1 }),
   source: Type.String({ minLength: 1 }),
-  mechanicalEffect: Type.String({ minLength: 1 }),
 });
 
 const UPDATE_MAGECRAFT_CIRCUITS_EVENT_SCHEMA = Type.Object({

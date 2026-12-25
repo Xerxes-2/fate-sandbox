@@ -45,12 +45,11 @@ void test("later calls touch only the parts they mention", () => {
   });
   updateNpcTool({
     actorId: "actor-1",
-    agenda: { actedOffscreen: true },
+    agenda: { currentOrder: "巡夜" },
     knowledge: { forget: ["学校没人"], knows: ["学校里有人"] },
   });
   const tracked = getState().secrets.actorStates["actor-1"];
   assert.equal(tracked?.agenda?.goal, "守住校门");
-  assert.equal(tracked?.agenda?.lastIndependentActionAt, getState().public.clock.currentAt);
   assert.deepEqual(tracked?.knowledgeLens?.falseBeliefs, []);
   assert.deepEqual(tracked?.knowledgeLens?.knows, ["学校里有人"]);
 

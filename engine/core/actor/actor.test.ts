@@ -217,11 +217,8 @@ void test("GM brief separates servant mana parameter from mana remaining percent
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 100,
-      spiritualCondition: "灵基稳定",
       masterActorId: null,
-      masterName: null,
       contractStatus: "masterless",
-      manaSupply: "sufficient",
       currentOrder: "自主行动",
     },
     reason: "测试玩家从者魔力显示",
@@ -263,11 +260,8 @@ function renderNameFor(trueNameStatus: "hidden" | "revealed"): string | undefine
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 100,
-      spiritualCondition: "灵基稳定",
       masterActorId: null,
-      masterName: null,
       contractStatus: "masterless",
-      manaSupply: "sufficient",
       currentOrder: "自主行动",
     },
     reason: "测试正文用名的缺省值",
@@ -283,7 +277,7 @@ function upsertShirouProtagonist(draft: State, od: number): void {
       kind: "human",
       roles: [{ kind: "social", label: "穗群原学园学生" }],
       magecraft: {
-        circuits: { count: "27", quality: "E", od, status: "normal", traits: [] },
+        circuits: { count: "27", quality: "E", od, status: "normal" },
         disciplines: [
           { name: "强化", rank: "E", notes: "可强化物体结构。" },
           { name: "投影", rank: "E-", notes: "基础投影，稳定性低。" },
@@ -345,11 +339,8 @@ function upsertTestCasterWithMaster(draft: State, masterActorId: string | null):
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 90,
-      spiritualCondition: "完好",
       masterActorId,
-      masterName: masterActorId === null ? "葛木宗一郎" : "御主",
       contractStatus: masterActorId === null ? "masterless" : "stable",
-      manaSupply: "sufficient",
       currentOrder: "守卫柳洞寺山门",
     },
     reason: "测试从者入场",
@@ -392,11 +383,8 @@ void test("upsert-servant writes servant form with full parameter block", () => 
       ],
       spiritualCore: 100,
       mana: 90,
-      spiritualCondition: "完好",
       masterActorId: null,
-      masterName: "葛木宗一郎",
       contractStatus: "masterless",
-      manaSupply: "sufficient",
       currentOrder: "守卫柳洞寺山门",
     },
     reason: "测试从者入场",
@@ -415,7 +403,6 @@ void test("upsert-servant writes servant form with full parameter block", () => 
   assert.equal(caster?.servantForm?.noblePhantasms[0]?.name, "Rule Breaker");
   assert.equal(caster?.servantForm?.noblePhantasms[0]?.status, "hidden");
   assert.equal(caster?.servantForm?.contract.status, "masterless");
-  assert.equal(caster?.servantForm?.contract.masterName, "葛木宗一郎");
   assert.equal(caster?.magecraft, null);
 });
 
@@ -579,7 +566,6 @@ void test("retireActor leaves no orphan rows in any actor-keyed side table", () 
       goal: "赢得圣杯战争。",
       fear: "主角受伤。",
       currentOrder: null,
-      lastIndependentActionAt: null,
     },
     knowledgeLens: {
       actorId: "tohsaka-rin",

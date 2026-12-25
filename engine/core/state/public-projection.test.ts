@@ -277,8 +277,6 @@ void test("debts and other people's wounds stay in front of the GM; the player s
       id: "wound-1",
       text: "左臂骨折",
       severity: "severe",
-      recoverable: true,
-      treatment: null,
     },
   ];
   publicState.actors[npc.id] = npc;

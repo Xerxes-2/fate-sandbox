@@ -101,11 +101,8 @@ export interface ServantProtagonistOpeningInput {
   noblePhantasms?: NoblePhantasm[];
   spiritualCore?: number;
   mana?: number;
-  spiritualCondition?: string;
   masterActorId?: ActorId | null;
-  masterName?: string | null;
   contractStatus?: "stable" | "weak" | "cut" | "masterless";
-  manaSupply?: "sufficient" | "strained" | "starved";
   currentOrder?: string;
   publicRoles?: ActorRole[];
   relationshipToProtagonist?: RelationshipState;
@@ -327,11 +324,8 @@ function buildServantProtagonist(input: ServantProtagonistOpeningInput): Servant
     noblePhantasms: input.noblePhantasms ?? [],
     spiritualCore: input.spiritualCore ?? 100,
     mana: input.mana ?? 100,
-    spiritualCondition: input.spiritualCondition ?? "现界稳定。",
     masterActorId: input.masterActorId ?? null,
-    masterName: input.masterName ?? null,
     contractStatus: input.contractStatus ?? "masterless",
-    manaSupply: input.manaSupply ?? "sufficient",
     currentOrder: input.currentOrder ?? "等待玩家行动。",
     publicRoles: input.publicRoles ?? [],
     relationshipToProtagonist: input.relationshipToProtagonist ?? {

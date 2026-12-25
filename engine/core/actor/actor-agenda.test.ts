@@ -18,14 +18,12 @@ void test("upsertActorAgenda creates and replaces an agenda for one actor", () =
     goal: " leave the gate ",
     fear: "being watched",
     currentOrder: null,
-    lastIndependentActionAt: null,
   });
   const replaced = upsertActorAgenda(draft, {
     actorId: draft.public.protagonistActorId,
     goal: "cross the street",
     fear: "losing time",
     currentOrder: "move now",
-    lastIndependentActionAt: "2004-01-30T07:00:00.000Z",
   });
 
   assert.equal(created.goal, "leave the gate");
@@ -37,20 +35,15 @@ void test("upsertActorAgenda creates and replaces an agenda for one actor", () =
   );
 });
 
-void test("reviseActorAgenda keeps fields that were not given and stamps offscreen action", () => {
+void test("reviseActorAgenda keeps fields that were not given", () => {
   const draft = createInitialState();
   const actorId = draft.public.protagonistActorId;
   assert.throws(() => reviseActorAgenda(draft, actorId, { goal: "watch" }), /goal 和 fear/);
   reviseActorAgenda(draft, actorId, { goal: "watch", fear: "ambush", currentOrder: "wait" });
 
-  const acted = reviseActorAgenda(draft, actorId, { actedOffscreen: true });
-  assert.equal(acted.currentOrder, "wait");
-  assert.equal(acted.lastIndependentActionAt, draft.public.clock.currentAt);
-
   const freed = reviseActorAgenda(draft, actorId, { currentOrder: null });
   assert.equal(freed.goal, "watch");
   assert.equal(freed.currentOrder, null);
-  assert.equal(freed.lastIndependentActionAt, draft.public.clock.currentAt);
   assert.throws(() => reviseActorAgenda(draft, "ghost", { goal: "a", fear: "b" }), /ghost 不存在/);
 });
 

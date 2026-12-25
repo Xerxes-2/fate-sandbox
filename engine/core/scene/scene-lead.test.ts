@@ -52,9 +52,7 @@ function contractedServant(): State {
         actorId: SERVANT,
         contract: {
           masterActorId: MASTER,
-          masterName: "岸波白野",
           status: "stable",
-          manaSupply: "sufficient",
         },
         reason: "契约成立",
       },

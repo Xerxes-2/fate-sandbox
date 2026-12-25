@@ -63,8 +63,6 @@ function addWound(
     id: createId(draft, "wound"),
     severity: event.severity,
     text: assertNonEmptyString(event.text, "text"),
-    recoverable: event.recoverable,
-    treatment: assertNonEmptyString(event.source, "source"),
   });
   return { message: "伤势已记录。" };
 }
@@ -88,12 +86,6 @@ function updateWound(
   if (event.text !== undefined) {
     wound.text = assertNonEmptyString(event.text, "text");
   }
-  if (event.treatment !== undefined) {
-    wound.treatment = assertNonEmptyString(event.treatment, "treatment");
-  }
-  if (event.recoverable !== undefined) {
-    wound.recoverable = event.recoverable;
-  }
   return { message: `伤势已更新：${event.conditionId}。` };
 }
 
@@ -109,10 +101,6 @@ function addAffliction(
     id: createId(draft, "affliction"),
     source: assertNonEmptyString(event.source, "source"),
     text: assertNonEmptyString(event.text, "text"),
-    expectedDuration:
-      event.expectedDuration === null
-        ? null
-        : assertNonEmptyString(event.expectedDuration, "expectedDuration"),
   });
   return { message: "异常状态已记录。" };
 }
@@ -129,7 +117,6 @@ function addPermanentEffect(
     id: createId(draft, "effect"),
     source: assertNonEmptyString(event.source, "source"),
     text: assertNonEmptyString(event.text, "text"),
-    mechanicalEffect: assertNonEmptyString(event.mechanicalEffect, "mechanicalEffect"),
   };
   actor.condition.permanentEffects.push(effect);
   return { message: "长期影响已记录。" };

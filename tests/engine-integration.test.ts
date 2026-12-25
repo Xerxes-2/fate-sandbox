@@ -100,7 +100,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         severity: "minor",
         text: "翻墙时擦伤左掌。",
         source: "夜巡翻墙",
-        recoverable: true,
       },
       {
         kind: "spend-money",
@@ -187,7 +186,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         severity: "minor",
         text: "撤离时被术式余波灼伤小臂。",
         source: "术式余波",
-        recoverable: true,
       },
     ],
   });
@@ -334,29 +332,24 @@ function servantActor(id: string, internalName: string, parameters: FateParams):
   return {
     id,
     kind: "spirit",
-    origin: "测试英灵",
     roles: [],
     magecraft: null,
     servantForm: {
       identity: {
         className: "Saber",
         trueName: { status: "hidden", display: "Saber" },
-        locked: true,
       },
       condition: {
         spiritualCore: { value: 100 },
         mana: { value: 100 },
-        spiritualCondition: "完好",
         permanentDefects: [],
       },
       contract: {
         masterActorId: null,
-        masterName: null,
         status: "masterless",
-        manaSupply: "sufficient",
       },
       commandsReceived: [],
-      parameters: { base: parameters, modifiers: [], baseLocked: true },
+      parameters: { base: parameters, modifiers: [] },
       skills: { classSkills: [], personalSkills: [] },
       noblePhantasms: [],
       currentOrder: "测试交锋",

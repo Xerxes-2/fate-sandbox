@@ -81,7 +81,6 @@ function normalizeServantInput(value: unknown, publicState: PublicGameState): un
   return {
     ...value,
     masterActorId: value["masterActorId"] ?? null,
-    masterName: value["masterName"] ?? null,
     publicRoles: normalizeMasterRoles(
       value["publicRoles"],
       currentMasterRole(value["id"], publicState),
@@ -164,7 +163,7 @@ export const upsertActorToolDefinition: FateToolDefinition = {
     "- 重要 NPC 需要完整公开投影，或已登记的人公开身份、称呼变了：upsert-public-npc（伤势、能力、令咒会保留）\n" +
     "- 开局确认玩家角色：setup-protagonist\n" +
     "- 从者正式入场：upsert-servant\n" +
-    "- 无主从者用 masterless，并省略或置空 masterActorId/masterName\n\n" +
+    "- 无主从者用 masterless，并省略或置空 masterActorId\n\n" +
     "禁区：\n" +
     "- 对普通 NPC 使用 upsert-servant\n" +
     "- 用 upsert-public-npc 写入魔术、真名、宝具或隐藏身份\n" +
@@ -271,11 +270,8 @@ function looseServantSchema(): ReturnType<typeof Type.Object> {
     ),
     spiritualCore: Type.Integer({ description: "0-100 灵核完整度" }),
     mana: Type.Integer({ description: "0-100 从者魔力余量" }),
-    spiritualCondition: Type.String({ description: "灵核状态描述" }),
     masterActorId: Type.Optional(Type.Unknown({ description: "当前御主 actor id；无主可置空" })),
-    masterName: Type.Optional(Type.Unknown({ description: "当前御主玩家可见姓名；无主可置空" })),
     contractStatus: Type.String({ description: "stable / weak / cut / masterless" }),
-    manaSupply: Type.String({ description: "sufficient / strained / starved" }),
     currentOrder: Type.String({ description: "当前御主命令或自主行动目标" }),
     publicRoles: Type.Optional(Type.Array(looseActorRoleSchema())),
     relationshipToProtagonist: Type.Optional(

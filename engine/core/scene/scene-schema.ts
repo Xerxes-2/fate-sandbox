@@ -6,7 +6,6 @@ import { Type } from "typebox";
 import { Compile } from "typebox/compile";
 
 import {
-  ISO_INSTANT_SCHEMA,
   NON_EMPTY_STRING_ARRAY_SCHEMA,
   NON_EMPTY_STRING_SCHEMA,
   nullable,
@@ -205,5 +204,4 @@ export const SCENE_STATE_SCHEMA = Type.Object({
   ),
   objectives: Type.Array(SCENE_OBJECTIVE_SCHEMA),
   threats: Type.Array(SCENE_THREAT_SCHEMA),
-  lastResolvedAt: ISO_INSTANT_SCHEMA,
 });

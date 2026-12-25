@@ -92,7 +92,6 @@ void test("parseStateSchema validates actor agenda facet actorId against bundle 
       goal: "leave the school gate",
       fear: "being watched",
       currentOrder: null,
-      lastIndependentActionAt: null,
     },
   };
 
@@ -119,28 +118,6 @@ void test("parseStateSchema validates actor knowledge lens facet actorId against
   assert.throws(
     () => parseStateSchema(raw),
     new RegExp(`actorStates\\.${playerActorId}\\.knowledgeLens\\.actorId saber 与 key 不一致`),
-  );
-});
-
-void test("parseStateSchema normalizes actor agenda independent-action time", () => {
-  const raw = rawState();
-  const playerActorId = defaultPlayerActorId(raw);
-  section(section(raw, "secrets"), "actorStates")[playerActorId] = {
-    actorId: playerActorId,
-    agenda: {
-      actorId: playerActorId,
-      goal: "cross the gate",
-      fear: "being noticed",
-      currentOrder: "move",
-      lastIndependentActionAt: "2004-01-30T16:00:00+09:00",
-    },
-  };
-
-  const parsed = parseStateSchema(raw);
-
-  assert.equal(
-    parsed.secrets.actorStates[playerActorId]?.agenda?.lastIndependentActionAt,
-    "2004-01-30T07:00:00.000Z",
   );
 });
 
@@ -234,11 +211,8 @@ void test("parseStateSchema rejects dangling servant contract masterActorId", ()
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 90,
-      spiritualCondition: "完好",
       masterActorId: null,
-      masterName: null,
       contractStatus: "masterless",
-      manaSupply: "sufficient",
       currentOrder: "守卫柳洞寺山门",
     },
     reason: "测试悬空 master 引用",

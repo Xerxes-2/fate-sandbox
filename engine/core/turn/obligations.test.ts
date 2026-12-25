@@ -22,12 +22,11 @@ function draftWithObligation(): State {
   return draft;
 }
 
-void test("recordObligation appends to the ledger with the game clock", () => {
+void test("recordObligation appends to the ledger", () => {
   const draft = draftWithObligation();
 
   assert.equal(draft.public.obligations.length, 1);
   assert.equal(draft.public.obligations[0]?.kind, "actor-condition");
-  assert.equal(draft.public.obligations[0]?.createdAt, draft.public.clock.currentAt);
 });
 
 void test("settleOldestObligation clears FIFO, one per call", () => {
@@ -55,7 +54,6 @@ void test("updateActorCondition settles a pending actor-condition obligation", (
     severity: "moderate",
     text: "左肩撕裂伤，发力受限",
     source: "交锋落地",
-    recoverable: true,
   });
 
   assert.equal(draft.public.obligations.length, 0);
@@ -90,7 +88,6 @@ void test("commitTurn passes when its own events settle the ledger", () => {
           severity: "moderate",
           text: "左肩撕裂伤，发力受限",
           source: "交锋落地",
-          recoverable: true,
         },
       },
     ],

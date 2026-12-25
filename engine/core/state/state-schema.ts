@@ -34,8 +34,6 @@ import {
   ISO_INSTANT_SCHEMA,
   NON_EMPTY_STRING_ARRAY_SCHEMA,
   NON_EMPTY_STRING_SCHEMA,
-  NON_NEGATIVE_INTEGER_SCHEMA,
-  nullable,
 } from "./schema-primitives.ts";
 import { stringEnumSchema, TIMELINE_ID_SCHEMA, TIMEZONE_ID_SCHEMA } from "./state-enum-schemas.ts";
 
@@ -70,7 +68,6 @@ export const CLOCK_STATE_SCHEMA = Type.Object({
   startedAt: ISO_INSTANT_SCHEMA,
   currentAt: ISO_INSTANT_SCHEMA,
   timezone: TIMEZONE_ID_SCHEMA,
-  lastLongRestAt: nullable(ISO_INSTANT_SCHEMA),
 });
 
 /** turnLog 里的 time 与 parseTurnTimePolicySchema 保持同等约束（elapsedMinutes > 0）。 */
@@ -94,8 +91,6 @@ export const TURN_LOG_ENTRY_SCHEMA = Type.Object({
   startedAt: ISO_INSTANT_SCHEMA,
   endedAt: ISO_INSTANT_SCHEMA,
   time: TURN_TIME_POLICY_STATE_SCHEMA,
-  eventCount: NON_NEGATIVE_INTEGER_SCHEMA,
-  resultCount: NON_NEGATIVE_INTEGER_SCHEMA,
 });
 
 export const TURN_OBLIGATION_KINDS = [
@@ -111,7 +106,6 @@ export const TURN_OBLIGATION_SCHEMA = Type.Object({
   source: NON_EMPTY_STRING_SCHEMA,
   kind: stringEnumSchema(TURN_OBLIGATION_KINDS),
   summary: NON_EMPTY_STRING_SCHEMA,
-  createdAt: ISO_INSTANT_SCHEMA,
 });
 
 export const PUBLIC_GAME_STATE_SCHEMA = Type.Object({
@@ -184,14 +178,6 @@ function normalizeStateDatesInPlace(state: State): void {
   const clock = state.public.clock;
   clock.startedAt = normalizeIsoInstant(clock.startedAt, "clock.startedAt");
   clock.currentAt = normalizeIsoInstant(clock.currentAt, "clock.currentAt");
-  if (clock.lastLongRestAt !== null) {
-    clock.lastLongRestAt = normalizeIsoInstant(clock.lastLongRestAt, "clock.lastLongRestAt");
-  }
-
-  state.public.scene.lastResolvedAt = normalizeIsoInstant(
-    state.public.scene.lastResolvedAt,
-    "scene.lastResolvedAt",
-  );
 
   for (const [index, entry] of state.public.turnLog.entries()) {
     entry.startedAt = normalizeIsoInstant(entry.startedAt, `turnLog[${index}].startedAt`);
@@ -233,16 +219,6 @@ function normalizeStateDatesInPlace(state: State): void {
       "offscreenEvent.timeRange.start",
     );
     event.timeRange.end = normalizeIsoInstant(event.timeRange.end, "offscreenEvent.timeRange.end");
-  }
-
-  for (const bundle of Object.values(state.secrets.actorStates)) {
-    const agenda = bundle.agenda;
-    if (agenda !== undefined && agenda.lastIndependentActionAt !== null) {
-      agenda.lastIndependentActionAt = normalizeIsoInstant(
-        agenda.lastIndependentActionAt,
-        "actorAgenda.lastIndependentActionAt",
-      );
-    }
   }
 }
 

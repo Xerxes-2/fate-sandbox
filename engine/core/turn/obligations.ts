@@ -19,7 +19,6 @@ export function recordObligation(draft: State, input: RecordObligationInput): Tu
     source: input.source,
     kind: input.kind,
     summary: input.summary,
-    createdAt: draft.public.clock.currentAt,
   };
   draft.public.obligations.push(obligation);
   return obligation;
