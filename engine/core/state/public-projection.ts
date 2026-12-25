@@ -14,6 +14,8 @@ import { formatHookLedger } from "../memory/hooks.ts";
 import { formatSceneLead } from "../scene/scene-lead.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 
+const RECENT_EVENT_LIMIT = 5;
+
 /** 玩家面板用的中文；GM 简报保留工具要求的原值。 */
 const SITUATION_LABELS: Readonly<Record<SituationKind, string>> = {
   daily: "日常",
@@ -68,7 +70,7 @@ export function buildGmBrief(publicState: PublicGameState): string {
     ...formatOpenObligationLines(publicState),
     ...formatHookLedgerLines(publicState),
     `最近关系信号：${formatRecentRelationshipSignals(publicState)}`,
-    `最近重大记忆：${formatRecentEvents(publicState)}`,
+    `最近的事：${formatRecentEvents(publicState)}`,
   ].join("\n");
 }
 
@@ -301,13 +303,11 @@ function formatCondition(
 }
 
 function formatRecentEvents(publicState: PublicGameState): string {
-  const recent = publicState.memory.eventLog.slice(-3);
-  const recentDaily = publicState.memory.dailyEvents.slice(-3);
-  const parts = [
-    ...recent.map((event) => `${event.title}：${event.summary}`),
-    ...recentDaily.map((event) => `[${event.eventKind}] ${event.title}：${event.summary}`),
-  ];
-  return parts.length === 0 ? "无" : parts.join("；");
+  return joinOrNone(
+    publicState.memory.eventLog
+      .slice(-RECENT_EVENT_LIMIT)
+      .map((event) => `${event.title}：${event.summary}`),
+  );
 }
 
 function formatRecentRelationshipSignals(publicState: PublicGameState): string {

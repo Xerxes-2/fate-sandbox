@@ -252,15 +252,13 @@ void test("commitTurnTool does not commit state when a later domain event fails"
         time: { kind: "elapsed", elapsedMinutes: 40, reason: "测试推进时间后失败。" },
         events: [
           {
-            kind: "record-major-event",
-            title: "无效记忆",
-            summary: "缺少 claims。",
-            consequences: [],
-            claims: [],
+            kind: "clear-threat",
+            threatId: "ghost",
+            reason: "不存在的威胁",
           },
         ],
       }),
-    /必须提供 claims/,
+    /clear-threat/,
   );
 
   // Runner 未 commitState：Game State Store 保持提交前状态。

@@ -229,13 +229,9 @@ function revealIdentity(draft: State, { detail, text }: SecretFact): void {
     showNoblePhantasm(servant.noblePhantasms, detail.noblePhantasm);
   }
   recordMemory(draft, {
-    kind: "record-major-event",
+    kind: "record-event",
     title: detail.kind === "true-name" ? "真名揭示" : "宝具揭示",
     summary: text,
-    consequences: [],
-    claims: [
-      { kind: "identity", statement: text, certainty: "confirmed", evidence: "剧情内得知。" },
-    ],
   });
 }
 

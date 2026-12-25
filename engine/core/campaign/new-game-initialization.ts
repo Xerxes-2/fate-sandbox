@@ -1,6 +1,5 @@
 import type { PublicNpcSkeletonInput, ServantInput } from "../actor/actor.ts";
 import type { ProtagonistGender } from "../actor/protagonist-gender.ts";
-import type { MemoryClaim } from "../memory/memory.ts";
 import type { SecretInput } from "../secrets/secrets-schema.ts";
 import type {
   ActorId,
@@ -31,11 +30,10 @@ export type NewGameInitializationInput = HumanNewGameInput | ServantNewGameInput
 
 export interface NewGameCampaignInput extends Omit<
   ConfigureCampaignInput,
-  "reason" | "startedAt" | "currentAt"
+  "startedAt" | "currentAt"
 > {
   /** 默认沿用 preset 的开局时间；只有玩家自己指定了时间才覆盖，并附上玩家原话。 */
   startOverride?: { startedAt: string; playerRequest: string };
-  reason?: string;
 }
 
 export interface HumanNewGameInput {
@@ -118,7 +116,6 @@ export interface NewGameKnownFactInput {
   scope: "protagonist" | "npc" | "faction" | "world";
   subject?: string;
   text: string;
-  claims?: MemoryClaim[];
 }
 
 export interface NewGameInitializationResult {
@@ -166,7 +163,6 @@ export function initializeNewGame(
   configureCampaign(draft, {
     ...campaign,
     ...(startOverride === undefined ? {} : { startedAt: startOverride.startedAt }),
-    reason: campaign.reason ?? input.reason,
   });
   steps.push("configure-campaign");
 
@@ -204,8 +200,6 @@ export function initializeNewGame(
       scope: fact.scope,
       subject: fact.subject ?? playerActorId,
       text: fact.text,
-      claims: fact.claims ?? [{ kind: "mundane", statement: fact.text, certainty: "confirmed" }],
-      sourceEventId: null,
     });
     steps.push("record-known-fact");
   }

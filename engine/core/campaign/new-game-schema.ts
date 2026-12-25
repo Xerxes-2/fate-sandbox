@@ -32,7 +32,6 @@ const NEW_GAME_CAMPAIGN_INPUT_SCHEMA = Type.Object({
       playerRequest: Type.String({ minLength: 1 }),
     }),
   ),
-  reason: Type.Optional(Type.String({ minLength: 1 })),
 });
 
 const NEW_GAME_PRESENCE_INPUT_SCHEMA = Type.Object({

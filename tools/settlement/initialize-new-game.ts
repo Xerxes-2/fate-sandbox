@@ -89,7 +89,6 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
           },
         ),
       ),
-      reason: Type.Optional(Type.String()),
     }),
     protagonist: Type.Unknown({
       description:

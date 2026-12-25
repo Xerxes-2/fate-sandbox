@@ -129,32 +129,19 @@ function hookLine(hook: HookState): string {
 export function buildJournalMarkdown(publicState: PublicGameState): string {
   const sections: string[] = ["## 事件日志", ""];
 
-  // Timeline from eventLog
   const events = publicState.memory.eventLog;
   if (events.length === 0 && publicState.turnLog.length === 0) {
     sections.push("暂无记录。");
     return sections.join("\n").trimEnd();
   }
 
-  // Daily summaries first
-  if (publicState.memory.dailySummaries.length > 0) {
-    sections.push("### 每日总结", "");
-    for (const summary of publicState.memory.dailySummaries) {
-      sections.push(`**${summary.startDate} ～ ${summary.endDate}**`);
-      sections.push(summary.summary, "");
-    }
-  }
-
-  // Major events
+  // Events
   if (events.length > 0) {
-    sections.push("### 重大事件", "");
+    sections.push("### 事件", "");
     for (const event of events) {
       const time = formatHumanTime(event.time, publicState.clock.timezone);
       sections.push(`- **${time.display}** — ${event.title}`);
       sections.push(`  ${event.summary}`);
-      if (event.consequences.length > 0) {
-        sections.push(`  → ${event.consequences.join("；")}`);
-      }
     }
     sections.push("");
   }

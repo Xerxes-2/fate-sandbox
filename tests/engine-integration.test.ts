@@ -114,8 +114,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         reason: "走查",
       },
       {
-        kind: "record-daily-event",
-        eventKind: "shopping",
+        kind: "record-event",
         title: "便利店采买",
         summary: "买了绷带和两瓶热饮。",
       },
@@ -126,20 +125,17 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         text: "商店街东口的结界夜间密度更高。",
       },
       {
-        kind: "record-major-event",
+        kind: "record-event",
         title: "确认结界异常",
         summary: "巡查确认商店街结界被人为改造。",
-        consequences: ["需要向教会求证监督者的立场。"],
-        claims: [{ kind: "mundane", statement: "商店街结界被人为改造。", certainty: "confirmed" }],
       },
     ],
   });
   const afterMixed = getState();
   assert.equal(afterMixed.public.actors["fuyuki-student"]?.condition.wounds.length, 1);
-  assert.equal(afterMixed.public.memory.dailyEvents.length, 1);
-  assert.equal(afterMixed.public.memory.eventLog.length >= 1, true);
+  assert.equal(afterMixed.public.memory.eventLog.length, 2);
 
-  // ---- 记忆检索：三层都能召回 ----
+  // ---- 记忆检索：事实和事件都能召回 ----
   const recall = textOf(recallMemoryTool({ keywords: ["结界"] }));
   assert.match(recall, /确认结界异常/);
   assert.match(recall, /商店街东口/);
@@ -283,11 +279,9 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         outcome: "确认结界为人为改造，凛承诺共享部分情报。",
       },
       {
-        kind: "record-major-event",
-        consequences: [],
+        kind: "record-event",
         title: "商店街夜巡收官",
         summary: "确认结界异常并与凛达成临时同盟。",
-        claims: [{ kind: "mundane", statement: "与凛达成临时情报同盟。", certainty: "confirmed" }],
       },
       {
         kind: "begin-beat",

@@ -12,7 +12,6 @@ void test("configureCampaignTool updates campaign and timezone", () => {
     presetId: "fsf_2008_snowfield",
     currentAt: "2008-06-03T03:28:00.000Z",
     premise: "2008 年斯诺菲尔德，绫香·沙条召唤到的 Saber 是两仪式。",
-    reason: "当前游戏已确定为 FSF 斯诺菲尔德替换 Saber 线。",
   });
 
   assert.match(result.content[0]?.text ?? "", /Campaign 已配置/);
@@ -32,7 +31,6 @@ void test("configureCampaignTool normalizes Moon Cell currency aliases", () => {
     presetId: "extra_ccc_2032_far_side",
     title: "月之海的残响",
     currency: "PPT",
-    reason: "测试 Moon Cell 货币别名归一化。",
   });
 
   assert.equal(getState().public.economy.currency, "custom");
@@ -46,7 +44,6 @@ void test("configureCampaignTool rejects unknown timeline with allowed values in
       configureCampaignTool({
         presetId: "fsn_2004_fuyuki",
         timeline: "fgo",
-        reason: "测试非法时间线。",
       }),
     (error: unknown) => {
       const message = String(error);
@@ -59,15 +56,6 @@ void test("configureCampaignTool rejects unknown timeline with allowed values in
   );
 });
 
-void test("configureCampaignTool rejects missing reason with required-field error", () => {
-  resetState();
-
-  assert.throws(
-    () => configureCampaignTool({ presetId: "fsn_2004_fuyuki" }),
-    (error: unknown) => String(error).includes("缺少必填字段") && String(error).includes("reason"),
-  );
-});
-
 void test("configureCampaignTool converts numeric strings and trims whitespace input", () => {
   resetState();
 
@@ -75,7 +63,6 @@ void test("configureCampaignTool converts numeric strings and trims whitespace i
     presetId: "fsn_2004_fuyuki",
     startingFunds: "80000",
     currency: "  PPT  ",
-    reason: "  测试 Convert coercion 与 trim。  ",
   });
 
   const state = getState();

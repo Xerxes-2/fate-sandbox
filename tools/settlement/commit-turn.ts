@@ -37,7 +37,7 @@ export const commitTurnToolDefinition: FateToolDefinition = {
     "时间推进：顶层 time 必填（elapsedMinutes >= 1），不写进 events。\n\n" +
     "events 每项只有一层：kind 直接写具体事件，字段与 kind 平级。示例：\n" +
     '  { kind: "spend-money", purseId: "...", amount: 900, reason: "买药" }\n' +
-    '  { kind: "record-daily-event", eventKind: "shopping", title: "...", summary: "..." }\n' +
+    '  { kind: "record-event", title: "...", summary: "..." }\n' +
     '  { kind: "complete-beat", outcome: "..." }\n' +
     '  { kind: "begin-beat", title: "潜入柳洞寺", purpose: "...", objectives: [...] }\n\n' +
     "【使用边界】\n" +
@@ -46,7 +46,7 @@ export const commitTurnToolDefinition: FateToolDefinition = {
     "- resolve_combat_exchange 登记的义务必须在本次 events 里落地\n" +
     "- scene-presence 写完整的在场与同行名单，不是增减；人物要先用 upsert_actor 登记\n" +
     "- 魔术师用掉 Od 用 update-magecraft-circuits，从者用掉魔力用 spend-mana\n" +
-    "- 记忆：身世、契约、生死、阵营这类大事用 record-major-event 并附 claims，非 mundane 的 claim 要写 evidence；采购、会面等单项小事用 record-daily-event；跳过半天以上或一天结束用 record-daily-summary；长期不变的事实用 pin-fact\n\n" +
+    "- 记忆：以后还会被提起的事用 record-event，不变的事实用 pin-fact；每回合的 summary 已自动入账，不必重复\n\n" +
     "禁区：\n" +
     "- 把它当裸 patch\n" +
     "- 在 events 里写时间或移动\n" +

@@ -38,7 +38,7 @@ void test("the director reads the note, the ledgers and who knows each secret", 
 
 void test("times are written in the campaign's own time zone", () => {
   const draft = createInitialState();
-  configureCampaign(draft, { presetId: "fsf_2008_snowfield", reason: "测试时区" });
+  configureCampaign(draft, { presetId: "fsf_2008_snowfield" });
   advanceClock(draft, 30, "测试");
   const prompt = buildBackstageDirectorPrompt(draft);
   assert.match(prompt, /21:00 到 .*21:30，共 30 分钟/u);

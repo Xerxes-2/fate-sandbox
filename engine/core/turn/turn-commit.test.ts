@@ -103,18 +103,12 @@ void test("commitTurn throws when a later domain event fails", () => {
         },
         events: [
           {
-            kind: "memory",
-            event: {
-              kind: "record-major-event",
-              title: "无效记忆",
-              summary: "缺少 claims。",
-              consequences: [],
-              claims: [],
-            },
+            kind: "scene",
+            event: { kind: "clear-threat", threatId: "ghost", reason: "不存在的威胁" },
           },
         ],
       }),
-    /必须提供 claims/,
+    /clear-threat/,
   );
 });
 

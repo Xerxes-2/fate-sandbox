@@ -196,13 +196,6 @@ function normalizeStateDatesInPlace(state: State): void {
   for (const event of memory.eventLog) {
     event.time = normalizeIsoInstant(event.time, "majorEvent.time");
   }
-  for (const dailyEvent of memory.dailyEvents) {
-    dailyEvent.time = normalizeIsoInstant(dailyEvent.time, "dailyEvent.time");
-  }
-  for (const dailySummary of memory.dailySummaries) {
-    dailySummary.startDate = normalizeIsoInstant(dailySummary.startDate, "dailySummary.startDate");
-    dailySummary.endDate = normalizeIsoInstant(dailySummary.endDate, "dailySummary.endDate");
-  }
 
   for (const event of state.secrets.offscreenEventLog) {
     event.timeRange.start = normalizeIsoInstant(

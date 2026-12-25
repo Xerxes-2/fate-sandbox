@@ -36,7 +36,7 @@ function addThreat(summary: string): ToolResult {
   return commitTurnTool({
     summary: "从侧门离开",
     time: { kind: "elapsed", elapsedMinutes: 5, reason: "离开" },
-    events: [{ kind: "record-daily-event", eventKind: "travel", title: "离开歌剧院", summary }],
+    events: [{ kind: "record-event", title: "离开歌剧院", summary }],
   });
 }
 

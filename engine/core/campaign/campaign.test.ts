@@ -13,7 +13,6 @@ void test("configureCampaign applies FSF Snowfield preset", () => {
     presetId: "fsf_2008_snowfield",
     currentAt: "2008-06-03T03:28:00.000Z",
     premise: "2008 年斯诺菲尔德，绫香·沙条召唤到的 Saber 是两仪式。",
-    reason: "测试切换到 FSF 斯诺菲尔德线",
   });
 
   const state = draft;
@@ -33,7 +32,6 @@ void test("configureCampaign applies Fate EXTRA SE.RA.PH preset", () => {
 
   const result = configureCampaign(draft, {
     presetId: "extra_2032_seraph",
-    reason: "测试切换到 Fate/EXTRA SE.RA.PH 线",
   });
 
   const state = draft;
@@ -58,7 +56,6 @@ void test("configureCampaign applies Fate EXTRA CCC far side preset", () => {
 
   const result = configureCampaign(draft, {
     presetId: "extra_ccc_2032_far_side",
-    reason: "测试切换到 Fate/EXTRA CCC 月之裏側线",
   });
 
   const state = draft;
@@ -78,7 +75,7 @@ void test("configureCampaign rejects unknown preset", () => {
   const draft = createInitialState();
 
   assert.throws(
-    () => configureCampaign(draft, { presetId: "missing", reason: "测试未知 preset" }),
+    () => configureCampaign(draft, { presetId: "missing" }),
     /campaign preset 不存在: missing/,
   );
 });

@@ -123,7 +123,7 @@ function protagonistSideLines(state: State): string[] {
       .map(({ text }) => `- 公开的事：${text}`),
     ...memory.eventLog
       .slice(-RECENT_PUBLIC_EVENT_LIMIT)
-      .map(({ title, summary }) => `- 大事：${title}，${summary}`),
+      .map(({ title, summary }) => `- 发生过：${title}，${summary}`),
     ...turnLog.slice(-RECENT_TURN_LIMIT).map(({ summary }) => `- 刚发生：${summary}`),
   ];
 }

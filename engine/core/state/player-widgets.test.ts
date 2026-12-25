@@ -159,7 +159,6 @@ void test("buildJournalMarkdown shows events and turn log", () => {
     time: "2004-01-30T10:00:00.000Z",
     title: "First encounter",
     summary: "Met Rin at school gate",
-    consequences: ["alliance formed"],
   });
   draft.public.turnLog.push({
     id: "turn-1",
@@ -171,9 +170,8 @@ void test("buildJournalMarkdown shows events and turn log", () => {
 
   const md = buildJournalMarkdown(draft.public);
 
-  assert.match(md, /重大事件/);
+  assert.match(md, /### 事件/);
   assert.match(md, /First encounter/);
-  assert.match(md, /alliance formed/);
   assert.match(md, /回合记录/);
   assert.match(md, /Investigated the gate/);
 });
@@ -188,7 +186,6 @@ void test("buildRecapMarkdown shows campaign overview", () => {
     time: "2004-01-30T10:00:00.000Z",
     title: "Summoning",
     summary: "Summoned Saber accidentally",
-    consequences: [],
   });
 
   const md = buildRecapMarkdown(draft.public);

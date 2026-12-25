@@ -11,10 +11,6 @@ export type SceneObjectiveId = string;
 export type SceneThreatId = string;
 export type StoryArcId = string;
 export type StoryBeatId = string;
-export type MemoryFactId = string;
-export type MajorEventMemoryId = string;
-export type DailyEventMemoryId = string;
-export type DailySummaryMemoryId = string;
 export type Percent = number;
 
 export interface LocationState {

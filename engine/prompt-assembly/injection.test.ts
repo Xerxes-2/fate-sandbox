@@ -103,7 +103,7 @@ void test("worldline rules stay in every settlement request, not only the openin
   assert.doesNotMatch(request(), /这条世界线的规矩/u);
 
   const draft = cloneState();
-  configureCampaign(draft, { presetId: "carnival_phantasm", reason: "测试世界线规矩" });
+  configureCampaign(draft, { presetId: "carnival_phantasm" });
   commitState(draft);
   assert.match(request(), /这条世界线的规矩：[^\n]*不得产生真正的角色死亡/u);
 });

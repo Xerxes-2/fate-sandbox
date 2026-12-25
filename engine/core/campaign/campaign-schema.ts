@@ -30,7 +30,6 @@ export const CONFIGURE_CAMPAIGN_INPUT_SCHEMA = Type.Object({
   currency: Type.Optional(CURRENCY_CODE_SCHEMA),
   startingFunds: Type.Optional(Type.Integer()),
   purseLabel: Type.Optional(Type.String({ minLength: 1 })),
-  reason: Type.String({ minLength: 1 }),
 });
 
 export type ConfigureCampaignInput = Static<typeof CONFIGURE_CAMPAIGN_INPUT_SCHEMA>;

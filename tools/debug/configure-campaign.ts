@@ -38,8 +38,7 @@ function normalizeCurrencyAlias(params: unknown): unknown {
 
 export const configureCampaignToolDefinition: FateToolDefinition = {
   name: "configure_campaign",
-  description:
-    "【调试工具】重设世界线、时区、起始时间、地点和主角资金。仅用于开发修档，必须写明 reason。",
+  description: "【调试工具】重设世界线、时区、起始时间、地点和主角资金。仅用于开发修档。",
   parameters: Type.Object({
     presetId: Type.String({ description: Object.keys(CAMPAIGN_PRESETS).join(" / ") }),
     title: Type.Optional(Type.String()),
@@ -64,7 +63,6 @@ export const configureCampaignToolDefinition: FateToolDefinition = {
     currency: Type.Optional(Type.String({ description: "JPY / USD / custom" })),
     startingFunds: Type.Optional(Type.Integer()),
     purseLabel: Type.Optional(Type.String()),
-    reason: Type.String(),
   }),
   execute: async (params) => configureCampaignTool(params),
 };

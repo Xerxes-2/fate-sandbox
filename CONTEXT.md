@@ -69,7 +69,7 @@ An important item materialized into Game State because it can move between holde
 _Avoid_: Full item database, every pocket item
 
 **Campaign Memory**:
-The player-known memory of the campaign: stable facts, major events, and daily summaries the protagonist has experienced or learned. Hidden events and private motives belong in Secret Game State, not Campaign Memory.
+The player-known memory of the campaign: stable facts and events worth recalling that the protagonist has experienced or learned. Hidden events and private motives belong in Secret Game State, not Campaign Memory.
 _Avoid_: Full event log, secret memory, compaction summary
 
 **Relationship to Protagonist**:

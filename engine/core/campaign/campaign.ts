@@ -3,8 +3,6 @@ import type { ConfigureCampaignInput } from "./campaign-schema.ts";
 
 import { getCampaignPreset } from "../../../world-data/campaign-presets.ts";
 import { normalizeIsoInstant } from "../utils/date-time.ts";
-import { createId } from "../utils/ids.ts";
-import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 
 export type { ConfigureCampaignInput } from "./campaign-schema.ts";
 
@@ -16,7 +14,6 @@ export function configureCampaign(
   draft: State,
   input: ConfigureCampaignInput,
 ): ConfigureCampaignResult {
-  const reason = assertNonEmptyString(input.reason, "reason");
   const preset = getCampaignPreset(input.presetId);
   const title = input.title ?? preset.title;
   const timeline = input.timeline ?? preset.timeline;
@@ -52,24 +49,6 @@ export function configureCampaign(
       access: "held",
     },
   ];
-  draft.public.memory.pinnedFacts = [
-    ...draft.public.memory.pinnedFacts.filter((fact) => fact.id !== "fact-campaign-configured"),
-    {
-      id: "fact-campaign-configured",
-      scope: "world",
-      subject: "campaign",
-      text: `Campaign 已配置：${title}；timeline=${timeline}；timezone=${timezone}。${reason}`,
-      since: currentAt,
-      sourceEventId: null,
-    },
-  ];
-  draft.public.memory.eventLog.push({
-    id: createId(draft, "event"),
-    time: currentAt,
-    title: "Campaign 配置",
-    summary: reason,
-    consequences: [`当前时间线: ${timeline}`, `本地时区: ${timezone}`],
-  });
 
   return { message: `Campaign 已配置：${title} (${timeline}, ${timezone})。` };
 }
