@@ -26,6 +26,7 @@ export const SERVANT_FORM_EVENT_KINDS = [
   "damage-spiritual-core",
   "add-param-modifier",
   "change-contract",
+  "use-command-spell",
   "add-permanent-defect",
 ] as const;
 const SERVANT_FORM_EVENT_KIND_SCHEMA = stringEnumSchema(SERVANT_FORM_EVENT_KINDS);
@@ -84,6 +85,16 @@ const CHANGE_CONTRACT_EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("change-contract"),
   actorId: Type.String({ minLength: 1 }),
   contract: SERVANT_CONTRACT_STATE_SCHEMA,
+  newCommandSpells: Type.Optional(
+    Type.Integer({ minimum: 1, description: "御主因这次契约新得到的令咒划数；没有就省略" }),
+  ),
+  reason: Type.String({ minLength: 1 }),
+});
+
+const USE_COMMAND_SPELL_EVENT_SCHEMA = Type.Object({
+  kind: Type.Literal("use-command-spell"),
+  actorId: Type.String({ minLength: 1, description: "接受命令的从者；用掉其御主一划令咒" }),
+  command: Type.String({ minLength: 1, description: "命令内容" }),
   reason: Type.String({ minLength: 1 }),
 });
 
@@ -100,6 +111,7 @@ export const SERVANT_FORM_EVENT_SCHEMA = Type.Union([
   DAMAGE_SPIRITUAL_CORE_EVENT_SCHEMA,
   ADD_PARAM_MODIFIER_EVENT_SCHEMA,
   CHANGE_CONTRACT_EVENT_SCHEMA,
+  USE_COMMAND_SPELL_EVENT_SCHEMA,
   ADD_PERMANENT_DEFECT_EVENT_SCHEMA,
 ]);
 
@@ -111,6 +123,7 @@ const RESTORE_MANA_EVENT_VALIDATOR = Compile(RESTORE_MANA_EVENT_SCHEMA);
 const DAMAGE_SPIRITUAL_CORE_EVENT_VALIDATOR = Compile(DAMAGE_SPIRITUAL_CORE_EVENT_SCHEMA);
 const ADD_PARAM_MODIFIER_EVENT_VALIDATOR = Compile(ADD_PARAM_MODIFIER_EVENT_SCHEMA);
 const CHANGE_CONTRACT_EVENT_VALIDATOR = Compile(CHANGE_CONTRACT_EVENT_SCHEMA);
+const USE_COMMAND_SPELL_EVENT_VALIDATOR = Compile(USE_COMMAND_SPELL_EVENT_SCHEMA);
 const ADD_PERMANENT_DEFECT_EVENT_VALIDATOR = Compile(ADD_PERMANENT_DEFECT_EVENT_SCHEMA);
 
 // Compile 必须在独立常量上调用（satisfies 上下文会干扰泛型推导）。
@@ -120,6 +133,7 @@ const SERVANT_FORM_EVENT_VARIANT_VALIDATORS = {
   "damage-spiritual-core": DAMAGE_SPIRITUAL_CORE_EVENT_VALIDATOR,
   "add-param-modifier": ADD_PARAM_MODIFIER_EVENT_VALIDATOR,
   "change-contract": CHANGE_CONTRACT_EVENT_VALIDATOR,
+  "use-command-spell": USE_COMMAND_SPELL_EVENT_VALIDATOR,
   "add-permanent-defect": ADD_PERMANENT_DEFECT_EVENT_VALIDATOR,
 } satisfies Record<ServantFormEvent["kind"], TypeBoxValidator<ServantFormEvent>>;
 

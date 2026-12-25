@@ -1,4 +1,10 @@
-import type { ActorId, PublicActorState, PublicGameState, State } from "../state/state.ts";
+import type {
+  ActorId,
+  ActorRole,
+  PublicActorState,
+  PublicGameState,
+  State,
+} from "../state/state.ts";
 import type {
   ActorRegistryInput,
   PublicNpcInput,
@@ -142,6 +148,7 @@ function upsertServant(
         status: sv.contractStatus,
         manaSupply: sv.manaSupply,
       },
+      commandsReceived: [],
       parameters: {
         base: sv.parameters,
         modifiers: [],
@@ -256,12 +263,6 @@ export function removeActorEverywhere(draft: State, actorId: ActorId): void {
 function assertActorHasNoBlockingReferences(publicState: PublicGameState, actorId: ActorId): void {
   for (const [otherActorId, actor] of Object.entries(publicState.actors)) {
     if (otherActorId === actorId) continue;
-    const contractedServantIds = actor.roles.flatMap((role) =>
-      role.kind === "master" ? role.contractedServantIds : [],
-    );
-    if (contractedServantIds.includes(actorId)) {
-      throw new Error(`actor ${actorId} 仍被 ${otherActorId} 的 contractedServantIds 引用。`);
-    }
     if (actor.servantForm?.contract.masterActorId === actorId) {
       throw new Error(`actor ${actorId} 仍是 ${otherActorId} 的 masterActorId。`);
     }
@@ -295,7 +296,7 @@ function keepAccumulatedState(
   const base = next.servantForm === null && existing.servantForm !== null ? existing : next;
   return {
     ...base,
-    roles: next.roles.length === 0 ? existing.roles : next.roles,
+    roles: mergeRoles(next.roles, existing.roles),
     magecraft: existing.magecraft,
     servantForm: mergeServantForm(next.servantForm, existing.servantForm),
     identity: { ...next.identity, lockedFacts: existing.identity.lockedFacts },
@@ -307,6 +308,14 @@ function keepAccumulatedState(
   };
 }
 
+/** 漏写御主身份不等于令咒消失。 */
+function mergeRoles(next: ActorRole[], existing: ActorRole[]): ActorRole[] {
+  if (next.length === 0) return existing;
+  return next.some(({ kind }) => kind === "master")
+    ? next
+    : [...next, ...existing.filter(({ kind }) => kind === "master")];
+}
+
 function mergeServantForm(
   next: PublicActorState["servantForm"],
   existing: PublicActorState["servantForm"],
@@ -316,6 +325,7 @@ function mergeServantForm(
   }
   return {
     ...next,
+    commandsReceived: existing.commandsReceived,
     condition: { ...next.condition, permanentDefects: existing.condition.permanentDefects },
     parameters: { ...next.parameters, modifiers: existing.parameters.modifiers },
   };

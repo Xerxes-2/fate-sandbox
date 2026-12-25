@@ -6,6 +6,7 @@ import type {
 import type { PublicGameState } from "./state.ts";
 
 import { actorDisplayName } from "../actor/actor-display.ts";
+import { formatContracts } from "../actor/contract.ts";
 import { protagonistPronounRule } from "../actor/protagonist-gender.ts";
 import { recentPlayerKnownRelationshipSignals } from "../actor/relationship-signal.ts";
 import { formatMoney } from "../economy/format-money.ts";
@@ -54,6 +55,7 @@ export function buildGmBrief(publicState: PublicGameState): string {
     `玩家角色称呼：${protagonistPronounRule(publicState)}`,
     `Actor ID 索引（工具 actorId/targetActorId 必须逐字使用等号左侧 id）：${formatActorIdIndex(publicState)}`,
     `同行者：${formatAllies(publicState)}`,
+    ...formatContracts(publicState).map((line) => `契约：${line}`),
     `牵头人：${formatSceneLead(publicState)}`,
     `资源：${formatGmBriefFunds(publicState)}`,
     ...formatDebtLines(publicState),
@@ -92,11 +94,20 @@ export function buildStatusMarkdown(publicState: PublicGameState): string {
     `- 地点：${formatPublicLocation(publicState.scene.location)}`,
     `- 场景：${SITUATION_LABELS[publicState.scene.situation]}`,
     `- 在场：${formatPresentActors(publicState)}`,
+    ...ownContracts(publicState),
     `- 目标：${joinOrNone(unresolvedObjectives(publicState).map((objective) => objective.summary))}`,
     `- 威胁：${joinOrNone(publicState.scene.threats.map((threat) => `${threat.summary}（${SEVERITY_LABELS[threat.severity]}）`))}`,
     "",
     buildInventoryMarkdown(publicState),
   ].join("\n");
+}
+
+/** 别人的令咒剩几划，主角未必知道；面板只列主角自己的契约。 */
+function ownContracts(publicState: PublicGameState): string[] {
+  const { protagonistActorId } = publicState;
+  return formatContracts(publicState, (servantId, masterId) =>
+    [servantId, masterId].includes(protagonistActorId),
+  ).map((line) => `- 契约：${line}`);
 }
 
 export function buildInventoryMarkdown(publicState: PublicGameState): string {

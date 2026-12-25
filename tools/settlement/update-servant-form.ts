@@ -69,12 +69,12 @@ export const updateServantFormToolDefinition: FateToolDefinition = {
   name: "update_servant_form",
   description:
     "更新从者形态的魔力、灵核、契约、参数修正和永久缺损；锁定字段不可改。\n\n" +
-    "使用边界：魔力消耗/恢复、灵核受损、契约变化、供魔不足、参数修正、概念伤或不可恢复创伤。\n" +
+    "使用边界：魔力消耗/恢复、灵核受损、契约变化、使用令咒、供魔不足、参数修正、概念伤或不可恢复创伤。\n" +
     "禁区：改写已确立职阶/真名/基础参数/宝具，临场新增宝具，或把资源写成免费恢复。",
   parameters: Type.Object({
     kind: Type.String({
       description:
-        "允许: spend-mana, restore-mana, damage-spiritual-core, add-param-modifier, change-contract, add-permanent-defect。锁定字段不可用本工具修改。",
+        "允许: spend-mana, restore-mana, damage-spiritual-core, add-param-modifier, change-contract, use-command-spell, add-permanent-defect。锁定字段不可用本工具修改。",
     }),
     actorId: Type.String({ description: "目标从者 actor id；必须已存在于 public actors" }),
     amount: Type.Optional(
@@ -82,6 +82,10 @@ export const updateServantFormToolDefinition: FateToolDefinition = {
     ),
     modifier: Type.Optional(paramModifierSchema()),
     contract: Type.Optional(servantContractSchema()),
+    newCommandSpells: Type.Optional(
+      Type.Integer({ description: "change-contract：御主因这次契约新得到的令咒划数" }),
+    ),
+    command: Type.Optional(Type.String({ description: "use-command-spell：命令内容" })),
     defect: Type.Optional(permanentDefectSchema()),
     reason: Type.String(),
   }),

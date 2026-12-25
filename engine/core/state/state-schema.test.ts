@@ -215,26 +215,6 @@ void test("parseStateSchema validates relationship signal actor refs, visibility
   assert.throws(() => parseStateSchema(raw), /public\.relationshipSignals 只能包含 player-known/);
 });
 
-void test("parseStateSchema rejects dangling contractedServantIds", () => {
-  const raw = rawState();
-  const playerActorId = defaultPlayerActorId(raw);
-  const protagonist = section(section(section(raw, "public"), "actors"), playerActorId);
-  protagonist["roles"] = [
-    {
-      kind: "master",
-      commandSpells: { total: 3, remaining: 3 },
-      contractedServantIds: ["no-such-servant"],
-    },
-  ];
-
-  assert.throws(
-    () => parseStateSchema(raw),
-    new RegExp(
-      `非法actors\\.${playerActorId} contractedServantIds\\[\\]: actor no-such-servant 不存在`,
-    ),
-  );
-});
-
 void test("parseStateSchema rejects dangling servant contract masterActorId", () => {
   const draft = createInitialState();
   upsertActor(draft, {
@@ -284,9 +264,7 @@ void test("parseStateSchema rejects dangling servant contract masterActorId", ()
 void test("parseStateSchema rejects command spells with remaining above total", () => {
   const raw = rawState();
   const protagonist = section(section(section(raw, "public"), "actors"), defaultPlayerActorId(raw));
-  protagonist["roles"] = [
-    { kind: "master", commandSpells: { total: 3, remaining: 5 }, contractedServantIds: [] },
-  ];
+  protagonist["roles"] = [{ kind: "master", commandSpells: { total: 3, remaining: 5 } }];
 
   assert.throws(() => parseStateSchema(raw), /remaining 不能大于 total/);
 });

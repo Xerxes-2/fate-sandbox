@@ -6,6 +6,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { settleOldestObligation } from "../turn/obligations.ts";
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString, assertPercent } from "../utils/typebox-validation.ts";
+import { boundMaster, masterRole } from "./contract.ts";
 
 export type { ServantFormEvent } from "./servant-schema.ts";
 
@@ -49,6 +50,8 @@ function applyServantFormEvent(draft: State, event: ServantFormEvent): ServantFo
       return addParamModifier(draft, event);
     case "change-contract":
       return changeContract(draft, event);
+    case "use-command-spell":
+      return useCommandSpell(draft, event);
     case "add-permanent-defect":
       return addPermanentDefect(draft, event);
     default:
@@ -92,8 +95,61 @@ function changeContract(
     draft.public.actors[event.actorId]?.servantForm,
     event.actorId,
   );
-  servant.contract = event.contract;
+  const { contract, newCommandSpells } = event;
+  const bound = contract.status === "stable" || contract.status === "weak";
+  if (bound && contract.masterActorId === null) {
+    throw new Error(`契约状态为 ${contract.status} 时必须写 contract.masterActorId。`);
+  }
+  if (contract.masterActorId === event.actorId) {
+    throw new Error("从者不能是自己的御主。");
+  }
+  servant.contract = contract;
+  if (newCommandSpells !== undefined) {
+    if (!bound || contract.masterActorId === null) {
+      throw new Error("newCommandSpells 只在契约成立（stable / weak）时有意义。");
+    }
+    grantCommandSpells(draft, contract.masterActorId, newCommandSpells);
+  }
   return { message: "契约状态已更新。" };
+}
+
+function grantCommandSpells(draft: State, masterId: ActorId, count: number): void {
+  const master = draft.public.actors[masterId];
+  if (master === undefined) {
+    throw new Error(`御主 ${masterId} 尚未登记；先用 upsert_actor 登记。`);
+  }
+  const role = masterRole(master);
+  if (role === undefined) {
+    master.roles.push({ kind: "master", commandSpells: { total: count, remaining: count } });
+  } else {
+    role.commandSpells.total += count;
+    role.commandSpells.remaining += count;
+  }
+}
+
+function useCommandSpell(
+  draft: State,
+  event: Extract<ServantFormEvent, { kind: "use-command-spell" }>,
+): ServantFormEventResult {
+  const servant = requireServantForm(
+    draft.public.actors[event.actorId]?.servantForm,
+    event.actorId,
+  );
+  const masterActorId = boundMaster(draft.public, event.actorId);
+  if (masterActorId === null) {
+    throw new Error(`${event.actorId} 没有有效契约，令咒对其不起作用。`);
+  }
+  const spells = masterRole(draft.public.actors[masterActorId])?.commandSpells;
+  if (spells === undefined || spells.remaining === 0) {
+    throw new Error(`御主 ${masterActorId} 没有可用的令咒。`);
+  }
+  spells.remaining -= 1;
+  servant.commandsReceived.push({
+    masterActorId,
+    command: event.command,
+    time: draft.public.clock.currentAt,
+  });
+  return { message: `令咒已使用，剩 ${spells.remaining}/${spells.total} 划。` };
 }
 
 function addPermanentDefect(

@@ -139,7 +139,6 @@ export const COMMAND_SPELL_STATE_SCHEMA = Type.Object({
 export const MASTER_ROLE_SCHEMA = Type.Object({
   kind: Type.Literal("master"),
   commandSpells: COMMAND_SPELL_STATE_SCHEMA,
-  contractedServantIds: Type.Array(Type.String({ minLength: 1 })),
 });
 
 export const SOCIAL_ROLE_SCHEMA = Type.Object({
@@ -409,10 +408,18 @@ export const SERVANT_SKILL_STATE_SCHEMA = Type.Object({
   personalSkills: Type.Array(SERVANT_SKILL_SCHEMA),
 });
 
+/** 御主用令咒下过的命令；换了御主也留着。 */
+const RECEIVED_COMMAND_SCHEMA = Type.Object({
+  masterActorId: NON_EMPTY_STRING_SCHEMA,
+  command: NON_EMPTY_STRING_SCHEMA,
+  time: ISO_INSTANT_SCHEMA,
+});
+
 export const SERVANT_CORE_STATE_SCHEMA = Type.Object({
   identity: SERVANT_IDENTITY_STATE_SCHEMA,
   condition: SERVANT_CONDITION_STATE_SCHEMA,
   contract: SERVANT_CONTRACT_STATE_SCHEMA,
+  commandsReceived: Type.Array(RECEIVED_COMMAND_SCHEMA),
   parameters: SERVANT_PARAMETER_STATE_SCHEMA,
   skills: SERVANT_SKILL_STATE_SCHEMA,
   noblePhantasms: Type.Array(NOBLE_PHANTASM_SCHEMA),

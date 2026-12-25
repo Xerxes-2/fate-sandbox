@@ -1,4 +1,8 @@
-import type { PublicActorState, PublicGameState } from "../../engine/core/state/state.ts";
+import type {
+  MasterRole,
+  PublicActorState,
+  PublicGameState,
+} from "../../engine/core/state/state.ts";
 import type { FateToolDefinition } from "../runtime/tool-definition.ts";
 import type { ToolResult } from "../runtime/tool-result.ts";
 
@@ -6,10 +10,10 @@ import { Type } from "typebox";
 
 import { parseActorRegistryInput } from "../../engine/core/actor/actor-schema.ts";
 import { upsertActor } from "../../engine/core/actor/actor.ts";
+import { masterRole } from "../../engine/core/actor/contract.ts";
 import { ACTOR_KINDS } from "../../engine/core/state/state-enum-schemas.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import {
-  type MasterRole,
   normalizeMagecraft,
   normalizeMasterRoles,
   stripUndefinedRecord,
@@ -42,7 +46,7 @@ function prepareUpsertActorParams(params: unknown, publicState: PublicGameState)
   }
   switch (params["kind"]) {
     case "setup-protagonist":
-      return { ...params, actor: normalizeSetupProtagonistActor(params["actor"]) };
+      return { ...params, actor: normalizeSetupProtagonistActor(params["actor"], publicState) };
     case "upsert-public-npc":
     case "ensure-public-npc":
       return { ...params, npc: normalizeNpcInput(params["npc"], publicState) };
@@ -96,13 +100,18 @@ function guardProtagonistTrueName(servant: Record<string, unknown>, playerActorI
 }
 
 function currentMasterRole(id: unknown, publicState: PublicGameState): MasterRole | undefined {
-  const actor = typeof id === "string" ? publicState.actors[id.trim()] : undefined;
-  return actor?.roles.find((role): role is MasterRole => role.kind === "master");
+  return typeof id === "string" ? masterRole(publicState.actors[id.trim()]) : undefined;
 }
 
-function normalizeSetupProtagonistActor(actor: unknown): PublicActorState {
+function normalizeSetupProtagonistActor(
+  actor: unknown,
+  publicState: PublicGameState,
+): PublicActorState {
   const normalized = stripUndefinedRecord(assertRecord(actor, "actor"));
-  normalized["roles"] = normalizeMasterRoles(normalized["roles"]);
+  normalized["roles"] = normalizeMasterRoles(
+    normalized["roles"],
+    currentMasterRole(normalized["id"], publicState),
+  );
   normalized["magecraft"] = normalizeMagecraft(normalized["magecraft"]);
   if (normalized["servantForm"] === undefined) {
     normalized["servantForm"] = null;
@@ -207,7 +216,6 @@ function looseActorRoleSchema(): ReturnType<typeof Type.Object> {
     label: Type.Optional(Type.String()),
     factionId: Type.Optional(Type.String()),
     commandSpells: Type.Optional(Type.Object({ total: Type.Integer(), remaining: Type.Integer() })),
-    contractedServantIds: Type.Optional(Type.Array(Type.String())),
   });
 }
 function looseServantSchema(): ReturnType<typeof Type.Object> {

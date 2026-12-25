@@ -1,10 +1,10 @@
-import type { ActorRole } from "../../engine/core/state/state.ts";
+import type { MasterRole } from "../../engine/core/state/state.ts";
+
+import { isDeepStrictEqual } from "node:util";
 
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 
-export type MasterRole = Extract<ActorRole, { kind: "master" }>;
-
-/** 没写的令咒与契约沿用当前登记；新御主从 3 划令咒、无契约开始。 */
+/** 已登记的令咒只随事件变动；新御主没写就是 3 划。 */
 export function normalizeMasterRoles(value: unknown, current?: MasterRole): unknown {
   if (!Array.isArray(value)) {
     return value;
@@ -14,12 +14,16 @@ export function normalizeMasterRoles(value: unknown, current?: MasterRole): unkn
     if (!isRecord(stripped) || stripped["kind"] !== "master") {
       return stripped;
     }
-    return {
-      ...stripped,
-      commandSpells: stripped["commandSpells"] ??
-        current?.commandSpells ?? { total: 3, remaining: 3 },
-      contractedServantIds: stripped["contractedServantIds"] ?? current?.contractedServantIds ?? [],
-    };
+    const written = stripped["commandSpells"];
+    if (current === undefined) {
+      return { ...stripped, commandSpells: written ?? { total: 3, remaining: 3 } };
+    }
+    if (written !== undefined && !isDeepStrictEqual(written, current.commandSpells)) {
+      throw new Error(
+        "已登记御主的令咒不能靠重新登记改动：省略 commandSpells；用掉一划用 use-command-spell 事件。",
+      );
+    }
+    return { ...stripped, commandSpells: current.commandSpells };
   });
 }
 

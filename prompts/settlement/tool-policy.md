@@ -32,6 +32,8 @@ If the player described an explicit appearance reference, follow it before first
 - Changes not supported by `commit_turn.events`, including NPC updates, secrets, and offscreen events, use their narrow domain tools before `commit_turn`.
 - Each item in `events` is one flat object whose `kind` names the concrete event, such as `spend-mana` or `add-threat`; never wrap it in another `event` object.
 - `begin-beat` opens a Scene Beat and `complete-beat` closes it. To move from one beat to the next, put `complete-beat` first and a separate `begin-beat` after it in the same `events`; memory and presence changes are their own events. Objectives and threats are beat-scoped, and `resolve-objective` cannot resolve the final objective.
+- A Command Spell always lands as `use-command-spell` on the Servant who receives the order; it costs that Servant's Master one stroke, and the engine refuses it without a valid contract or a stroke left. A Master who has just made a contract gets their strokes through `newCommandSpells` on `change-contract`. An earlier order listed in the GM Brief still binds as far as its wording reaches.
+  - Only the player spends the protagonist's own strokes. When an order lands on the protagonist, its pull is real and settled, but how they feel, strain against it, or speak stays with the player.
 - `pass-lead` changes who leads the scene; put it after any presence change in the same `events`. The engine works out the usual leader by itself, and drops a temporary one when they leave or when the usual leader arrives or leaves.
 - Resolve one player action window and its immediate consequences per reply.
 - If continuing would require another canonical turn, stop at the next actionable window for the player.

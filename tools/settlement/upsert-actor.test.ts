@@ -97,7 +97,6 @@ void test("upsertActorTool defaults omitted public NPC master role fields", () =
   assert.equal(role?.kind, "master");
   if (role?.kind !== "master") throw new Error("expected master role");
   assert.deepEqual(role.commandSpells, { total: 3, remaining: 3 });
-  assert.deepEqual(role.contractedServantIds, []);
 });
 
 void test("upsertActorTool reports invalid servant enums in domain language", () => {
@@ -162,7 +161,7 @@ void test("upsertActorTool normalizes undefined protagonist setup optionals", ()
     kind: "setup-protagonist",
     actor: {
       ...baseProtagonistActor(),
-      roles: [{ kind: "master", commandSpells: undefined, contractedServantIds: undefined }],
+      roles: [{ kind: "master", commandSpells: undefined }],
       magecraft: { circuits: undefined, disciplines: undefined, affiliation: undefined },
     },
     reason: "测试模型传入 undefined 可选字段。",
@@ -173,7 +172,6 @@ void test("upsertActorTool normalizes undefined protagonist setup optionals", ()
   assert.equal(masterRole?.kind, "master");
   if (masterRole?.kind !== "master") throw new Error("expected master role");
   assert.deepEqual(masterRole.commandSpells, { total: 3, remaining: 3 });
-  assert.deepEqual(masterRole.contractedServantIds, []);
   assert.equal(protagonist?.magecraft, null);
 });
 

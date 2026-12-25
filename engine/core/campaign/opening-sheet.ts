@@ -501,10 +501,7 @@ function applyCommandSpells(roles: ActorRole[], choice: string): ActorRole[] {
     return roles.filter((role) => role.kind !== "master");
   }
   return choice === "yes" && !roles.some((role) => role.kind === "master")
-    ? [
-        ...roles,
-        { kind: "master", commandSpells: { total: 3, remaining: 3 }, contractedServantIds: [] },
-      ]
+    ? [...roles, { kind: "master", commandSpells: { total: 3, remaining: 3 } }]
     : roles;
 }
 

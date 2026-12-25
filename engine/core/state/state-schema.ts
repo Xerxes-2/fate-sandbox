@@ -290,9 +290,6 @@ function assertActorRegistryInvariants(actors: ActorRegistry): void {
         if (role.commandSpells.remaining > role.commandSpells.total) {
           throw new Error("非法 commandSpells: remaining 不能大于 total。");
         }
-        for (const servantId of role.contractedServantIds) {
-          assertActorExists(servantId, actors, `actors.${actorId} contractedServantIds[]`);
-        }
       }
     }
     const masterActorId = actor.servantForm?.contract.masterActorId ?? null;

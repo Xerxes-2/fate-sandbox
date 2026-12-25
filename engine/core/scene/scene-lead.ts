@@ -1,6 +1,7 @@
 import type { ActorId, PublicGameState, State } from "../state/state.ts";
 
 import { actorDisplayName } from "../actor/actor-display.ts";
+import { boundMaster } from "../actor/contract.ts";
 
 /**
  * 牵头人：眼前的事由谁拍板。主角牵头时，剧情停在等玩家决定的地方；NPC 牵头时，
@@ -13,13 +14,10 @@ export function sceneLead(publicState: PublicGameState): ActorId {
 }
 
 /** 主角是从者、契约还在、御主又在场时，由御主牵头；其余由主角牵头。 */
-function defaultLead({ actors, protagonistActorId, scene }: PublicGameState): ActorId {
-  const contract = actors[protagonistActorId]?.servantForm?.contract;
-  const master = contract?.masterActorId ?? null;
-  const bound = contract?.status === "stable" || contract?.status === "weak";
-  return master !== null && bound && scene.presentActorIds.includes(master)
-    ? master
-    : protagonistActorId;
+function defaultLead(publicState: PublicGameState): ActorId {
+  const { protagonistActorId, scene } = publicState;
+  const master = boundMaster(publicState, protagonistActorId);
+  return master !== null && scene.presentActorIds.includes(master) ? master : protagonistActorId;
 }
 
 export function passSceneLead(

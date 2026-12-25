@@ -483,6 +483,7 @@ function servantActor(
         status: "masterless",
         manaSupply: "sufficient",
       },
+      commandsReceived: [],
       parameters: { base: parameters, modifiers: [], baseLocked: true },
       skills: { classSkills: [], personalSkills: [] },
       noblePhantasms,

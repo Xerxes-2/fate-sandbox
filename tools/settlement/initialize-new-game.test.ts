@@ -60,9 +60,7 @@ void test("initializeNewGameTool registers command spells and circuits in one ca
   for (const magecraft of [{ circuits }, circuits]) {
     openMage({ roles: [{ kind: "master" }], magecraft });
     const actor = getState().public.actors["zhou-xu"];
-    assert.deepEqual(actor?.roles, [
-      { kind: "master", commandSpells: { total: 3, remaining: 3 }, contractedServantIds: [] },
-    ]);
+    assert.deepEqual(actor?.roles, [{ kind: "master", commandSpells: { total: 3, remaining: 3 } }]);
     assert.deepEqual(actor?.magecraft, {
       circuits: { count: "三条", quality: "E", od: 100, status: "normal", traits: [] },
       disciplines: [],
