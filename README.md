@@ -200,7 +200,7 @@ Local rules cannot disable the built-in blocks for unrevealed names and Noble Ph
 
 - `games/` contains saves, one SQLite file each. A save includes hidden facts, so reading it directly spoils the story.
 - `games/opening-templates.json` holds the opening forms you kept as templates. Click one in the lobby to start a new game with the same form.
-- `runtime/` contains exports and debug output. Per-call settlement and render contexts are written to `runtime/debug/` by default; set `FATE_DEBUG_API=0` to disable them.
+- `runtime/` contains exports and debug output. Per-call settlement and render contexts are written to `runtime/debug/<save>/` by default; set `FATE_DEBUG_API=0` to disable them.
 - Credentials stay in `~/.pi/agent` and are never copied into the project.
 
 Offline tools read the most recent save, or the file you pass:

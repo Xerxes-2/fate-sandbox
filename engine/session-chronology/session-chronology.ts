@@ -4,7 +4,6 @@ import type {
   RenderDirectionPacket,
 } from "../render/packet-schema.ts";
 
-export const PROSE_CUSTOM_TYPE = "fsn-prose";
 export const SUBMIT_DIRECTION_PACKET_TOOL = "submit_direction_packet";
 
 interface SettledTurnBase {

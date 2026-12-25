@@ -3,6 +3,7 @@ import type { Models } from "@earendil-works/pi-ai";
 import type { ConversationId, Task, TaskRuntime } from "@earendil-works/pi-durable";
 
 import type { RenderDirectionPacket } from "../engine/render/packet-schema.ts";
+import type { ApiTrace } from "./api-trace.ts";
 import type { ProseDelivery } from "./prose-delivery.ts";
 import type { RenderProgress } from "./prose-renderer.ts";
 import type { StateSlots } from "./state-slots.ts";
@@ -40,6 +41,7 @@ export interface RenderTaskHost {
   /** 未加结算闸门的原始模型集合。 */
   models: Models;
   slots: StateSlots;
+  trace: ApiTrace;
   onProgress: (conversationId: ConversationId, progress: RenderProgress | undefined) => void;
   warn: (message: string) => void;
 }
@@ -164,6 +166,7 @@ async function deliver(
       variantKey,
       sessionId: `fate-${runtime.conversationId}`,
       signal: runtime.signal,
+      trace: host.trace,
       onProgress: (progress) => host.onProgress(runtime.conversationId, progress),
       warn: host.warn,
     });

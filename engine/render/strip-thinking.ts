@@ -1,20 +1,7 @@
 /**
- * 过滤思维链。实现参考 SillyTavern「咩咩预设 ver 3.3.6」的 `🧷卡掉原生思维链-1/2/3`
- * 三条 assistant 注入：在模型回复槽前加入一个 prefill，其中包含各家闭合标签，
- * 让模型「以为思维段已结束」直接接正文。
- *
- * 我们的 Pass B 渲染器走 pi-ai stream()，原生 Gemini 协议下 `thinking_delta`
- * 会被 `isThinkingPart` 分离，不会污染 `text_delta`。问题出在 OpenAI 兼容
- * 中转 / OpenRouter / 第三方代理：这些通道把 Gemini 的 thought summary 转换成
- * 一段文本流，pi-ai 没机会按 `thought:true` 分流，思维段就以 `<think>…</think>`
- * 或裸前言形式进了 `text_delta`，最终污染玩家可见正文。
- *
- * 防线两层：
- *   1) prefill：在 streamProse 把消息映射给 stream() 前，追加一条 assistant
- *      消息，内容是各家闭合标签。模型大多会顺势直接进正文段，跳过 CoT。
- *   2) 后置剥离：streamProse 拿到 draft 后跑 `stripThinkingResidue`，把闭合
- *      的 `<think>` / `<thinking>` / `<thought>` 块连同前导残留闭合标签一并
- *      删掉。即便某些渠道丢弃 prefill，这层也能提供最后保护。
+ * 有些中转渠道不把思考单独标出来，而是当普通文本流出，于是 `<think>…</think>` 或裸前言
+ * 会混进正文。两层处理：请求末尾先放一条带各家闭合标签的 assistant 消息，让模型直接写
+ * 正文；拿到草稿后再用 `stripThinkingResidue` 删掉残留。
  */
 
 /**
@@ -27,7 +14,7 @@
  *
  * 多写一行不收钱、漏写一种就漏一种，闭合标签写错也没副作用——模型只会忽略。
  *
- * 不得以空白收尾：prefill 是送入 stream() 的**最后一条 assistant 消息**，
+ * 不得以空白收尾：prefill 是请求里的**最后一条 assistant 消息**，
  * Anthropic 渲染模型对 final assistant content 的尾随空白会直接 400
  * （`final assistant content cannot end with trailing whitespace`）。模型在
  * 末行 `<｜end▁of▁thinking｜>` 后同行接正文也无妨——`stripThinkingResidue`

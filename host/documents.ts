@@ -7,7 +7,6 @@ import type { ProseDelivery } from "./prose-delivery.ts";
 
 import { defineDoc, defineEntry } from "@earendil-works/pi-durable";
 
-import { PROSE_CUSTOM_TYPE } from "../engine/session-chronology/session-chronology.ts";
 import { assignJson, toJsonObject } from "./json.ts";
 
 /** 攒够这么多增量就存一份完整快照，避免打开存档时重放过长的链。 */
@@ -183,7 +182,7 @@ export const TurnEntry = defineEntry<{
 }>("fate.turn");
 
 /** 玩家可见正文。没有 model 载荷，因此从不自动进入结算器上下文。 */
-export const ProseEntry = defineEntry<ProseDelivery>(PROSE_CUSTOM_TYPE);
+export const ProseEntry = defineEntry<ProseDelivery>("fate.prose");
 
 export async function writeGameState(
   tx: Tx,

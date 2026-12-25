@@ -28,8 +28,8 @@ import {
 } from "@earendil-works/pi-durable";
 
 import { type OpeningDraft, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
-import { beginTurnTrace } from "../engine/debug/api-trace.ts";
 import { openingInput } from "../engine/prompt-assembly/opening-request.ts";
+import { ApiTrace } from "./api-trace.ts";
 import { type BookOptions, buildBook } from "./book.ts";
 import { readBranch, readTurns } from "./branch.ts";
 import {
@@ -85,6 +85,7 @@ export class Game {
   readonly #options: GameOptions;
   readonly #slots: StateSlots;
   readonly #renderTask: RenderTask;
+  readonly #trace: ApiTrace;
   readonly #progress: Map<ConversationId, RenderProgress>;
   readonly #listeners: Set<() => void>;
   readonly #renderDefaults: RenderChoice;
@@ -101,6 +102,7 @@ export class Game {
     harness: Harness;
     slots: StateSlots;
     renderTask: RenderTask;
+    trace: ApiTrace;
     progress: Map<ConversationId, RenderProgress>;
     listeners: Set<() => void>;
     active: Conversation;
@@ -112,6 +114,7 @@ export class Game {
     this.#harness = parts.harness;
     this.#slots = parts.slots;
     this.#renderTask = parts.renderTask;
+    this.#trace = parts.trace;
     this.#progress = parts.progress;
     this.#listeners = parts.listeners;
     this.#active = parts.active;
@@ -135,10 +138,12 @@ export class Game {
         listener();
       }
     };
+    const trace = new ApiTrace(options.id, options.warn);
     const fate = createFateExtension({
       models: options.models,
       wiki: options.wiki,
       debugTools: options.debugTools,
+      trace,
       warn: options.warn,
       onProgress: (conversationId, value) => {
         if (value === undefined) {
@@ -192,7 +197,15 @@ export class Game {
       },
       end: () => undefined,
     });
-    return new Game({ options, harness, ...fate, progress, listeners, active });
+    return new Game({
+      trace,
+      options,
+      harness,
+      ...fate,
+      progress,
+      listeners,
+      active,
+    });
   }
 
   /** 存档关闭时触发；之后不会再有通知，也不能再读取。 */
@@ -508,7 +521,7 @@ export class Game {
     if ((await this.#active.agent(context)).thinkingLevel !== thinkingLevel) {
       await this.#active.configure({ thinkingLevel }, context);
     }
-    beginTurnTrace(new Date().toISOString());
+    this.#trace.beginTurn();
     await this.#active.submit({ type: "input", content, whenBusy: "reject" }, context);
   }
 

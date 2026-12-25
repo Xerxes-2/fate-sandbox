@@ -8,6 +8,7 @@ import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
+import { traceDirectory } from "./api-trace.ts";
 import { GameActionError } from "./game-action-error.ts";
 import { Game, type ThinkingPlan } from "./game.ts";
 import { readJsonFile, writeJsonFile } from "./json-file.ts";
@@ -103,6 +104,7 @@ export class GameLibrary {
       for (const suffix of SAVE_FILE_SUFFIXES) {
         await rm(join(this.#options.directory, `${id}${suffix}`), { force: true });
       }
+      await rm(traceDirectory(id), { recursive: true, force: true });
       const { [id]: _removed, ...titles } = await this.#titles();
       await this.#writeTitles(titles);
     });

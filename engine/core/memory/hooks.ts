@@ -1,10 +1,6 @@
 /**
- * 未了的事（hook）账本（backlog #2）。
- *
- * 结算提示词的 hook budget（active 上限、parked 冷却、复现必带新状态）
- * 以前全部写在 prompt 中，compaction 后只能保留在叙事摘要里，审计没有账本可查。
- * 现在 hook 是领域对象：active 压力上限是硬 invariant，复现/升级/兑现
- * 强制写 novelty，paid/retired 终态留在账本里可查。
+ * 未了的事（hook）账本：同时施压的数量有硬上限，再次出现、升级或了结都必须写明
+ * 有什么新变化，了结的留在账本里可查。
  */
 
 import type { HookState, State } from "../state/state.ts";

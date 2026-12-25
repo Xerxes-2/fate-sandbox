@@ -18,7 +18,7 @@ const FULL_LAYER_CHAR_BUDGET = 45_000;
 const DIGEST_TURNS_HIGH = 32;
 const DIGEST_TURNS_LOW = 16;
 
-/** 渲染器输入消息：扩展层映射成 pi-ai 消息后走 stream()。 */
+/** 渲染器输入消息；宿主再转成具体模型的消息格式。 */
 export interface RendererMessage {
   role: "user" | "assistant";
   text: string;

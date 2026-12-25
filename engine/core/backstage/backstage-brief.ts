@@ -1,14 +1,6 @@
 /**
- * GM-only backstage ledger brief (secret tier — NEVER enters public projection / renderer).
- *
- * This is the standing, decision-time projection of the backstage ledgers so the GM
- * perceives offscreen debt BEFORE composing the turn (and can weave foreshadowing in the
- * same beat) rather than only learning about it reactively from a tool return AFTER commit.
- * It joins the ledgers in secrets with the director results the host delivered.
- *
- * Firewall: this text is injected ONLY through the settlement (Pass A / GM) preset; the
- * renderer (Pass B) preset contains no runtime:backstage-ledger module, so it is physically
- * unreachable from player-facing prose. Do not wire this into public-projection.ts.
+ * 给结算器看的后台账本：让 GM 在写这一回合之前就知道幕后欠着什么、有什么候选。
+ * 内容全部含剧透，只能进结算请求，不得并入 public 投影或渲染器输入。
  */
 
 import type { State } from "../state/state.ts";

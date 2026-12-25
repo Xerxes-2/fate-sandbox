@@ -16,7 +16,7 @@ void test("THINKING_PREFILL_TEXT covers the three SillyTavern variants plus Gemi
 });
 
 void test("THINKING_PREFILL_TEXT has no trailing whitespace (Anthropic final-assistant 400 guard)", () => {
-  // prefill 是送入 stream() 的最后一条 assistant 消息；Anthropic 拒绝尾随空白。
+  // prefill 是请求里的最后一条 assistant 消息；Anthropic 拒绝尾随空白。
   assert.equal(THINKING_PREFILL_TEXT, THINKING_PREFILL_TEXT.trimEnd());
 });
 

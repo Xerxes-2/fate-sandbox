@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
-import { isApiTraceEnabled, renderTranscript } from "./api-trace.ts";
+import { ApiTrace, isApiTraceEnabled, renderTranscript, traceDirectory } from "./api-trace.ts";
 
 void test("api trace defaults to enabled outside tests", () => {
   assert.equal(isApiTraceEnabled({}), true);
@@ -26,7 +29,7 @@ void test("renderTranscript renders system prompt, text, toolCall and thinking p
         { type: "toolCall", name: "commit_turn", arguments: { events: [] } },
       ],
     },
-    { role: "user", customType: "fate-prose", content: [{ type: "text", text: "正文" }] },
+    { role: "user", content: [{ type: "text", text: "正文" }] },
     "not-a-record",
   ]);
 
@@ -38,7 +41,32 @@ void test("renderTranscript renders system prompt, text, toolCall and thinking p
   assert.match(transcript, /旁白草稿/);
   assert.match(transcript, /→ tool: commit_turn/);
   assert.match(transcript, /"events": \[\]/);
-  assert.match(transcript, /_customType: fate-prose_/);
   // 非 record 消息被跳过，不产生第 4 节。
   assert.doesNotMatch(transcript, /## \[4\]/);
+});
+
+void test("each save keeps its own snapshots, cleared when its next turn starts", async (t) => {
+  const { FATE_DEBUG_API: flag, NODE_TEST_CONTEXT: runner } = process.env;
+  const home = process.cwd();
+  const scratch = await mkdtemp(join(tmpdir(), "fate-trace-"));
+  t.after(async () => {
+    process.chdir(home);
+    process.env["NODE_TEST_CONTEXT"] = runner;
+    if (flag !== undefined) process.env["FATE_DEBUG_API"] = flag;
+    await rm(scratch, { recursive: true });
+  });
+  process.chdir(scratch);
+  delete process.env["NODE_TEST_CONTEXT"];
+  delete process.env["FATE_DEBUG_API"];
+
+  const [first, second] = ["a", "b"].map((id) => new ApiTrace(id, assert.fail));
+  assert.ok(first !== undefined && second !== undefined);
+  first.settlement("规则", []);
+  first.render("规则", [], "渲染正文");
+  second.settlement("规则", []);
+  first.beginTurn();
+  first.settlement("规则", []);
+
+  assert.deepEqual(await readdir(traceDirectory("a")), ["settlement-1.md"]);
+  assert.deepEqual(await readdir(traceDirectory("b")), ["settlement-1.md"]);
 });

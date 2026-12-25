@@ -280,9 +280,7 @@ void test("state-repair tools reach the model only when the player enables them"
   assert.ok(normal.includes("commit_turn"));
   assert.deepEqual(debug.filter((name) => !normal.includes(name)).toSorted(), [
     "configure_campaign",
-    "get_state_schema",
     "override_locked_fact",
-    "reset_state",
   ]);
 });
 

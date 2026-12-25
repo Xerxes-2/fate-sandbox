@@ -1,11 +1,6 @@
 /**
- * Turn obligations ledger（backlog #4）。
- *
- * 裁决类工具（如 resolve_combat_exchange）只判定不改状态，伤势/威胁等
- * 「必须落地」项以前靠 GM 自觉跟进——这是无人看守的缝隙。
- * 现在裁决产生的 mandatory landing 记入账本，对应领域事件成功执行时
- * 自动完成义务（FIFO，一次事件完成一条），canonical commit（commit_turn /
- * commit_turn）在收尾时对账：账未清则拒绝提交。
+ * 裁决工具（如 resolve_combat_exchange）判定必须落地的后果记在这里，对应的领域事件
+ * 执行成功时自动销账（FIFO，一次事件一条）；`commit_turn` 收尾时账未清则拒绝提交。
  */
 
 import type { State, TurnObligation, TurnObligationKind } from "../state/state.ts";

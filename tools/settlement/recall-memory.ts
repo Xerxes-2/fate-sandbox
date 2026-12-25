@@ -131,7 +131,7 @@ export const recallMemoryToolDefinition: FateToolDefinition = {
     "- 需回忆旧事实但 GM brief 只有最近 3 条 eventLog\n" +
     "- 玩家提到过去事件/人/地，需确认记忆一致性\n" +
     "- 写对话/内心前需确认某 NPC/地点已记录事实\n" +
-    "- compaction 后恢复上下文\n\n" +
+    "- 较早的回合已被折叠，需要当时的事实\n\n" +
     "【不需调用】\n" +
     "- 最近 2-3 轮刚记的事件（brief 已注入）\n" +
     "- 纯创作性描写",

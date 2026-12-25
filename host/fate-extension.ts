@@ -15,6 +15,7 @@ import type {
 import type { CanonWiki } from "../engine/world-data/wiki-page.ts";
 import type { FateToolDefinition } from "../tools/runtime/tool-definition.ts";
 import type { ToolResult } from "../tools/runtime/tool-result.ts";
+import type { ApiTrace } from "./api-trace.ts";
 import type { RenderProgress } from "./prose-renderer.ts";
 
 import {
@@ -82,6 +83,7 @@ export interface FateExtensionHost {
   wiki: CanonWiki;
   /** 注册能绕过领域规则的修档工具；默认关闭。 */
   debugTools: boolean;
+  trace: ApiTrace;
   onProgress: (conversationId: ConversationId, progress: RenderProgress | undefined) => void;
   warn: (message: string) => void;
 }
@@ -140,20 +142,20 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
           const model = requireModel(host.models, agent.model);
           const doc = await api.snapshot(GameStateDoc, api.conversationId, context);
           const opening = await readOpeningDraft(api, api.conversationId, context);
-          return {
-            messages: buildSettlementRequest({
-              messages,
-              turns: readTurns(await readBranch(api, context)),
-              model,
-              slot: await slots.open(api, api.conversationId, context),
-              openingSheet: opening === undefined ? undefined : sealOpeningSheet(opening),
-              hasInitializedState: (doc?.state ?? null) !== null,
-              historyBudgetChars: Math.min(
-                MAX_HISTORY_CHARS,
-                model.contextWindow * HISTORY_WINDOW_SHARE,
-              ),
-            }),
-          };
+          const request = buildSettlementRequest({
+            messages,
+            turns: readTurns(await readBranch(api, context)),
+            model,
+            slot: await slots.open(api, api.conversationId, context),
+            openingSheet: opening === undefined ? undefined : sealOpeningSheet(opening),
+            hasInitializedState: (doc?.state ?? null) !== null,
+            historyBudgetChars: Math.min(
+              MAX_HISTORY_CHARS,
+              model.contextWindow * HISTORY_WINDOW_SHARE,
+            ),
+          });
+          host.trace.settlement(buildSettlementSystemPrompt(), request);
+          return { messages: request };
         },
         // 每轮只催一次；再停下就按失败交给玩家重试。
         onYield: async (_answer, api, context) => {

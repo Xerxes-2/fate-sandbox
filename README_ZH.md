@@ -153,7 +153,7 @@ prompts/user/prose-lint.json
 ## Local State
 
 - `games/`：存档，每局一个 SQLite 文件。里面有未揭示的真相，直接打开会被剧透。
-- `runtime/`：导出与调试产物。结算与渲染的逐次调用上下文默认写入 `runtime/debug/`；设置 `FATE_DEBUG_API=0` 可关闭。
+- `runtime/`：导出与调试产物。结算与渲染的逐次调用上下文默认写入 `runtime/debug/<存档>/`；设置 `FATE_DEBUG_API=0` 可关闭。
 - 登录凭据只在 `~/.pi/agent`，不会复制进项目。
 - `pnpm export:book` 导出成书（`export:book:html` 为 HTML），`pnpm audit:session` 审计叙事纪律；默认读取最近的存档。
 - 旧版（pi extension）的 `sessions/*.jsonl` 存档无法打开。

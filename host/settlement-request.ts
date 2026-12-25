@@ -4,9 +4,7 @@ import type { OpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import type { StateSlot } from "../engine/core/state/state-store.ts";
 
 import { runWithStateSlot } from "../engine/core/state/state-store.ts";
-import { dumpPassA } from "../engine/debug/api-trace.ts";
 import {
-  buildSettlementSystemPrompt,
   injectSettlementContext,
   isCompleteSettlementRequest,
 } from "../engine/prompt-assembly/injection.ts";
@@ -51,7 +49,7 @@ export function buildSettlementRequest(input: SettlementRequestInput): Message[]
       .slice(currentStart)
       .map((message) => stripLeakedSettlementProse(message) ?? message),
   ];
-  const injected = runWithStateSlot(input.slot, () =>
+  return runWithStateSlot(input.slot, () =>
     injectSettlementContext<Message>(messages, {
       hasInitializedState: input.hasInitializedState,
       lastRenderedProse: deliveredNarrativeTurns(settledTurns(previous)).at(-1)?.prose,
@@ -59,8 +57,6 @@ export function buildSettlementRequest(input: SettlementRequestInput): Message[]
       openingRules: pendingOpeningRules(input),
     }),
   );
-  dumpPassA(buildSettlementSystemPrompt(), injected);
-  return injected;
 }
 
 function pastTurn(turn: PlayerTurn): PastTurn {
