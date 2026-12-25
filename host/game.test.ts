@@ -77,7 +77,7 @@ void test("a turn settles through tools, renders prose, and exposes only player-
   assert.deepEqual(warnings, []);
   assert.equal(view.status.kind, "idle");
   assert.equal(view.turns.length, 1);
-  assert.match(view.turns[0]?.playerInput ?? "", /^\/skill:start-game 世界线：[^]*身份：从者$/u);
+  assert.match(view.turns[0]?.playerInput ?? "", /^世界线：[^]*身份：从者$/u);
   assert.equal(view.turns[0]?.delivery?.kind, "rendered");
   assert.equal(view.turns[0]?.delivery?.text, LONG_PROSE);
   assert.deepEqual(view.turns[0]?.delivery?.resolvedChanges, ["你停在街灯下"]);
@@ -86,6 +86,22 @@ void test("a turn settles through tools, renders prose, and exposes only player-
   assert.ok(!JSON.stringify(view).includes(SECRET_TRUE_NAME));
   const rendered = faux.requests.find((request) => request.pass === "render");
   assert.match(JSON.stringify(rendered?.messages), /- Saber \(主角；玩家没有说明性别/u);
+  await game.close();
+});
+
+void test("the opening rules reach only the settlement of the opening turn", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket(), submitPacket());
+  const opened = await playOpening(game);
+  const rules = "主角的初始化：从者";
+  assert.match(lastSettlement(faux), new RegExp(rules, "u"));
+  assert.ok(!JSON.stringify(opened).includes(rules));
+
+  await play(game, "回头看一眼");
+  assert.doesNotMatch(lastSettlement(faux), new RegExp(rules, "u"));
+  assert.doesNotMatch(await game.book({ format: "md", includePlayer: true }), /世界线：/u);
+  assert.match(await game.book({ format: "md", includePlayer: true }), /回头看一眼/u);
   await game.close();
 });
 

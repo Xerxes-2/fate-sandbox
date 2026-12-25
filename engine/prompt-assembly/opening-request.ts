@@ -20,7 +20,6 @@ import {
 import { isoToLocalTime } from "../core/utils/date-time.ts";
 import { chosenCanonRoleBriefing, openSeatBriefing } from "./canon-role-briefing.ts";
 import { readPromptFile } from "./injection.ts";
-import { expandSkillInvocation, type SkillInvocation } from "./skill-invocation.ts";
 
 interface OpeningOption {
   id: string;
@@ -73,29 +72,29 @@ export function openingOptions(): OpeningOptions {
 }
 
 /**
- * 玩家输入的可见形式。渲染器也读它，所以不为人知的内容不写在这里，
- * 只进 `openingBriefing`。
+ * 点「开始」时替玩家提交的输入。界面和渲染器都读它，所以不为人知的内容不写在这里，
+ * 只进 `openingRules`。
  */
-export function openingInvocation(sheet: OpeningSheet): SkillInvocation {
+export function openingInput(sheet: OpeningSheet): string {
   const { presetId } = sheet;
-  const lines = [
+  return [
     `世界线：${presetLabel(getCampaignPreset(presetId))}（${presetId}）`,
     `身份：${sheet.role.label}`,
     ...linesFor(sheet, "public"),
-  ];
-  return { name: "start-game", argumentsText: lines.join("\n") };
+  ].join("\n");
 }
 
-/** 开局时提交给结算器的整条消息，规则只带这一局用得上的部分。 */
-export function openingMessage(sheet: OpeningSheet): string {
+/** 开局那一轮随请求交给结算器的规则与材料，只带这一局用得上的部分；含剧透，不落进历史。 */
+export function openingRules(sheet: OpeningSheet): string {
   const recipe = sheet.role.kind === "servant" ? "servant" : "human";
-  const rules = [
-    readPromptFile("skills/start-game/SKILL.md").trim(),
-    readPromptFile(`skills/start-game/${recipe}.md`).trim(),
+  return [
+    readPromptFile("prompts/opening/rules.md").trim(),
+    readPromptFile(`prompts/opening/${recipe}.md`).trim(),
     worldlineNotes(sheet),
     openingBriefing(sheet),
-  ].filter((text) => text !== "");
-  return expandSkillInvocation(openingInvocation(sheet), rules.join("\n\n"));
+  ]
+    .filter((text) => text !== "")
+    .join("\n\n");
 }
 
 function worldlineNotes({ presetId }: OpeningSheet): string {

@@ -11,13 +11,15 @@ import { join } from "node:path";
 import { concealedIdentityNames } from "../engine/core/secrets/secret-facts.ts";
 import { parseStateSchema } from "../engine/core/state/state-schema.ts";
 import { type PlayerTurn, readBranch, readTurns } from "./branch.ts";
-import { GameDoc, GameStateDoc, ProseDigestDoc } from "./documents.ts";
+import { GameDoc, GameStateDoc, OpeningSheetDoc, ProseDigestDoc } from "./documents.ts";
 
 export const DEFAULT_GAMES_DIRECTORY = join(import.meta.dirname, "..", "games");
 
 export interface SaveContents {
   /** 当前分支，按时间顺序。 */
   turns: PlayerTurn[];
+  /** 第一次输入是开局表，不是玩家的行动。 */
+  openedFromSheet: boolean;
   audit: AuditInput;
   digests: ReadonlyMap<string, string>;
   /** 每个已结算回合结束时的 Game State，按回合记录的 id 索引；未经校验。 */
@@ -52,8 +54,10 @@ export async function readSave(path: string): Promise<SaveContents> {
       }),
     );
     const digests = await harness.snapshot(ProseDigestDoc, context);
+    const opening = await harness.snapshot(OpeningSheetDoc, conversation.id, context);
     return {
       turns,
+      openedFromSheet: (opening?.sheet ?? null) !== null,
       audit: {
         turns: turns.map((turn, index) => auditTurn(turn, index + 1, states[index])),
         secrets: states.at(-1)?.["secrets"],

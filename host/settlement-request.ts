@@ -1,5 +1,6 @@
 import type { AssistantMessageEventStream, Message, Model, Models } from "@earendil-works/pi-ai";
 
+import type { OpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import type { StateSlot } from "../engine/core/state/state-store.ts";
 
 import { runWithStateSlot } from "../engine/core/state/state-store.ts";
@@ -9,15 +10,12 @@ import {
   injectSettlementContext,
   isCompleteSettlementRequest,
 } from "../engine/prompt-assembly/injection.ts";
+import { openingRules } from "../engine/prompt-assembly/opening-request.ts";
 import {
   buildSettlementHistory,
   type PastTurn,
 } from "../engine/prompt-assembly/settlement-history.ts";
 import { isSettlementReminder } from "../engine/prompt-assembly/settlement-reminder.ts";
-import {
-  formatCompletedSkillInvocation,
-  parseSkillInvocation,
-} from "../engine/prompt-assembly/skill-invocation.ts";
 import { stripLeakedSettlementProse } from "../engine/render/settlement-prose-firewall.ts";
 import { deliveredNarrativeTurns } from "../engine/session-chronology/session-chronology.ts";
 import { type PlayerTurn, settledTurns } from "./branch.ts";
@@ -30,6 +28,8 @@ export interface SettlementRequestInput {
   model: Model<string>;
   slot: StateSlot;
   hasInitializedState: boolean;
+  /** 这条分支定稿的开局表；不是从表单开局时缺省。 */
+  openingSheet: OpeningSheet | undefined;
   historyBudgetChars: number;
 }
 
@@ -42,10 +42,7 @@ export function buildSettlementRequest(input: SettlementRequestInput): Message[]
     (message) => message.role === "user" && !isSettlementReminder(message),
   );
   const previous = input.turns.slice(0, -1);
-  const history = buildSettlementHistory(
-    pastTurns(previous, input.hasInitializedState),
-    input.historyBudgetChars,
-  );
+  const history = buildSettlementHistory(previous.map(pastTurn), input.historyBudgetChars);
   const messages: Message[] = [
     // 工具表可能在会话中途变更，所以保留全部 system 声明而不只是第一条。
     ...input.messages.slice(0, currentStart).filter((message) => message.role === "system"),
@@ -59,24 +56,26 @@ export function buildSettlementRequest(input: SettlementRequestInput): Message[]
       hasInitializedState: input.hasInitializedState,
       lastRenderedProse: deliveredNarrativeTurns(settledTurns(previous)).at(-1)?.prose,
       foldedHistory: history.summary,
+      openingRules: pendingOpeningRules(input),
     }),
   );
   dumpPassA(buildSettlementSystemPrompt(), injected);
   return injected;
 }
 
-function pastTurns(turns: readonly PlayerTurn[], hasInitializedState: boolean): PastTurn[] {
-  return turns.map((turn) => {
-    const skill = parseSkillInvocation(turn.inputText);
-    return {
-      // 开局还没落地时，开局规则全文必须继续可见。
-      inputText:
-        skill === undefined || !hasInitializedState
-          ? turn.inputText
-          : formatCompletedSkillInvocation(skill),
-      ...(turn.settlement === undefined ? {} : { settled: turn.settlement.turn }),
-    };
-  });
+function pastTurn(turn: PlayerTurn): PastTurn {
+  return {
+    inputText: turn.playerInput,
+    ...(turn.settlement === undefined ? {} : { settled: turn.settlement.turn }),
+  };
+}
+
+/** 开局规则只在第一轮有用；第一轮没能建好 state 时，要一直带到建好为止。 */
+function pendingOpeningRules(input: SettlementRequestInput): string | undefined {
+  const pending = input.turns.length === 1 || !input.hasInitializedState;
+  return input.openingSheet === undefined || !pending
+    ? undefined
+    : openingRules(input.openingSheet);
 }
 
 /**

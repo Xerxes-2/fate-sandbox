@@ -8,10 +8,6 @@ import type { ProseDelivery } from "./prose-delivery.ts";
 import { UserEntry } from "@earendil-works/pi-durable";
 
 import { isSettlementReminder } from "../engine/prompt-assembly/settlement-reminder.ts";
-import {
-  formatSkillPlayerInput,
-  parseSkillInvocation,
-} from "../engine/prompt-assembly/skill-invocation.ts";
 import { parseDirectionPacket } from "../engine/render/packet-schema.ts";
 import { settledTurn, type SettledTurn } from "../engine/session-chronology/session-chronology.ts";
 import { ProseEntry, TurnEntry } from "./documents.ts";
@@ -51,9 +47,6 @@ export interface Settlement {
 export interface PlayerTurn {
   inputId: EntryId;
   content: UserMessage["content"];
-  /** 提交给结算器的原文；技能调用在这里是规则全文。 */
-  inputText: string;
-  /** 玩家可见形式。 */
   playerInput: string;
   settlement?: Settlement;
   delivery?: ProseDelivery;
@@ -69,13 +62,10 @@ export function readTurns(entries: readonly EntryRecord[]): PlayerTurn[] {
   for (const entry of entries) {
     const message = entry.model?.[0];
     if (UserEntry.is(entry) && message?.role === "user" && !isSettlementReminder(message)) {
-      const inputText = userText(message.content);
-      const invocation = parseSkillInvocation(inputText);
       const turn: PlayerTurn = {
         inputId: entry.id,
         content: message.content,
-        inputText,
-        playerInput: invocation === undefined ? inputText : formatSkillPlayerInput(invocation),
+        playerInput: userText(message.content),
         entries: [entry],
       };
       turns.push(turn);

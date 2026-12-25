@@ -26,14 +26,19 @@ async function main(): Promise<void> {
   const files = args.filter((arg) => !arg.startsWith("--"));
   const savePaths = files.length > 0 ? files : [await newestSave()];
   const saves = await Promise.all(
-    savePaths.map(async (path) => ({ path, turns: (await readSave(path)).turns })),
+    savePaths.map(async (path) => ({ path, save: await readSave(path) })),
   );
 
   mkdirSync(OUTPUT_DIR, { recursive: true });
 
-  for (const { path, turns } of saves) {
+  for (const { path, save } of saves) {
     const title = basename(path, ".sqlite");
-    const book = buildBook(turns, { title, format, includePlayer });
+    const book = buildBook(save.turns, {
+      title,
+      format,
+      includePlayer,
+      openedFromSheet: save.openedFromSheet,
+    });
     if (book === undefined) {
       console.log(`⚠ ${path}: 没有找到正文，跳过。`);
       continue;

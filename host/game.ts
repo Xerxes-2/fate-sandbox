@@ -29,7 +29,7 @@ import {
 
 import { type OpeningDraft, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import { beginTurnTrace } from "../engine/debug/api-trace.ts";
-import { openingMessage } from "../engine/prompt-assembly/opening-request.ts";
+import { openingInput } from "../engine/prompt-assembly/opening-request.ts";
 import { type BookOptions, buildBook } from "./book.ts";
 import { readBranch, readTurns } from "./branch.ts";
 import {
@@ -260,11 +260,16 @@ export class Game {
 
   /** 当前分支的成书文本；只含玩家已经读到的正文和自己的输入。 */
   async book(
-    options: Omit<BookOptions, "title">,
+    options: Omit<BookOptions, "title" | "openedFromSheet">,
     context: Context = BACKGROUND_CONTEXT,
   ): Promise<string> {
     const turns = readTurns(await readBranch(this.#active, context));
-    const book = buildBook(turns, { ...options, title: this.#title });
+    const opening = await this.#harness.snapshot(OpeningSheetDoc, this.#active.id, context);
+    const book = buildBook(turns, {
+      ...options,
+      title: this.#title,
+      openedFromSheet: (opening?.sheet ?? null) !== null,
+    });
     if (book === undefined) {
       throw new GameActionError("当前分支还没有正文可以导出。");
     }
@@ -327,7 +332,7 @@ export class Game {
       const final = await this.#desk.draft(context);
       const sheet = playerFacing(() => sealOpeningSheet(final));
       await this.#sealSheet(toJsonObject(final), context);
-      await this.#send(openingMessage(sheet), context);
+      await this.#send(openingInput(sheet), context);
     });
   }
 

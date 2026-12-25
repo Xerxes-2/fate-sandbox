@@ -7,16 +7,9 @@ import {
   parseOpeningDraft,
   sealOpeningSheet,
 } from "../core/campaign/opening-sheet.ts";
-import {
-  openingBriefing,
-  openingInvocation,
-  openingMessage,
-  openingOptions,
-} from "./opening-request.ts";
-import { parseSkillInvocation } from "./skill-invocation.ts";
+import { openingBriefing, openingInput, openingOptions, openingRules } from "./opening-request.ts";
 
 const seal = (draft: object): OpeningSheet => sealOpeningSheet(parseOpeningDraft(draft));
-const visible = (sheet: OpeningSheet): string => openingInvocation(sheet).argumentsText ?? "";
 
 void test("each worldline offers only the roles that exist in it", () => {
   const { presets } = openingOptions();
@@ -32,7 +25,7 @@ void test("each worldline offers only the roles that exist in it", () => {
 });
 
 void test("role labels tell the GM which kind to initialize", () => {
-  // 技能说明只教 GM 认「从者」和「御主」这两个词。
+  // 开局规则只教 GM 认「从者」和「御主」这两个词。
   for (const { id, roles } of openingOptions().presets) {
     assert.equal(new Set(roles.map((role) => role.id)).size, roles.length, id);
     for (const { kind, label } of roles) {
@@ -49,11 +42,8 @@ void test("every field set is placed in exactly one section", () => {
   assert.ok(Object.values(roleSets).every((sets) => sets.every((id) => placed.includes(id))));
 });
 
-void test("only what the player wrote is put into the invocation", () => {
-  assert.deepEqual(openingInvocation(seal({})), {
-    name: "start-game",
-    argumentsText: "世界线：Fate/stay night（fsn_2004_fuyuki）\n身份：本地人",
-  });
+void test("only what the player wrote is put into the input", () => {
+  assert.equal(openingInput(seal({})), "世界线：Fate/stay night（fsn_2004_fuyuki）\n身份：本地人");
   assert.equal(openingBriefing(seal({})), "");
   const sheet = seal({
     presetId: "apocrypha_2004_trifas",
@@ -67,7 +57,7 @@ void test("only what the player wrote is put into the invocation", () => {
     },
   });
   assert.equal(
-    visible(sheet),
+    openingInput(sheet),
     [
       "世界线：Fate/Apocrypha（apocrypha_2004_trifas）",
       "身份：魔术师",
@@ -111,7 +101,7 @@ void test("what nobody in the story knows goes to the GM and not into the visibl
     "宝具「直死之魔眼」；等级：EX；效果：看见死线",
     "人物「间桐慎二」；与主角的关系：御主；想要什么：赢过凛；开场在场",
   ]) {
-    assert.ok(!visible(sheet).includes(text), text);
+    assert.ok(!openingInput(sheet).includes(text), text);
     assert.ok(briefing.includes(text), text);
   }
 });
@@ -121,24 +111,21 @@ void test("the canon character reaches only the GM", () => {
     roleId: "servant",
     sets: { canon: { person: "第五次的 Archer" }, servant: { trueName: "两仪式" } },
   });
-  const invocation = openingInvocation(sheet);
-  assert.doesNotMatch(visible(sheet), /Archer/u);
-  assert.match(visible(sheet), /性别：男/u);
-  assert.doesNotMatch(visible(sheet), /英灵卫宫/u);
+  assert.doesNotMatch(openingInput(sheet), /Archer/u);
+  assert.match(openingInput(sheet), /性别：男/u);
+  assert.doesNotMatch(openingInput(sheet), /英灵卫宫/u);
 
-  const message = openingMessage(sheet);
-  assert.match(message, /真名：.*英灵卫宫/u);
+  assert.match(openingRules(sheet), /真名：.*英灵卫宫/u);
   assert.doesNotMatch(openingBriefing(sheet), /两仪式/u);
-  assert.deepEqual(parseSkillInvocation(message), invocation);
 });
 
-void test("the opening message carries only the rules this game needs", () => {
-  const seraph = openingMessage(seal({ presetId: "extra_2032_seraph", roleId: "servant" }));
+void test("the opening rules carry only the rules this game needs", () => {
+  const seraph = openingRules(seal({ presetId: "extra_2032_seraph", roleId: "servant" }));
   assert.match(seraph, /主角的初始化：从者/u);
   assert.match(seraph, /月之圣杯战争预选/u);
   assert.doesNotMatch(seraph, /主角的初始化：人类|八骑体制|大圣杯迷宫/u);
 
-  const fuyuki = openingMessage(seal({}));
+  const fuyuki = openingRules(seal({}));
   assert.match(fuyuki, /主角的初始化：人类/u);
   assert.doesNotMatch(fuyuki, /主角的初始化：从者|本世界线的注意事项\n/u);
 });
@@ -154,7 +141,7 @@ void test("a character outside the vetted list asks the GM to research the ties"
     roleId: "servant",
     sets: { canon: { person: "吉尔伽美什" } },
   });
-  assert.doesNotMatch(visible(sheet), /吉尔伽美什/u);
+  assert.doesNotMatch(openingInput(sheet), /吉尔伽美什/u);
   const briefing = openingBriefing(sheet);
   assert.match(briefing, /真名：吉尔伽美什/u);
   assert.match(briefing, /`lookup` 查吉尔伽美什/u);

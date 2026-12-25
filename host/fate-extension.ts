@@ -3,6 +3,7 @@ import type { JsonValue } from "@earendil-works/chord/json";
 import type { Models } from "@earendil-works/pi-ai";
 import type {
   ConversationId,
+  DocumentReader,
   EntryId,
   Extension,
   ToolExecutionApi,
@@ -26,7 +27,11 @@ import {
   section,
 } from "@earendil-works/pi-durable";
 
-import { parseOpeningDraft } from "../engine/core/campaign/opening-sheet.ts";
+import {
+  type OpeningDraft,
+  parseOpeningDraft,
+  sealOpeningSheet,
+} from "../engine/core/campaign/opening-sheet.ts";
 import { runWithStateSlot } from "../engine/core/state/state-store.ts";
 import { buildSettlementSystemPrompt } from "../engine/prompt-assembly/injection.ts";
 import {
@@ -102,15 +107,12 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     api: ToolExecutionApi,
     context: Context,
   ): Promise<ToolResult> => {
-    const opening = await api.snapshot(OpeningSheetDoc, api.conversationId, context);
+    const openingDraft = await readOpeningDraft(api, api.conversationId, context);
     return definition.execute(args, {
       signal: context.abortSignal ?? new AbortController().signal,
       backstage: createBackstageDirector(directorTask, api, context),
       wiki: host.wiki,
-      openingDraft:
-        opening === undefined || opening.sheet === null
-          ? undefined
-          : parseOpeningDraft(opening.sheet),
+      openingDraft,
       deliveredTurns: async () =>
         api.commit(
           async (tx) =>
@@ -137,12 +139,14 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
           const agent = await api.agent(context);
           const model = requireModel(host.models, agent.model);
           const doc = await api.snapshot(GameStateDoc, api.conversationId, context);
+          const opening = await readOpeningDraft(api, api.conversationId, context);
           return {
             messages: buildSettlementRequest({
               messages,
               turns: readTurns(await readBranch(api, context)),
               model,
               slot: await slots.open(api, api.conversationId, context),
+              openingSheet: opening === undefined ? undefined : sealOpeningSheet(opening),
               hasInitializedState: (doc?.state ?? null) !== null,
               historyBudgetChars: Math.min(
                 MAX_HISTORY_CHARS,
@@ -164,6 +168,16 @@ export function createFateExtension(host: FateExtensionHost): FateExtension {
     ],
   });
   return { extension, slots, renderTask };
+}
+
+/** 玩家点「开始」时定稿的开局表。 */
+async function readOpeningDraft(
+  reader: DocumentReader,
+  conversationId: ConversationId,
+  context: Context,
+): Promise<OpeningDraft | undefined> {
+  const sheet = (await reader.snapshot(OpeningSheetDoc, conversationId, context))?.sheet ?? null;
+  return sheet === null ? undefined : parseOpeningDraft(sheet);
 }
 
 type BoundExecute = (args: unknown, api: ToolExecutionApi, context: Context) => Promise<ToolResult>;

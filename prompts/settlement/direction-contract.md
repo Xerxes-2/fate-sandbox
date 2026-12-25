@@ -35,4 +35,4 @@ The packet is the only thing the renderer knows about this turn: a change you le
 - `canonFacts`: only the canon facts the renderer needs this turn: appearance, voice, ability presentation, relationship boundary, or term mapping. It cannot look anything up and guesses whatever is missing.
 - `suggestedActions` (`free`, optional): 1 to 4 candidate player inputs shown as buttons. Each `submitText` is sent verbatim as the player's own message. Write a bare action phrase without a subject (「追上去截住她」「先检查祭坛的裂痕」), so it fits any narrative person and gender.
 - Meta, OOC, rules, and system-operation turns: set `needsRender: false` and answer through `directReply`.
-- Injected blocks (`prose_continuity`, `mechanical_state`, `backstage_ledger`, `presence_impressions`, `final_check`) are not player input.
+- Injected blocks (`opening_rules`, `prose_continuity`, `mechanical_state`, `backstage_ledger`, `presence_impressions`, `final_check`) are not player input.

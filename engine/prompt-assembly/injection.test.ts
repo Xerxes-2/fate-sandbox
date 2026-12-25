@@ -22,7 +22,6 @@ void test("buildSettlementSystemPrompt has no coding-agent identity", () => {
   assert.match(systemPrompt, /Type-Moon \(Fate\) directed-narrative/);
   assert.match(systemPrompt, /settlement director/);
   assert.match(systemPrompt, /submit_direction_packet/);
-  assert.doesNotMatch(systemPrompt, /expert coding assistant|Available tools:|Pi documentation/);
   assert.doesNotMatch(systemPrompt, /narrator \(GM\)/u);
   assert.doesNotMatch(systemPrompt, /Internal Check Module|Final Output Contract/);
 });

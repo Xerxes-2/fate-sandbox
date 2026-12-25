@@ -1,7 +1,5 @@
 import type { PlayerTurn } from "./branch.ts";
 
-import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
-
 export type BookFormat = "md" | "html";
 
 export interface BookOptions {
@@ -9,11 +7,13 @@ export interface BookOptions {
   format: BookFormat;
   /** 是否收入玩家输入。 */
   includePlayer: boolean;
+  /** 第一次输入是开局表，不属于故事。 */
+  openedFromSheet: boolean;
 }
 
 /** 把一条分支拼成连续叙事；还没有正文时返回 undefined。 */
 export function buildBook(turns: readonly PlayerTurn[], options: BookOptions): string | undefined {
-  const segments = extractBookSegments(turns, options.includePlayer);
+  const segments = extractBookSegments(turns, options);
   if (!segments.some((segment) => segment.kind === "prose")) {
     return undefined;
   }
@@ -27,10 +27,12 @@ interface BookSegment {
   text: string;
 }
 
-function extractBookSegments(turns: readonly PlayerTurn[], includePlayer: boolean): BookSegment[] {
-  return turns.flatMap(({ playerInput, inputText, delivery }): BookSegment[] => {
-    // 技能调用是给 GM 的流程指令，不属于故事。
-    const isStoryInput = includePlayer && parseSkillInvocation(inputText) === undefined;
+function extractBookSegments(
+  turns: readonly PlayerTurn[],
+  { includePlayer, openedFromSheet }: BookOptions,
+): BookSegment[] {
+  return turns.flatMap(({ playerInput, delivery }, index): BookSegment[] => {
+    const isStoryInput = includePlayer && !(openedFromSheet && index === 0);
     return [
       ...(isStoryInput ? [{ kind: "player" as const, text: playerInput.trim() }] : []),
       ...(delivery === undefined ? [] : [{ kind: "prose" as const, text: delivery.text.trim() }]),

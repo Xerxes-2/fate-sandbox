@@ -10,7 +10,6 @@ type GameContent = Omit<GameView, "status" | "opening">;
 type BranchView = GameContent["branches"][number];
 type SaveSummary = LobbyView["games"][number];
 
-const START_COMMAND = /^\/skill:start-game\s+/u;
 const KEEPALIVE_MAX_BYTES = 60 * 1024;
 const BRANCH_LABELS = { opening: "开局", rewind: "回退", reroll: "重写" } as const;
 const BRANCH_TAB = "branches";
@@ -556,7 +555,7 @@ function renderTurns(turns: readonly TurnView[]): void {
 
 function turnElement(turn: TurnView, isLast: boolean): HTMLElement {
   const article = node("article");
-  const player = node("p", turn.playerInput.replace(START_COMMAND, ""));
+  const player = node("p", turn.playerInput);
   player.className = "player";
   article.append(player);
   if (turn.delivery === null) {
@@ -755,7 +754,7 @@ function branchName(branch: BranchView): string {
   if (branch.turnCount === 0) {
     return "还没有行动";
   }
-  return `第 ${branch.turnCount} 轮：${branch.lastInput.replace(START_COMMAND, "")}`;
+  return `第 ${branch.turnCount} 轮：${branch.lastInput}`;
 }
 
 function closeBranchForm(): void {

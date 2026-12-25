@@ -13,7 +13,6 @@
     "engine/",
     "host/",
     "web/",
-    "skills/",
     "tools/",
     "start.sh",
     "scripts/package-release.sh",

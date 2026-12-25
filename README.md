@@ -51,7 +51,6 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm test
 | `prompts/render/`         | Rendering protocol, prose rules, and output contract                                           |
 | `host/`                   | Durable saves and branches, render task, background workers, model access, and the HTTP server |
 | `web/`                    | Browser UI                                                                                     |
-| `skills/start-game/`      | New-game and character-creation state machine                                                  |
 | `world-data/`             | Campaign presets and canonical TYPE-MOON fact skeletons                                        |
 | `docs/adr/`               | Architecture decisions for state separation, two-pass rendering, ledgers, and the durable host |
 

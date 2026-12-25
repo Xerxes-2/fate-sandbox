@@ -23,6 +23,8 @@ export interface SettlementPromptContext {
   lastRenderedProse?: string;
   /** 被折叠旧回合的事件索引，见 settlement-history.ts。 */
   foldedHistory?: string;
+  /** 开局那一轮的规则与材料，见 opening-request.ts。 */
+  openingRules?: string;
 }
 
 /** 一段固定规则：在 prompt 里以 `header` 为标签包起来。 */
@@ -81,7 +83,12 @@ export function injectSettlementContext<TMessage>(
   return [
     ...head,
     ...(context.foldedHistory === undefined ? [] : [buildTextMessage(context.foldedHistory)]),
-    ...insertProseContinuityBeforeLastUserMessage(conversation, context.lastRenderedProse),
+    ...insertBeforeLastUserMessage(conversation, [
+      ...(context.openingRules === undefined
+        ? []
+        : [buildInjectedUserMessage("opening_rules", context.openingRules)]),
+      ...buildProseContinuity(context.lastRenderedProse),
+    ]),
     ...(context.hasInitializedState ? buildStateMessages() : []),
     buildFinalCheckMessage(),
   ];
@@ -119,32 +126,23 @@ function buildFinalCheckMessage(): TextMessage {
   );
 }
 
-/**
- * 渲染器（Pass B）最终正文回写：上一轮渲染器产出的叙事作为物理连续性锚
- * 注入结算器上下文。解决的问题：direction packet 只声明意图（"offer to carry"），
- * 渲染器可能将其渲染为已完成动作（"已经抱起来了"），但下一轮结算器
- * 看不到渲染结果，导致物理状态（空间位置、身体接触、队形）跨轮断裂。
- */
-function insertProseContinuityBeforeLastUserMessage<TMessage>(
+function insertBeforeLastUserMessage<TMessage>(
   messages: ReadonlyArray<TMessage>,
-  lastRenderedProse: string | undefined,
+  inserted: readonly TextMessage[],
 ): Array<TMessage | TextMessage> {
-  const continuity = buildProseContinuityMessage(lastRenderedProse);
-  if (continuity === undefined) {
-    return [...messages];
-  }
   const lastUserIndex = findLastUserMessageIndex(messages);
-  if (lastUserIndex === -1) {
-    return [...messages];
-  }
-  return [...messages.slice(0, lastUserIndex), continuity, ...messages.slice(lastUserIndex)];
+  return lastUserIndex === -1
+    ? [...messages]
+    : [...messages.slice(0, lastUserIndex), ...inserted, ...messages.slice(lastUserIndex)];
 }
 
-function buildProseContinuityMessage(
-  lastRenderedProse: string | undefined,
-): TextMessage | undefined {
+/**
+ * 上一轮正文是物理连续性锚：packet 只写意图（“想帮忙拿”），渲染器可能写成已完成的动作
+ * （“已经抱起来了”）。结算器看不到正文的话，位置、接触和队形会跨轮断裂。
+ */
+function buildProseContinuity(lastRenderedProse: string | undefined): TextMessage[] {
   if (lastRenderedProse === undefined || lastRenderedProse.length === 0) {
-    return undefined;
+    return [];
   }
   const body = [
     "只读连续性上下文：本块不是本轮玩家输入，不得回应、确认或据此设置 needsRender=false。",
@@ -153,7 +151,7 @@ function buildProseContinuityMessage(
     "",
     lastRenderedProse,
   ].join("\n");
-  return buildInjectedUserMessage("prose_continuity", body);
+  return [buildInjectedUserMessage("prose_continuity", body)];
 }
 
 function findLastUserMessageIndex(messages: ReadonlyArray<unknown>): number {
