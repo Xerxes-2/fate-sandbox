@@ -33,6 +33,7 @@ export const SCENE_EVENT_KINDS = [
   "clear-threat",
   "begin-beat",
   "complete-beat",
+  "pass-lead",
 ] as const;
 const SCENE_EVENT_KIND_SCHEMA = stringEnumSchema(SCENE_EVENT_KINDS);
 
@@ -117,6 +118,13 @@ export const CLEAR_THREAT_EVENT_SCHEMA = Type.Object({
   reason: Type.String({ minLength: 1 }),
 });
 
+/** 眼前的事改由另一个在场的人拍板。 */
+export const PASS_LEAD_EVENT_SCHEMA = Type.Object({
+  kind: Type.Literal("pass-lead"),
+  leadActorId: Type.String({ minLength: 1 }),
+  reason: Type.String({ minLength: 1 }),
+});
+
 export const SCENE_EVENT_SCHEMA = Type.Union([
   SET_LOCATION_EVENT_SCHEMA,
   SET_SITUATION_EVENT_SCHEMA,
@@ -126,6 +134,7 @@ export const SCENE_EVENT_SCHEMA = Type.Union([
   CLEAR_THREAT_EVENT_SCHEMA,
   BEGIN_BEAT_EVENT_SCHEMA,
   COMPLETE_BEAT_EVENT_SCHEMA,
+  PASS_LEAD_EVENT_SCHEMA,
 ]);
 
 export type SceneEvent = Static<typeof SCENE_EVENT_SCHEMA>;
@@ -139,6 +148,7 @@ const ADD_THREAT_EVENT_VALIDATOR = Compile(ADD_THREAT_EVENT_SCHEMA);
 const CLEAR_THREAT_EVENT_VALIDATOR = Compile(CLEAR_THREAT_EVENT_SCHEMA);
 const BEGIN_BEAT_EVENT_VALIDATOR = Compile(BEGIN_BEAT_EVENT_SCHEMA);
 const COMPLETE_BEAT_EVENT_VALIDATOR = Compile(COMPLETE_BEAT_EVENT_SCHEMA);
+const PASS_LEAD_EVENT_VALIDATOR = Compile(PASS_LEAD_EVENT_SCHEMA);
 
 // 注意：Compile 必须在独立常量上调用，不能内联在带 satisfies 的对象字面量里——
 // 上下文类型会干扰泛型推导，把 Validator 退化成 unknown。
@@ -151,6 +161,7 @@ const SCENE_EVENT_VARIANT_VALIDATORS = {
   "clear-threat": CLEAR_THREAT_EVENT_VALIDATOR,
   "begin-beat": BEGIN_BEAT_EVENT_VALIDATOR,
   "complete-beat": COMPLETE_BEAT_EVENT_VALIDATOR,
+  "pass-lead": PASS_LEAD_EVENT_VALIDATOR,
 } satisfies Record<SceneEvent["kind"], TypeBoxValidator<SceneEvent>>;
 
 export function parseSceneEvent(value: unknown, fieldName: string): SceneEvent {
@@ -188,6 +199,10 @@ export const SCENE_STATE_SCHEMA = Type.Object({
   situation: SITUATION_KIND_SCHEMA,
   storyWindow: nullable(STORY_WINDOW_STATE_SCHEMA),
   presentActorIds: NON_EMPTY_STRING_ARRAY_SCHEMA,
+  /** 临时接手牵头的人；null 表示按身份的默认，见 scene-lead.ts。 */
+  lead: nullable(
+    Type.Object({ actorId: NON_EMPTY_STRING_SCHEMA, reason: NON_EMPTY_STRING_SCHEMA }),
+  ),
   objectives: Type.Array(SCENE_OBJECTIVE_SCHEMA),
   threats: Type.Array(SCENE_THREAT_SCHEMA),
   lastResolvedAt: ISO_INSTANT_SCHEMA,

@@ -14,6 +14,7 @@ import { scenePresenceWithProtagonist } from "../actor/actor-presence.ts";
 import { settleOldestObligation } from "../turn/obligations.ts";
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
+import { passSceneLead, setPresentActors } from "./scene-lead.ts";
 
 export type { SceneEvent } from "./scene-schema.ts";
 
@@ -87,7 +88,7 @@ function beginSceneBeatOnDraft(
   }
   if (input.presentActorIds !== undefined) {
     assertActorsExist(draft.public.actors, input.presentActorIds, "presentActorIds");
-    draft.public.scene.presentActorIds = scenePresenceWithProtagonist(draft, input.presentActorIds);
+    setPresentActors(draft, scenePresenceWithProtagonist(draft, input.presentActorIds));
   }
   if (input.allyActorIds !== undefined) {
     assertActorsExist(draft.public.actors, input.allyActorIds, "allyActorIds");
@@ -204,6 +205,8 @@ function applySceneEvent(draft: State, event: SceneEvent): SceneEventResult {
       return beginBeat(draft, event);
     case "complete-beat":
       return completeBeat(draft, event);
+    case "pass-lead":
+      return { message: passSceneLead(draft, event) };
     default:
       throw new Error("unreachable scene event kind");
   }

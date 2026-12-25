@@ -159,6 +159,13 @@ type SceneResult =
 
 如果 JSONL 显示 accepted tool call 大量没有推进时间，说明当前工具契约仍有可绕过时间约束的路径；删契约，不要写提示。
 
+### 牵头人：眼前的事由谁拍板
+
+- 每个场景有一个牵头人，规则只在 `engine/core/scene/scene-lead.ts`：默认由身份推出（主角是从者、契约还在、御主在场 → 御主；其余 → 主角），临时换手记在 `scene.lead`，用 `pass-lead` 事件。
+- NPC 牵头时，packet 必须有此人的 `leadDecision` 和 `move`，不能停在等主角发话上；主角牵头时不得有 `leadDecision`。校验在 `engine/render/packet-validation.ts`。
+- 不给某种身份单写“谁主动”的规则；新身份只改默认由谁牵头。
+- 改在场名单一律走 `setPresentActors`，否则离场的人会继续牵头。
+
 ### Public / secrets / player knowledge 分层
 
 “玩家知道”不是 public state visibility。

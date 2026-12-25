@@ -29,6 +29,9 @@ export function* packetStrings(packet: DirectionPacket): Generator<[path: string
   }
   yield ["playerAction", packet.playerAction];
   yield ["endWindow", packet.endWindow];
+  if (packet.leadDecision !== undefined) {
+    yield ["leadDecision.decision", packet.leadDecision.decision];
+  }
   for (const [i, text] of packet.resolvedChanges.entries()) {
     yield [`resolvedChanges[${i}]`, text];
   }

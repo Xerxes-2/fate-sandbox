@@ -8,6 +8,7 @@ import type {
   ServantInput,
 } from "./actor-schema.ts";
 
+import { setPresentActors } from "../scene/scene-lead.ts";
 import { deleteSecretActorState } from "../secrets/secret-actor-state.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 import { scenePresenceWithProtagonist } from "./actor-presence.ts";
@@ -27,7 +28,7 @@ export function setScenePresence(draft: State, input: ScenePresenceInput): Scene
   assertNonEmptyString(input.reason, "reason");
   assertKnownActors(draft.public.actors, input.presentActorIds, "presentActorIds");
   assertKnownActors(draft.public.actors, input.allyActorIds, "allyActorIds");
-  draft.public.scene.presentActorIds = scenePresenceWithProtagonist(draft, input.presentActorIds);
+  setPresentActors(draft, scenePresenceWithProtagonist(draft, input.presentActorIds));
   draft.public.allyActorIds = uniqueActorIds(input.allyActorIds);
   return { message: "场景在场 actor 已更新。" };
 }
@@ -237,8 +238,9 @@ export function removeActorEverywhere(draft: State, actorId: ActorId): void {
   delete draft.public.actors[actorId];
   delete draft.public.actorImpressions[actorId];
   deleteSecretActorState(draft.secrets, actorId);
-  draft.public.scene.presentActorIds = draft.public.scene.presentActorIds.filter(
-    (presentActorId) => presentActorId !== actorId,
+  setPresentActors(
+    draft,
+    draft.public.scene.presentActorIds.filter((presentActorId) => presentActorId !== actorId),
   );
   draft.public.allyActorIds = draft.public.allyActorIds.filter(
     (allyActorId) => allyActorId !== actorId,

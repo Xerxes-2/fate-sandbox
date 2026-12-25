@@ -12,17 +12,32 @@ import { assignJson, toJsonObject } from "./json.ts";
 /** 攒够这么多增量就存一份完整快照，避免打开存档时重放过长的链。 */
 const DELTAS_PER_CHECKPOINT = 50;
 
+type JsonObjectWithScene = JsonObject & { public: JsonObject & { scene: JsonObject } };
+
 /**
  * 每条分支的 Game State。rewindable + asOf：从任一条目分叉，新分支拿到的就是
  * 那一刻的状态，两条分支此后互不影响。`state: null` 表示尚未开局。
  */
 export const GameStateDoc = defineDoc<{ state: JsonObject | null }>({
   kind: "fate.game-state",
-  version: 1,
+  version: 2,
   scope: "conversation",
   history: "rewindable",
   fork: "asOf",
   initial: () => ({ state: null }),
+  migrate: (value) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 只有 v1 会走到这里，形状由当时的定义保证。
+    const { state } = value as { state: JsonObjectWithScene | null };
+    return {
+      state:
+        state === null
+          ? null
+          : {
+              ...state,
+              public: { ...state.public, scene: { ...state.public.scene, lead: null } },
+            },
+    };
+  },
   checkpointWhen: (_value, _ops, info) => info.deltasSinceBase >= DELTAS_PER_CHECKPOINT,
 });
 

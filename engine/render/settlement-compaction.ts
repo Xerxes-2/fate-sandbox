@@ -94,6 +94,10 @@ function formatTurnDetails(packet: RenderDirectionPacket, prose: string | undefi
   const details: string[] = [
     `  ⌛ 收尾窗口：${excerpt(packet.endWindow, END_WINDOW_EXCERPT_CHARS)}`,
   ];
+  if (packet.leadDecision !== undefined) {
+    const { actorId, decision } = packet.leadDecision;
+    details.push(`  ⚑ ${actorId} 决定：${excerpt(decision, NPC_BEAT_EXCERPT_CHARS)}`);
+  }
   for (const stance of packet.npcStances) {
     details.push(`  ☰ ${stance.actorId}：${excerpt(stance.move, NPC_BEAT_EXCERPT_CHARS)}`);
   }

@@ -324,6 +324,19 @@ export const FIELD_SETS = {
       keep: true,
       options: { contracted: "有御主", masterless: "没有御主" },
     },
+    masterStyle: {
+      type: "choice",
+      label: "御主的作风",
+      audience: "gm",
+      keep: true,
+      options: {
+        commands: "说一不二",
+        consults: "会听意见，但自己拿主意",
+        relies: "常让从者拿主意",
+        distant: "不太管从者",
+      },
+      hint: "在场时由御主决定去哪、打谁、和谁结盟；怎么打、听不听从由你决定。",
+    },
     masterNotes: {
       type: "text",
       long: true,

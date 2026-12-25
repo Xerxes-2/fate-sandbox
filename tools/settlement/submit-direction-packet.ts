@@ -131,6 +131,17 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
         },
       ),
     ),
+    leadDecision: Type.Optional(
+      Type.Object(
+        {
+          actorId: Type.String({ description: "牵头人的 actor id，照抄 GM 简报" }),
+          decision: Type.String({
+            description: "此人定下并且主角看得到、听得到的决定，写成陈述句，不能是问句",
+          }),
+        },
+        { description: "binding：GM 简报写明由 NPC 牵头时必填；由主角牵头时省略" },
+      ),
+    ),
     sensoryAnchors: Type.Optional(
       Type.Array(Type.String(), { description: "free：3-5 条建议落点意象，渲染器可取舍" }),
     ),

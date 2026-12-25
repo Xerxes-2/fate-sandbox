@@ -317,6 +317,10 @@ function assertSceneActorReferences(state: State, actors: ActorRegistry): void {
   if (!state.public.scene.presentActorIds.includes(state.public.protagonistActorId)) {
     throw new Error("scene.presentActorIds 必须包含主角。");
   }
+  const lead = state.public.scene.lead?.actorId;
+  if (lead !== undefined && !state.public.scene.presentActorIds.includes(lead)) {
+    throw new Error(`scene.lead 必须在场: ${lead}。`);
+  }
 }
 
 function assertTrackedItemInvariants(state: State, actors: ActorRegistry): void {

@@ -11,7 +11,7 @@ import { isRecord, parseTypeBoxValue, trimStringsDeep } from "../core/utils/type
  * 接缝契约已由 docs/spikes/two-pass/ 验证（GO）。
  *
  * 分层语义：
- * - binding（playerAction / resolvedChanges / endWindow / npcStances[].move）：事实、主动性、因果与结果必须落地，措辞由渲染器完成。
+ * - binding（playerAction / resolvedChanges / endWindow / leadDecision / npcStances[].move）：事实、主动性、因果与结果必须落地，措辞由渲染器完成。
  * - free（sensoryAnchors / npcStances 的 stance·wants·refusesToSay）：质感建议，渲染器可自由取舍。
  * - needsRender=false 的轮（meta/OOC）跳过渲染，直接回复 directReply。
  */
@@ -54,6 +54,15 @@ export const NPC_OMISSION_SCHEMA = Type.Object({
   playerSafeNote: Type.String({ minLength: 1 }),
 });
 
+/**
+ * binding：NPC 牵头时，这个人本轮对眼前的事做出的决定。由谁牵头见
+ * engine/core/scene/scene-lead.ts，校验见 packet-validation.ts。
+ */
+export const LEAD_DECISION_SCHEMA = Type.Object({
+  actorId: Type.String({ minLength: 1 }),
+  decision: Type.String({ minLength: 1 }),
+});
+
 export const RENDER_DIRECTION_PACKET_SCHEMA = Type.Object({
   needsRender: Type.Literal(true),
   /** 结算后的玩家行动认定（binding） */
@@ -66,6 +75,8 @@ export const RENDER_DIRECTION_PACKET_SCHEMA = Type.Object({
    * “此人本轮不行动”时使用（例如昏迷、被制住）。
    */
   npcOmissions: Type.Optional(Type.Array(NPC_OMISSION_SCHEMA)),
+  /** NPC 牵头时必填；主角牵头时没有。 */
+  leadDecision: Type.Optional(LEAD_DECISION_SCHEMA),
   /** 建议落点意象（free） */
   sensoryAnchors: Type.Array(Type.String({ minLength: 1 })),
   /** 结尾必须落在自然接续点（binding） */

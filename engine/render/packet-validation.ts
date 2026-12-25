@@ -1,17 +1,22 @@
 import type { ActorId, State } from "../core/state/state.ts";
 import type { RenderDirectionPacket } from "./packet-schema.ts";
 
+import { sceneLead } from "../core/scene/scene-lead.ts";
+
 /**
  * Direction Packet 语义校验（shape/secret 之外的第三道）：
  * 渲染器只能演出当前场景里真实存在的人。本模块保证：
  * - npcStances / npcOmissions 的 actorId 都存在且在场；
- * - 同一 actor 不会同时出现在 stance 和 omission。
+ * - 同一 actor 不会同时出现在 stance 和 omission；
+ * - NPC 牵头时，这个人真的做了决定并动手，没有把决定推回给主角。
  */
 export interface PacketValidationContext {
   /** 当前场景在场 actor id */
   presentActorIds: ReadonlySet<ActorId>;
   /** public.actors 里已存在的 actor id */
   knownActorIds: ReadonlySet<ActorId>;
+  /** 牵头的 NPC；主角牵头时为 null */
+  npcLead: ActorId | null;
 }
 
 const INTERNAL_JARGON =
@@ -21,7 +26,12 @@ export function buildPacketValidationContext(state: State): PacketValidationCont
   const pub = state.public;
   const knownActorIds = new Set<ActorId>(Object.keys(pub.actors));
   const presentActorIds = new Set<ActorId>(pub.scene.presentActorIds);
-  return { presentActorIds, knownActorIds };
+  const lead = sceneLead(pub);
+  return {
+    presentActorIds,
+    knownActorIds,
+    npcLead: lead === pub.protagonistActorId ? null : lead,
+  };
 }
 
 export function validateRenderDirectionPacket(
@@ -56,6 +66,8 @@ export function validateRenderDirectionPacket(
     }
   }
 
+  assertLeadDecides(packet, ctx.npcLead, errors);
+
   if (errors.length > 0) {
     throw new Error(
       [
@@ -63,6 +75,55 @@ export function validateRenderDirectionPacket(
         ...errors.map((error) => `- ${error}`),
         `当前在场 actor：${formatActorList(ctx.presentActorIds)}。`,
       ].join("\n"),
+    );
+  }
+}
+
+/** 停在“等主角发话”上，等于又把决定推了回去。 */
+const WAITS_FOR_PROTAGONIST =
+  /等[^，。；！？\n]{0,24}(?:给个(?:意思|主意|准话)|拿(?:个)?主意|再给一句|该说什么|发话|说话|开口|表态|做(?:出)?决定|下(?:决定|指示|命令))/u;
+/** 这些情形下牵头的人确实拿不了主意。 */
+const CANNOT_DECIDE: ReadonlySet<string> = new Set(["unconscious", "blocked-by-threat"]);
+
+function assertLeadDecides(
+  packet: RenderDirectionPacket,
+  npcLead: ActorId | null,
+  errors: string[],
+): void {
+  const { leadDecision } = packet;
+  if (npcLead === null) {
+    if (leadDecision !== undefined) {
+      errors.push(
+        "现在由主角牵头，决定留给玩家：删去 leadDecision，把 NPC 的行动写进 npcStances。",
+      );
+    }
+    return;
+  }
+  const incapable = (packet.npcOmissions ?? []).some(
+    ({ actorId, reasonCode }) => actorId === npcLead && CANNOT_DECIDE.has(reasonCode),
+  );
+  if (incapable) {
+    if (leadDecision !== undefined) {
+      errors.push(`npcOmissions 写明 ${npcLead} 无法行动，不能同时有 leadDecision。`);
+    }
+    return;
+  }
+  if (leadDecision?.actorId !== npcLead) {
+    errors.push(
+      `现在由 ${npcLead} 牵头：leadDecision 必填，actorId 写此人，decision 写此人已经定下的事；此人昏迷或被制住时改写 npcOmissions。`,
+    );
+  } else if (/[?？]/u.test(leadDecision.decision)) {
+    errors.push("leadDecision.decision 必须是已经定下的事，不能是问句。");
+  }
+  if (!packet.npcStances.some(({ actorId }) => actorId === npcLead)) {
+    errors.push(`牵头的 ${npcLead} 必须在 npcStances 里有一个 move，把决定付诸行动。`);
+  }
+  const handedBack = [leadDecision?.decision ?? "", packet.endWindow].some((text) =>
+    WAITS_FOR_PROTAGONIST.test(text),
+  );
+  if (handedBack) {
+    errors.push(
+      `现在由 ${npcLead} 牵头，不能停在等别人发话上：写此人已经决定并开始做的事，让主角去接。`,
     );
   }
 }

@@ -16,6 +16,7 @@ const PACKET_FIELDS = [
   "playerAction",
   "resolvedChanges",
   "npcStances",
+  "leadDecision",
   "move",
   "sensoryAnchors",
   "endWindow",
@@ -69,7 +70,7 @@ void test("packet contract files agree on eventWeight semantics", () => {
 });
 
 void test("packet contract files agree on binding fields", () => {
-  for (const field of ["playerAction", "resolvedChanges", "endWindow"]) {
+  for (const field of ["playerAction", "resolvedChanges", "leadDecision", "endWindow"]) {
     const bindingPattern = new RegExp(`\`${field}\`[^\\n]*binding`, "u");
     assert.match(
       direction,

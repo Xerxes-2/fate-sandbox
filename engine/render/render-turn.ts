@@ -135,7 +135,11 @@ type NamedPacketEntry<Entry extends { actorId: string }> = Omit<Entry, "actorId"
   renderName: string;
 };
 
-type RendererPacket = Omit<RenderDirectionPacket, "npcStances" | "npcOmissions"> & {
+type RendererPacket = Omit<
+  RenderDirectionPacket,
+  "npcStances" | "npcOmissions" | "leadDecision"
+> & {
+  leadDecision?: NamedPacketEntry<NonNullable<RenderDirectionPacket["leadDecision"]>>;
   npcStances: NamedPacketEntry<RenderDirectionPacket["npcStances"][number]>[];
   npcOmissions?: NamedPacketEntry<NonNullable<RenderDirectionPacket["npcOmissions"]>[number]>[];
 };
@@ -152,9 +156,17 @@ function nameActorsInPacket(
     }
     return name;
   };
-  const { npcStances, npcOmissions, ...rest } = packet;
+  const { npcStances, npcOmissions, leadDecision, ...rest } = packet;
   return {
     ...rest,
+    ...(leadDecision === undefined
+      ? {}
+      : {
+          leadDecision: {
+            renderName: nameOf(leadDecision.actorId),
+            decision: leadDecision.decision,
+          },
+        }),
     npcStances: npcStances.map(({ actorId, ...stance }) => ({
       renderName: nameOf(actorId),
       ...stance,

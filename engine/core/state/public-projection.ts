@@ -10,6 +10,7 @@ import { protagonistPronounRule } from "../actor/protagonist-gender.ts";
 import { recentPlayerKnownRelationshipSignals } from "../actor/relationship-signal.ts";
 import { formatMoney } from "../economy/format-money.ts";
 import { formatHookLedger } from "../memory/hooks.ts";
+import { formatSceneLead } from "../scene/scene-lead.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
 
 /** 玩家面板用的中文；GM 简报保留工具要求的原值。 */
@@ -53,6 +54,7 @@ export function buildGmBrief(publicState: PublicGameState): string {
     `玩家角色称呼：${protagonistPronounRule(publicState)}`,
     `Actor ID 索引（工具 actorId/targetActorId 必须逐字使用等号左侧 id）：${formatActorIdIndex(publicState)}`,
     `同行者：${formatAllies(publicState)}`,
+    `牵头人：${formatSceneLead(publicState)}`,
     `资源：${formatGmBriefFunds(publicState)}`,
     ...formatDebtLines(publicState),
     `伤势/长期影响：${formatCondition(protagonist.condition)}`,

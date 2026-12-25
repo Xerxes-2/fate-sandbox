@@ -135,6 +135,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
         situation: "daily",
         storyWindow: null,
         presentActorIds: [actorId],
+        lead: null,
         objectives: [],
         threats: [],
         lastResolvedAt: INITIAL_CURRENT_TIME,
