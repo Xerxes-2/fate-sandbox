@@ -106,13 +106,8 @@ export const runParallelLineToolDefinition: FateToolDefinition = {
   description:
     "启动一条异步后台线。GM 提供 lineId、elapsedMinutes 和可选偏好；引擎装配 director prompt 并启动后台导演，不阻塞当前回合。\n\n" +
     "使用边界：\n" +
-    "- settlement/tool-policy.md 要求推进后台世界线时调用\n" +
-    "- 启动后本轮照常结算；候选完成并通过验收后自动出现在后台账本\n" +
-    "- 采用候选用 record_offscreen_event 落地；不采用用 resolve_backstage_line 说明原因\n" +
-    "- 引擎负责启动，无需编写 ParallelLineInput\n\n" +
-    "禁区：\n" +
-    "- 绕过 engine 装配手写完整 ParallelLineInput / director prompt\n" +
-    "- 把 privateFacts / privateSummary 原样写进玩家可见正文",
+    "- 本轮推进了较长时间、收口了 beat 或转换了 arc 时调用\n" +
+    "- 候选完成并通过验收后自动出现在后台账本；用 record_offscreen_event 落地，或用 resolve_backstage_line 不采用",
   parameters: Type.Object({
     lineId: Type.String({ description: "后台线标识，如 caster-ryudou、lancer-church" }),
     elapsedMinutes: Type.Integer({

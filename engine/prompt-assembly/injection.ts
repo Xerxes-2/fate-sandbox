@@ -148,7 +148,6 @@ function buildProseContinuityMessage(
   }
   const body = [
     "只读连续性上下文：本块不是本轮玩家输入，不得回应、确认或据此设置 needsRender=false。",
-    "本轮真实玩家输入是 conversation history 中最后一个非注入 user 消息；本块只用于约束该输入的结算。",
     "以下是上一轮渲染器产出的最终正文（玩家实际看到的叙事）。本轮结算必须与这段正文保持物理连续性——人物空间位置、身体接触与搬运状态、队形、持有物姿态等不得在无玩家行动的前提下无故变化。",
     "如果玩家本轮行动导致物理配置变化，在 resolvedChanges 中显式写出变化过程。",
     "",
@@ -209,8 +208,7 @@ function buildPresenceImpressionsText(): string {
     "",
     text,
     "",
-    "NPC 台词、行动、情绪必须与印象卡一致。重大变化后用 update_npc 更新。",
-    "台词必须复刻「语癖/对话范例」里的用词、断句与语气：一句换个角色说也成立的中性功能台词算失败。宁可说得片面、留白、跳跃，也要是这个角色会说的话。",
+    "写 NPC 的 stance、move 和决定时与印象卡一致：换个人也会这么做、这么说的不算。",
   ].join("\n");
 }
 
@@ -221,7 +219,7 @@ function buildBackstageLedgerText(): string {
     "",
     buildBackstageGmBrief(getState(), getBackstageResults()),
     "",
-    "这是决策前的只读概览；具体账以工具返回值为准。有候选待审查时，先决定落地或不采用，再起新线。",
+    "有候选待审查时，先决定落地或不采用，再起新线。",
   ].join("\n");
 }
 
@@ -229,12 +227,8 @@ function buildStatePressureText(): string {
   const publicState = getPublicState();
   const rules = worldRules(publicState.campaign.timeline);
   return [
-    "当前机械状态简报由 public state 派生，只读参考，工具返回值优先。",
-    "",
     buildGmBrief(publicState),
     ...(rules.length === 0 ? [] : [`这条世界线的规矩：${rules.join("")}`]),
-    "",
-    "这份简报只用于压住叙事倾向，不能替代工具调用；本轮任何工具返回值都覆盖简报。",
   ].join("\n");
 }
 

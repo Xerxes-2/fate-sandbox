@@ -121,8 +121,6 @@ export function buildRendererMessages(
     JSON.stringify(nameActorsInPacket(packet, nameEntries), null, 2),
     "```",
     "",
-    "npcOmissions, when present, are binding: those present actors stay inactive this turn. Do not give them an active beat; at most reflect the playerSafeNote surface. Never invent actions for them.",
-    "suggestedActions, when present, are UI-only. Do not mention, number, summarize, or paraphrase them in prose; end on endWindow instead.",
     isOpeningScene
       ? "Render the complete story opening under the Opening Scene contract. Treat # Current Player Input as premise and setup, not as dialogue to answer. Output only Chinese body prose."
       : "Continue directly from the latest body prose. First turn # Current Player Input into in-scene action or speech; do not preface it with renewed environment setup, character introduction, or a recap of the established situation. Then render consequences under the Direction Packet constraints. Output only Chinese body prose.",

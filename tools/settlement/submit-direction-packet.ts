@@ -59,7 +59,7 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
   description:
     "提交本轮 direction packet 并结束结算；每轮最终只能有一次成功提交，校验失败后修正重试。\n\n" +
     "使用边界：全部领域工具结算完成后调用；meta/OOC 轮用 needsRender=false + directReply 直接作答。\n" +
-    "禁区：调用前后输出叙事正文、泄露未揭示真名/隐藏宝具名、替代领域工具落账，或把 UI 候选行动写进 suggestedActions 以外的位置。",
+    "各字段怎么写见 direction_contract。",
   parameters: Type.Object({
     needsRender: Type.Boolean({
       description: "true=叙事轮（渲染器产出正文）；false=meta/OOC 直答轮",
@@ -80,12 +80,11 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
           stance: Type.String({ description: "行为基调" }),
           wants: Type.String({ description: "本轮驱动其主动行为的欲望" }),
           move: Type.String({
-            description:
-              "binding：本轮该 NPC 为追求 wants 而主动说出/做出的一个具体行为（一句台词/一个要求/一个肢体动作），不是对玩家或环境的被动反应",
+            description: "binding：此人为了 wants 主动做的一件具体的事，不是被动反应",
           }),
           refusesToSay: Type.Optional(
             Type.String({
-              description: "仅当此人本轮确实在回避某个话题时才写；只描述拒说什么，严禁写入秘密本体",
+              description: "此人本轮回避的话题；没有就省略",
             }),
           ),
         }),
@@ -100,8 +99,7 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
           }),
           reasonCode: omissionReasonSchema(NPC_OMISSION_REASON_CODES),
           playerSafeNote: Type.String({
-            description:
-              "该 NPC 本轮不主动行动的玩家可感知表象（如『站在门口沉默旁观』）；严禁写入秘密本体",
+            description: "玩家看得到的样子",
           }),
         }),
         {
@@ -126,8 +124,7 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
     ),
     endWindow: Type.Optional(
       Type.String({
-        description:
-          "binding：停笔处摆在主角面前的一件事（叙事轮必填），平静的场面可以停在平静处；不得写候选行动、二选一或编号菜单",
+        description: "binding：停笔处摆在主角面前的一件事（叙事轮必填）",
       }),
     ),
     eventWeight: Type.Optional(stringEnumSchema(EVENT_WEIGHTS)),
@@ -135,22 +132,19 @@ export const submitDirectionPacketToolDefinition: FateToolDefinition = {
       Type.Array(
         Type.Object({
           submitText: Type.String({
-            description:
-              "作为真正 user message 发送并完整显示给玩家的自然玩家输入；不得压缩、不得写机械编号文本",
+            description: "原样作为玩家输入发送",
           }),
         }),
         {
           minItems: 1,
           maxItems: 4,
-          description:
-            "可选：玩家下一步候选行动。只给 UI 使用，不进入正文；候选显示 submitText 全文，禁止压缩",
+          description: "可选：玩家下一步的候选行动，不进入正文",
         },
       ),
     ),
     canonFacts: Type.Optional(
       Type.Array(Type.String(), {
-        description:
-          "渲染所需的原作事实；渲染器不提供 lookup。叙事轮必填，可为空数组；缺少必要事实会产生未经核对的原作内容。",
+        description: "渲染所需的原作事实（叙事轮必填，可为空数组）",
       }),
     ),
     directReply: Type.Optional(

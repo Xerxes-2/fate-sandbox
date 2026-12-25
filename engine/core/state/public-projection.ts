@@ -69,7 +69,6 @@ export function buildGmBrief(publicState: PublicGameState): string {
     ...formatHookLedgerLines(publicState),
     `最近关系信号：${formatRecentRelationshipSignals(publicState)}`,
     `最近重大记忆：${formatRecentEvents(publicState)}`,
-    "本轮工具纪律：每轮 time 必须用 elapsed/travel 推进时间；Scene Beat lifecycle 用 begin-beat/complete-beat 事件；actor 入场/离场用 set_scene_presence。不要输出 JSON、数值表、schema 字段。",
   ].join("\n");
 }
 
