@@ -12,7 +12,7 @@ import {
 import { MemoryStorage } from "@earendil-works/pi-durable/storage/memory";
 
 import { BACKSTAGE_DIRECTOR_PERSONA } from "../engine/core/backstage/backstage-director-persona.ts";
-import { endsWithSettlementContract } from "../engine/prompt-assembly/injection.ts";
+import { isCompleteSettlementRequest } from "../engine/prompt-assembly/injection.ts";
 import { SUBMIT_DIRECTION_PACKET_TOOL } from "../engine/session-chronology/session-chronology.ts";
 import { createOfflineWiki } from "../tools/runtime/tool-context.test-helper.ts";
 import { Game, type ThinkingPlan } from "./game.ts";
@@ -188,7 +188,7 @@ export function spendTime(minutes: number): AssistantMessage {
 }
 
 function classify(messages: readonly Message[]): FauxPass {
-  if (endsWithSettlementContract(messages)) return "settlement";
+  if (isCompleteSettlementRequest(messages)) return "settlement";
   const text = JSON.stringify(messages);
   const contains = (needle: string): boolean => text.includes(JSON.stringify(needle).slice(1, -1));
   if (contains(BACKSTAGE_DIRECTOR_PERSONA)) return "director";

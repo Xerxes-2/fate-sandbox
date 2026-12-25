@@ -30,18 +30,18 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 
 关键文件：
 
-| 文件                                                                           | 作用                                         |
-| ------------------------------------------------------------------------------ | -------------------------------------------- |
-| `prompts/preset-settlement.json`、`prompts/preset-render.json`                 | 两个 pass 各装配哪些 prompt 模块、按什么顺序 |
-| `prompts/settlement/direction-contract.md`                                     | packet 的填写契约                            |
-| `prompts/render/`                                                              | 渲染器身份、渲染协议、文风和输出格式         |
-| `engine/render/packet-schema.ts`、`packet-validation.ts`、`packet-firewall.ts` | packet 的 schema、校验和知情边界             |
-| `engine/render/render-turn.ts`                                                 | 渲染输入装配与历史分层                       |
-| `host/settlement-request.ts`                                                   | 结算请求装配                                 |
-| `host/render-task.ts`、`host/prose-renderer.ts`                                | 渲染任务、返工与遮蔽                         |
-| `engine/audit/lint-rules.ts`                                                   | 机械 lint，审计与渲染复用同一份              |
+| 文件                                                                           | 作用                                 |
+| ------------------------------------------------------------------------------ | ------------------------------------ |
+| `engine/prompt-assembly/injection.ts`                                          | 两个 pass 各装配哪些规则、按什么顺序 |
+| `prompts/settlement/direction-contract.md`                                     | packet 的填写契约                    |
+| `prompts/render/`                                                              | 渲染器身份、渲染协议、文风和输出格式 |
+| `engine/render/packet-schema.ts`、`packet-validation.ts`、`packet-firewall.ts` | packet 的 schema、校验和知情边界     |
+| `engine/render/render-turn.ts`                                                 | 渲染输入装配与历史分层               |
+| `host/settlement-request.ts`                                                   | 结算请求装配                         |
+| `host/render-task.ts`、`host/prose-renderer.ts`                                | 渲染任务、返工与遮蔽                 |
+| `engine/audit/lint-rules.ts`                                                   | 机械 lint，审计与渲染复用同一份      |
 
-`prompts/user/` 是不进 git 的本地覆盖层：放一份同路径的文件，就替换 `prompts/` 里的那份。
+改规则直接改 `prompts/` 里的文件；不进 git 的 `prompts/user/` 只放本地正文检查规则 `prose-lint.json`。
 
 ## 2. 建议阅读顺序
 
@@ -110,18 +110,17 @@ Reviewer 可以读取和修改整个仓库。请通过 PR 或建议文档提交�
 
 ## 附录 A — SillyTavern → 本项目概念映射
 
-| ST 概念                  | 本项目对应                                                     | 备注                                                            |
-| ------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------- |
-| System prompt / 角色卡   | `prompts/settlement/`、`prompts/render/`                       | 按 pass 分目录，装配顺序在 `prompts/preset-*.json`              |
-| Preset 的本地修改        | `prompts/user/`                                                | 本地覆盖层，不进 git，不进发布包                                |
-| Jailbreak                | 洁净室渲染器                                                   | 用结构隔离代替越狱                                              |
-| World Info / Lorebook    | `world-data/` + `lookup` 工具                                  | GM 按需查询，不靠关键词触发                                     |
-| Regex 后处理             | `engine/audit/lint-rules.ts`                                   | 审计与渲染复用同一份；本地规则放 `prompts/user/prose-lint.json` |
-| Author's Note / 深度注入 | 每次结算请求末尾的动态块                                       | state brief、后台账本、在场 NPC 印象卡和 packet 契约            |
-| 变量 / MVU 状态栏        | `engine/core/state/state.ts` 的 public/secrets 分层 + 领域工具 | 工具是领域事件，不是状态栏                                      |
-| 楼层记忆 / 摘要          | 渲染侧的全文层与摘要层；结算侧折叠旧回合                       | 见 backlog #13 与 ADR 0008                                      |
-| Swipe / 分支             | 重写与回退都开新分支                                           | 旧分支连同状态保留（ADR 0009）                                  |
-| 抽卡 / 骰子              | `engine/core/utils/seeded-rng.ts`                              | 确定性，回退后重放结果一致                                      |
+| ST 概念                  | 本项目对应                                                     | 备注                                                             |
+| ------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------- |
+| System prompt / 角色卡   | `prompts/settlement/`、`prompts/render/`                       | 按 pass 分目录，装配顺序在 `engine/prompt-assembly/injection.ts` |
+| Jailbreak                | 洁净室渲染器                                                   | 用结构隔离代替越狱                                               |
+| World Info / Lorebook    | `world-data/` + `lookup` 工具                                  | GM 按需查询，不靠关键词触发                                      |
+| Regex 后处理             | `engine/audit/lint-rules.ts`                                   | 审计与渲染复用同一份；本地规则放 `prompts/user/prose-lint.json`  |
+| Author's Note / 深度注入 | 每次结算请求末尾的动态块                                       | state brief、后台账本、在场 NPC 印象卡和收尾提醒                 |
+| 变量 / MVU 状态栏        | `engine/core/state/state.ts` 的 public/secrets 分层 + 领域工具 | 工具是领域事件，不是状态栏                                       |
+| 楼层记忆 / 摘要          | 渲染侧的全文层与摘要层；结算侧折叠旧回合                       | 见 backlog #13 与 ADR 0008                                       |
+| Swipe / 分支             | 重写与回退都开新分支                                           | 旧分支连同状态保留（ADR 0009）                                   |
+| 抽卡 / 骰子              | `engine/core/utils/seeded-rng.ts`                              | 确定性，回退后重放结果一致                                       |
 
 附录 B（按需）：`docs/adr/` 记录双 pass、public/secret 拆分、engine 账本执法和 durable 宿主等架构决策。标有 Superseded 的只作历史参考。
 

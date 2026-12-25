@@ -1,6 +1,6 @@
 import type { RendererMode } from "../session-chronology/session-chronology.ts";
 
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,13 +9,6 @@ import { buildBackstageGmBrief } from "../core/backstage/backstage-brief.ts";
 import { buildGmBrief } from "../core/state/public-projection.ts";
 import { getBackstageResults, getPublicState, getState } from "../core/state/state-store.ts";
 import { isRecord } from "../core/utils/typebox-validation.ts";
-import {
-  loadPromptPreset,
-  type PromptPass,
-  type PromptPreset,
-  type PromptPresetModule,
-  type PromptSlot,
-} from "./preset.ts";
 import { isSettlementReminder } from "./settlement-reminder.ts";
 import { formatSkillCatalog, loadSkills } from "./skill-library.ts";
 
@@ -32,30 +25,49 @@ export interface SettlementPromptContext {
   foldedHistory?: string;
 }
 
-function loadPassPreset(pass: PromptPass): PromptPreset {
-  return loadPromptPreset(PROJECT_ROOT, pass);
+/** 一段固定规则：在 prompt 里以 `header` 为标签包起来。 */
+interface RuleFile {
+  header: string;
+  path: string;
 }
 
-interface PromptModule {
-  id: string;
-  slot: PromptSlot;
-  priority: number;
-  header: string;
-  body: string;
-}
+/** 数组顺序就是它们在 system prompt 里的顺序。 */
+const SETTLEMENT_RULES: readonly RuleFile[] = [
+  { header: "settlement_principles", path: "prompts/settlement/principles.md" },
+  { header: "world_context", path: "prompts/settlement/world-context.md" },
+  { header: "input_guide", path: "prompts/settlement/input-guide.md" },
+  { header: "tool_policy", path: "prompts/settlement/tool-policy.md" },
+  { header: "hard_rules", path: "prompts/settlement/hard-rules.md" },
+  { header: "direction_contract", path: "prompts/settlement/direction-contract.md" },
+];
+
+const RENDER_RULES: readonly RuleFile[] = [
+  { header: "style_rules", path: "prompts/render/style-rules.md" },
+  { header: "render_protocol", path: "prompts/render/protocol.md" },
+];
+const OPENING_RULE: RuleFile = {
+  header: "opening_protocol",
+  path: "prompts/render/opening-protocol.md",
+};
+const OUTPUT_RULE: RuleFile = {
+  header: "output_contract",
+  path: "prompts/render/output-contract.md",
+};
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = join(__dirname, "..", "..");
 
+/** 结算器（Pass A）的全部固定规则。随回合变化的材料由 `injectSettlementContext` 注入。 */
 export function buildSettlementSystemPrompt(): string {
   return [
     readPromptFile("prompts/settlement/system.md").trim(),
-    `<skills>\n${formatSkillCatalog(loadSkills())}\n</skills>`,
+    ...SETTLEMENT_RULES.map(formatRule),
+    wrapInTag("skills", formatSkillCatalog(loadSkills())),
   ].join("\n\n");
 }
 
-/** 结算器（Pass A）主循环注入：只装 settlement/both 模块，零 style/render 模块。 */
-export function injectGmPromptMessages<TMessage>(
+/** 给结算请求加上本轮的 state 投影与收尾提醒；固定规则不在这里，见 `buildSettlementSystemPrompt`。 */
+export function injectSettlementContext<TMessage>(
   messages: ReadonlyArray<TMessage>,
   context: SettlementPromptContext,
 ): Array<TMessage | TextMessage> {
@@ -64,34 +76,47 @@ export function injectGmPromptMessages<TMessage>(
   const head = messages.slice(0, headLength);
   const conversation = messages.slice(headLength);
   if (!hasUserMessage(conversation)) {
-    throw new Error("结算请求没有玩家输入，无法注入 GM prompt。");
+    throw new Error("结算请求没有玩家输入，无法注入本轮材料。");
   }
 
   return [
     ...head,
-    ...buildSlotMessages("pre-history", context.hasInitializedState),
     ...(context.foldedHistory === undefined ? [] : [buildTextMessage(context.foldedHistory)]),
     ...insertProseContinuityBeforeLastUserMessage(conversation, context.lastRenderedProse),
-    ...buildSlotMessages("pre-response", context.hasInitializedState),
-    ...buildSlotMessages("final-contract", context.hasInitializedState),
+    ...(context.hasInitializedState ? buildStateMessages() : []),
+    buildFinalCheckMessage(),
   ];
 }
 
 /**
- * 请求是否以完整的 final-contract 收尾。宿主用它在模型出口处拒绝任何未经注入的
- * 结算请求：注入失败时宁可不发，也不让模型在没有规则与防火墙约束的上下文里结算。
+ * 请求是否同时带着全部固定规则和本轮注入。宿主用它在模型出口处拒绝残缺的结算请求：
+ * 规则渲染失败或注入失败时，durable 只报告错误并照样发送，而模型不能在没有规则与
+ * 防火墙约束的上下文里结算。
  */
-export function endsWithSettlementContract(messages: ReadonlyArray<unknown>): boolean {
-  const contract = buildSlotMessages("final-contract", true);
-  const tail = messages.slice(-contract.length);
+export function isCompleteSettlementRequest(messages: ReadonlyArray<unknown>): boolean {
+  const systemText = JSON.stringify(
+    messages.filter((message) => isMessageWithRole(message, "system")),
+  );
+  const last = messages.at(-1);
   return (
-    contract.length > 0 &&
-    contract.every((message, index) => {
-      const actual = tail[index];
-      return (
-        isRecord(actual) && JSON.stringify(actual["content"]) === JSON.stringify(message.content)
-      );
-    })
+    SETTLEMENT_RULES.every(({ header }) => systemText.includes(`</${header}>`)) &&
+    isRecord(last) &&
+    JSON.stringify(last["content"]) === JSON.stringify(buildFinalCheckMessage().content)
+  );
+}
+
+function buildStateMessages(): TextMessage[] {
+  return [
+    buildInjectedUserMessage("mechanical_state", buildStatePressureText()),
+    buildInjectedUserMessage("backstage_ledger", buildBackstageLedgerText()),
+    buildInjectedUserMessage("presence_impressions", buildPresenceImpressionsText()),
+  ];
+}
+
+function buildFinalCheckMessage(): TextMessage {
+  return buildInjectedUserMessage(
+    "final_check",
+    readPromptFile("prompts/settlement/final-check.md").trim(),
   );
 }
 
@@ -143,94 +168,24 @@ function findLastUserMessageIndex(messages: ReadonlyArray<unknown>): number {
 }
 
 /**
- * 渲染器（Pass B）洁净室 system prompt：render/system.md（角色 + packet 契约）
- * + 全部 render/both 模块，按 slot 顺序与 priority 拼接。首篇额外注入 opening protocol；
- * continuation 不携带开篇语义。零工具 schema、零机械规则。
+ * 渲染器（Pass B）洁净室 system prompt：只含角色、渲染规则与输出格式，零工具 schema、
+ * 零机械规则。首篇额外带开篇规则；continuation 不携带开篇语义。
  */
 export function buildRendererSystemPrompt(mode: RendererMode): string {
-  const sections = [readPromptFile("prompts/render/system.md").trim()];
-  for (const slot of ["pre-history", "pre-response", "final-contract"] as const) {
-    if (slot === "final-contract" && mode === "opening") {
-      const openingProtocol = readPromptFile("prompts/render/opening-protocol.md").trim();
-      sections.push(`<opening_protocol>\n${openingProtocol}\n</opening_protocol>`);
-    }
-    for (const module of promptModulesForSlot(slot, "render", true)) {
-      sections.push(`<${module.header}>\n${module.body.trim()}\n</${module.header}>`);
-    }
-  }
-  return sections.join("\n\n");
+  const rules = [...RENDER_RULES, ...(mode === "opening" ? [OPENING_RULE] : []), OUTPUT_RULE];
+  return [readPromptFile("prompts/render/system.md").trim(), ...rules.map(formatRule)].join("\n\n");
 }
 
-function resolvePromptModule(module: PromptPresetModule): PromptModule {
-  return {
-    id: module.id,
-    slot: module.slot,
-    priority: module.priority,
-    header: module.header,
-    body: resolvePromptModuleBody(module),
-  };
-}
-
-function resolvePromptModuleBody(module: PromptPresetModule): string {
-  if (module.source.kind === "file") {
-    return readPromptFile(module.source.path);
-  }
-  if (module.source.name === "presence-impressions") {
-    return buildPresenceImpressionsText();
-  }
-  if (module.source.name === "backstage-ledger") {
-    return buildBackstageLedgerText();
-  }
-  return buildStatePressureText();
-}
-
-/** 玩家在 `prompts/user/` 放了同名文件时用玩家的。 */
 export function readPromptFile(path: string): string {
-  return readFileSync(resolvePromptFilePath(path), "utf-8");
+  return readFileSync(join(PROJECT_ROOT, path), "utf-8");
 }
 
-function resolvePromptFilePath(path: string): string {
-  const userPath = path.replace(/^prompts\//u, "prompts/user/");
-  const absoluteUserPath = join(PROJECT_ROOT, userPath);
-  if (userPath !== path && existsSync(absoluteUserPath)) {
-    return absoluteUserPath;
-  }
-  return join(PROJECT_ROOT, path);
+function formatRule(rule: RuleFile): string {
+  return wrapInTag(rule.header, readPromptFile(rule.path).trim());
 }
 
-function buildSlotMessages(slot: PromptSlot, hasInitializedState: boolean): TextMessage[] {
-  return promptModulesForSlot(slot, "settlement", hasInitializedState).map(
-    buildPromptModuleMessage,
-  );
-}
-
-function promptModulesForSlot(
-  slot: PromptSlot,
-  pass: PromptPass,
-  includeRuntimeSources: boolean,
-): PromptModule[] {
-  // 先按槽位筛再求值：runtime 模块要读 Game State，无关槽位不该触发它。
-  return loadPassPreset(pass)
-    .modules.filter(
-      (module) =>
-        module.enabled &&
-        module.slot === slot &&
-        (includeRuntimeSources || module.source.kind !== "runtime"),
-    )
-    .map(resolvePromptModule)
-    .filter((module) => module.body.length > 0)
-    .toSorted(comparePromptModules);
-}
-
-function comparePromptModules(left: PromptModule, right: PromptModule): number {
-  if (left.priority !== right.priority) {
-    return left.priority - right.priority;
-  }
-  return left.id.localeCompare(right.id);
-}
-
-function buildPromptModuleMessage(module: PromptModule): TextMessage {
-  return buildInjectedUserMessage(module.header, module.body);
+function wrapInTag(tag: string, body: string): string {
+  return `<${tag}>\n${body}\n</${tag}>`;
 }
 
 function hasUserMessage(messages: ReadonlyArray<unknown>): boolean {
@@ -238,7 +193,7 @@ function hasUserMessage(messages: ReadonlyArray<unknown>): boolean {
 }
 
 function buildInjectedUserMessage(header: string, body: string): TextMessage {
-  return buildTextMessage(`<${header}>\n${body}\n</${header}>`);
+  return buildTextMessage(wrapInTag(header, body));
 }
 
 function buildTextMessage(text: string): TextMessage {
@@ -246,41 +201,29 @@ function buildTextMessage(text: string): TextMessage {
 }
 
 function buildPresenceImpressionsText(): string {
-  try {
-    const state = getState();
-    const text = formatPresenceImpressionCards(state);
-    if (text === null) {
-      return "当前场景没有在场 NPC 印象卡。重要 NPC 入场后用 update_npc 建立印象卡。";
-    }
-    return [
-      "当前在场 NPC 印象卡（由 presence 自动路由）：",
-      "",
-      text,
-      "",
-      "NPC 台词、行动、情绪必须与印象卡一致。重大变化后用 update_npc 更新。",
-      "台词必须复刻「语癖/对话范例」里的用词、断句与语气：一句换个角色说也成立的中性功能台词算失败。宁可说得片面、留白、跳跃，也要是这个角色会说的话。",
-    ].join("\n");
-  } catch {
-    return "印象卡注入失败；可能尚未初始化状态。";
+  const text = formatPresenceImpressionCards(getState());
+  if (text === null) {
+    return "当前场景没有在场 NPC 印象卡。重要 NPC 入场后用 update_npc 建立印象卡。";
   }
+  return [
+    "当前在场 NPC 印象卡（由 presence 自动路由）：",
+    "",
+    text,
+    "",
+    "NPC 台词、行动、情绪必须与印象卡一致。重大变化后用 update_npc 更新。",
+    "台词必须复刻「语癖/对话范例」里的用词、断句与语气：一句换个角色说也成立的中性功能台词算失败。宁可说得片面、留白、跳跃，也要是这个角色会说的话。",
+  ].join("\n");
 }
 
-/**
- * GM-only 后台账本常驻投影（secret 层，只走结算器 Pass A preset）。
- * 渲染器 preset 不含 runtime:backstage-ledger 模块，物理上不可达。勿接入 public-projection。
- */
+/** GM-only 后台账本（secret 层）：只进结算请求，勿接入 public-projection 或渲染器。 */
 function buildBackstageLedgerText(): string {
-  try {
-    return [
-      "后台平行线账本（仅 GM 可见的决策参考；含隐藏信息，绝不得渲染给玩家、不得泄入正文）：",
-      "",
-      buildBackstageGmBrief(getState(), getBackstageResults()),
-      "",
-      "这是决策前的只读概览；具体账以工具返回值为准。有候选待审查时，先决定落地或不采用，再起新线。",
-    ].join("\n");
-  } catch {
-    return "后台账本注入失败；可能尚未初始化状态。";
-  }
+  return [
+    "后台平行线账本（仅 GM 可见的决策参考；含隐藏信息，绝不得渲染给玩家、不得泄入正文）：",
+    "",
+    buildBackstageGmBrief(getState(), getBackstageResults()),
+    "",
+    "这是决策前的只读概览；具体账以工具返回值为准。有候选待审查时，先决定落地或不采用，再起新线。",
+  ].join("\n");
 }
 
 function buildStatePressureText(): string {

@@ -6,8 +6,8 @@ import { runWithStateSlot } from "../engine/core/state/state-store.ts";
 import { dumpPassA } from "../engine/debug/api-trace.ts";
 import {
   buildSettlementSystemPrompt,
-  endsWithSettlementContract,
-  injectGmPromptMessages,
+  injectSettlementContext,
+  isCompleteSettlementRequest,
 } from "../engine/prompt-assembly/injection.ts";
 import {
   buildSettlementHistory,
@@ -34,8 +34,8 @@ export interface SettlementRequestInput {
 }
 
 /**
- * 装配一次结算请求（Pass A）：旧回合来自回合记录，当前回合原样保留，GM prompt 与
- * state 投影按槽位注入，上一轮正文只作为物理连续性锚出现。
+ * 装配一次结算请求（Pass A）：旧回合来自回合记录，当前回合原样保留，state 投影
+ * 与收尾提醒放在末尾，上一轮正文只作为物理连续性锚出现。
  */
 export function buildSettlementRequest(input: SettlementRequestInput): Message[] {
   const currentStart = input.messages.findLastIndex(
@@ -55,7 +55,7 @@ export function buildSettlementRequest(input: SettlementRequestInput): Message[]
       .map((message) => stripLeakedSettlementProse(message) ?? message),
   ];
   const injected = runWithStateSlot(input.slot, () =>
-    injectGmPromptMessages<Message>(messages, {
+    injectSettlementContext<Message>(messages, {
       hasInitializedState: input.hasInitializedState,
       lastRenderedProse: deliveredNarrativeTurns(settledTurns(previous)).at(-1)?.prose,
       foldedHistory: history.summary,
@@ -80,7 +80,7 @@ function pastTurns(turns: readonly PlayerTurn[], hasInitializedState: boolean): 
 }
 
 /**
- * durable 的 `beforeRequest` hook 抛错时只会被报告，原始请求照样发出——那等于让
+ * durable 的 prompt section 和 `beforeRequest` hook 抛错时只会被报告，请求照样发出——那等于让
  * 模型在没有铁则、没有 state 投影的上下文里改账。Harness 只能拿到这层包装，
  * 未经完整注入的请求在模型出口被拒绝。
  */
@@ -90,8 +90,8 @@ export function guardSettlementModels(models: Models): Models {
     context,
     options,
   ): AssistantMessageEventStream => {
-    if (!endsWithSettlementContract(context.messages)) {
-      throw new Error("结算请求缺少 GM 规则注入，已在发送前拦截。");
+    if (!isCompleteSettlementRequest(context.messages)) {
+      throw new Error("结算请求缺少 GM 规则或本轮材料，已在发送前拦截。");
     }
     return models.streamSimple(model, context, options);
   };

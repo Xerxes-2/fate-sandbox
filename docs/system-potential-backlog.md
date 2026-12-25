@@ -58,7 +58,7 @@
 | 8   | 存档审计             | `pnpm audit:session`，指标在 `engine/audit/session-audit.ts`                                                                                                    |
 | 9   | 确定性随机源         | `engine/core/utils/seeded-rng.ts`                                                                                                                               |
 | 10  | 玩家侧面板与导出     | `engine/core/state/player-widgets.ts` 经 `host/game-view.ts` 显示在网页上；`pnpm export:book` 导出成书                                                          |
-| 11  | 注入顺序             | `prompts/preset-settlement.json`：静态规则在历史之前，动态状态和 packet 契约在末尾                                                                              |
+| 11  | 注入顺序             | `engine/prompt-assembly/injection.ts`：固定规则在 system prompt，动态状态和收尾提醒在末尾                                                                       |
 | 12  | 结算与渲染双 pass    | ADR 0002、0009；接口是 `engine/render/packet-schema.ts`，早期实测在 `docs/spikes/two-pass/`                                                                     |
 | 13  | 渲染侧分层历史       | `engine/render/render-turn.ts`：近期回合用全文，更早的用一行摘要；摘要由 `host/render-task.ts` 的后台任务写入，缺失时退回 packet 的机械摘要                     |
 | 15  | NPC 动机与认知边界   | `engine/core/actor/actor-agenda.ts`、`update_npc`                                                                                                               |

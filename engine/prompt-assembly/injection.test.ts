@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import test from "node:test";
 
 import { resetState } from "../core/state/state-store.ts";
 import {
   buildRendererSystemPrompt,
   buildSettlementSystemPrompt,
-  injectGmPromptMessages,
+  injectSettlementContext,
+  isCompleteSettlementRequest,
 } from "./injection.ts";
 
 interface UserMessage {
@@ -28,11 +28,43 @@ void test("buildSettlementSystemPrompt keeps skills without the coding-agent ide
   assert.doesNotMatch(systemPrompt, /Internal Check Module|Final Output Contract/);
 });
 
-void test("injectGmPromptMessages omits runtime projections before state initialization", () => {
+void test("buildSettlementSystemPrompt carries every fixed rule and no render rule", () => {
+  const systemPrompt = buildSettlementSystemPrompt();
+  const tags = [...systemPrompt.matchAll(/^<([a-z_]+)>$/gmu)].map((match) => match[1]);
+
+  assert.deepEqual(tags, [
+    "settlement_principles",
+    "world_context",
+    "input_guide",
+    "tool_policy",
+    "hard_rules",
+    "direction_contract",
+    "skills",
+  ]);
+});
+
+void test("isCompleteSettlementRequest needs both the fixed rules and the turn injection", () => {
+  resetState();
+  const system = { role: "system", content: "", sections: { fate: buildSettlementSystemPrompt() } };
+  const input = createUserMessage("继续。");
+  const context = { hasInitializedState: true };
+
+  assert.equal(
+    isCompleteSettlementRequest(injectSettlementContext<unknown>([system, input], context)),
+    true,
+  );
+  assert.equal(isCompleteSettlementRequest([system, input]), false);
+  assert.equal(
+    isCompleteSettlementRequest(injectSettlementContext<unknown>([input], context)),
+    false,
+  );
+});
+
+void test("injectSettlementContext omits runtime projections before state initialization", () => {
   resetState();
   const messages: UserMessage[] = [createUserMessage("/skill:start-game")];
 
-  const injected = injectGmPromptMessages<UserMessage>(messages, {
+  const injected = injectSettlementContext<UserMessage>(messages, {
     hasInitializedState: false,
   });
   const prompt = injected.map((message) => textOf(message)).join("\n");
@@ -41,37 +73,27 @@ void test("injectGmPromptMessages omits runtime projections before state initial
   assert.doesNotMatch(prompt, /<backstage_ledger>/);
   assert.doesNotMatch(prompt, /<presence_impressions>/);
   assert.doesNotMatch(prompt, /穗群原学园|50,000/);
-  assert.match(prompt, /<settlement_principles>/);
-  assert.match(prompt, /<direction_contract>/);
+  assert.match(prompt, /<final_check>/);
 });
 
-void test("injectGmPromptMessages inserts slot-based prompt stack", () => {
+void test("injectSettlementContext appends the turn's state and the final check", () => {
   resetState();
   const messages: UserMessage[] = [createUserMessage("继续。")];
 
-  const injected = injectGmPromptMessages<UserMessage>(messages, { hasInitializedState: true });
+  const injected = injectSettlementContext<UserMessage>(messages, { hasInitializedState: true });
   const texts = injected.map((message) => textOf(message));
 
-  assert.equal(injected.length, 10);
-  assert.match(texts[0] ?? "", /<settlement_principles>/);
-  assert.match(texts[1] ?? "", /<world_context>/);
-  assert.match(texts[2] ?? "", /<input_guide>/);
-  assert.match(texts[3] ?? "", /<tool_policy>/);
-  assert.match(texts[4] ?? "", /<hard_rules>/);
-  assert.equal(texts[5], "继续。");
-  assert.match(texts[6] ?? "", /<mechanical_state>/);
-  assert.match(texts[6] ?? "", /目标推进规则/);
-  assert.match(texts[6] ?? "", /当前没有 active Scene Beat/);
-  assert.doesNotMatch(texts[6] ?? "", /active beat 收口/);
-  assert.match(texts[7] ?? "", /<backstage_ledger>/);
-  assert.match(texts[7] ?? "", /仅 GM 可见/);
-  assert.match(texts[7] ?? "", /后台平行线账本/);
-  assert.match(texts[8] ?? "", /<presence_impressions>/);
-  assert.match(texts[9] ?? "", /<direction_contract>/);
-  // 结算投影零 style/render 模块
-  for (const text of texts) {
-    assert.doesNotMatch(text, /<style_rules>|<render_protocol>|<output_contract>/);
-  }
+  assert.equal(injected.length, 5);
+  assert.equal(texts[0], "继续。");
+  assert.match(texts[1] ?? "", /<mechanical_state>/);
+  assert.match(texts[1] ?? "", /目标推进规则/);
+  assert.match(texts[1] ?? "", /当前没有 active Scene Beat/);
+  assert.doesNotMatch(texts[1] ?? "", /active beat 收口/);
+  assert.match(texts[2] ?? "", /<backstage_ledger>/);
+  assert.match(texts[2] ?? "", /仅 GM 可见/);
+  assert.match(texts[2] ?? "", /后台平行线账本/);
+  assert.match(texts[3] ?? "", /<presence_impressions>/);
+  assert.match(texts[4] ?? "", /<final_check>/);
 });
 
 void test("buildRendererSystemPrompt assembles clean-room continuation stack", () => {
@@ -106,90 +128,70 @@ void test("buildRendererSystemPrompt adds opening guidance only for the first pr
   assert.doesNotMatch(continuationPrompt, /what is normal here before the opening event/);
 });
 
-void test("prompt assembly prefers local user prompt overrides", () => {
-  resetState();
-  const overridePath = "prompts/user/render/output-contract.md";
-  const original = existsSync(overridePath) ? readFileSync(overridePath, "utf-8") : null;
-  mkdirSync("prompts/user/render", { recursive: true });
-  writeFileSync(overridePath, "# 本地输出契约\n\n本地覆盖测试。\n");
-  try {
-    const prompt = buildRendererSystemPrompt("continuation");
-
-    assert.match(prompt, /本地覆盖测试/);
-    assert.doesNotMatch(prompt, /Final Output Contract/);
-  } finally {
-    if (original === null) {
-      rmSync(overridePath, { force: true });
-    } else {
-      writeFileSync(overridePath, original);
-    }
-  }
-});
-
-void test("injectGmPromptMessages keeps conversation history contiguous before runtime slots", () => {
+void test("injectSettlementContext keeps conversation history contiguous before runtime slots", () => {
   resetState();
   const messages: UserMessage[] = [createUserMessage("第一句。"), createUserMessage("第二句。")];
 
-  const injected = injectGmPromptMessages<UserMessage>(messages, { hasInitializedState: true });
+  const injected = injectSettlementContext<UserMessage>(messages, { hasInitializedState: true });
   const texts = injected.map((message) => textOf(message));
 
-  assert.equal(texts[5], "第一句。");
-  assert.equal(texts[6], "第二句。");
-  assert.match(texts[7] ?? "", /<mechanical_state>/);
+  assert.equal(texts[0], "第一句。");
+  assert.equal(texts[1], "第二句。");
+  assert.match(texts[2] ?? "", /<mechanical_state>/);
 });
 
-void test("injectGmPromptMessages injects prose continuity when last rendered prose is provided", () => {
+void test("injectSettlementContext injects prose continuity when last rendered prose is provided", () => {
   resetState();
   const messages: UserMessage[] = [createUserMessage("继续。")];
   const prose = "你抱起少女走进通道。";
 
-  const injected = injectGmPromptMessages<UserMessage>(messages, {
+  const injected = injectSettlementContext<UserMessage>(messages, {
     hasInitializedState: true,
     lastRenderedProse: prose,
   });
   const texts = injected.map((message) => textOf(message));
 
   // prose_continuity 插在最后一条真实玩家输入之前：保留旧历史 prefix cache，又避免被误判为当前输入。
-  assert.equal(injected.length, 11);
-  assert.match(texts[5] ?? "", /<prose_continuity>/);
-  assert.match(texts[5] ?? "", /不是本轮玩家输入/);
-  assert.match(texts[5] ?? "", /不得回应、确认或据此设置 needsRender=false/);
-  assert.match(texts[5] ?? "", /物理连续性/);
-  assert.match(texts[5] ?? "", /你抱起少女走进通道/);
-  assert.equal(texts[6], "继续。");
-  assert.match(texts[7] ?? "", /<mechanical_state>/);
+  assert.equal(injected.length, 6);
+  assert.match(texts[0] ?? "", /<prose_continuity>/);
+  assert.match(texts[0] ?? "", /不是本轮玩家输入/);
+  assert.match(texts[0] ?? "", /不得回应、确认或据此设置 needsRender=false/);
+  assert.match(texts[0] ?? "", /物理连续性/);
+  assert.match(texts[0] ?? "", /你抱起少女走进通道/);
+  assert.equal(texts[1], "继续。");
+  assert.match(texts[2] ?? "", /<mechanical_state>/);
 });
 
-void test("injectGmPromptMessages places prose continuity before only the latest user message", () => {
+void test("injectSettlementContext places prose continuity before only the latest user message", () => {
   resetState();
   const messages: UserMessage[] = [createUserMessage("旧输入。"), createUserMessage("最新输入。")];
 
-  const injected = injectGmPromptMessages<UserMessage>(messages, {
+  const injected = injectSettlementContext<UserMessage>(messages, {
     hasInitializedState: true,
     lastRenderedProse: "上一轮正文。",
   });
   const texts = injected.map((message) => textOf(message));
 
-  assert.equal(texts[5], "旧输入。");
-  assert.match(texts[6] ?? "", /<prose_continuity>/);
-  assert.equal(texts[7], "最新输入。");
-  assert.match(texts[8] ?? "", /<mechanical_state>/);
+  assert.equal(texts[0], "旧输入。");
+  assert.match(texts[1] ?? "", /<prose_continuity>/);
+  assert.equal(texts[2], "最新输入。");
+  assert.match(texts[3] ?? "", /<mechanical_state>/);
 });
 
-void test("injectGmPromptMessages skips prose continuity when no prose provided", () => {
+void test("injectSettlementContext skips prose continuity when no prose provided", () => {
   resetState();
   const messages: UserMessage[] = [createUserMessage("继续。")];
 
-  const withUndefined = injectGmPromptMessages<UserMessage>(messages, {
+  const withUndefined = injectSettlementContext<UserMessage>(messages, {
     hasInitializedState: true,
   });
-  const withEmpty = injectGmPromptMessages<UserMessage>(messages, {
+  const withEmpty = injectSettlementContext<UserMessage>(messages, {
     hasInitializedState: true,
     lastRenderedProse: "",
   });
 
-  assert.equal(withUndefined.length, 10);
-  assert.equal(withEmpty.length, 10);
+  assert.equal(withUndefined.length, 5);
+  assert.equal(withEmpty.length, 5);
 });
 
 function createUserMessage(text: string): UserMessage {
