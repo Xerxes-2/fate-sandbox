@@ -275,10 +275,67 @@ void test("a save from an older version is refused instead of streaming an empty
     copy.close();
     assert.notEqual(changes, 0);
 
+    // 状态读不了，开局表仍取得出来。
+    const kept = await post(`${origin}/api/games/old-save/save-template`, { name: "旧局" });
+    assert.equal(kept.status, 200);
     const response = await fetch(`${origin}/api/games/old-save/events`);
     assert.equal(response.status, 500);
     assert.match(await response.text(), /requires migration/u);
     assert.equal((await post(`${origin}/api/games/old-save/delete`, {})).status, 200);
+  });
+});
+
+void test("an opening form can be kept as a template and reused for new games", async () => {
+  await withServer(async ({ origin, faux }) => {
+    const opening = async (id: string): Promise<string> => {
+      const events = await fetch(`${origin}/api/games/${id}/events`);
+      assert.ok(events.body);
+      let received = "";
+      const decoder = new TextDecoder();
+      for await (const chunk of events.body) {
+        received += decoder.decode(chunk, { stream: true });
+        if (received.includes("event: status")) {
+          break;
+        }
+      }
+      return received;
+    };
+    const templates = async (): Promise<unknown> => {
+      const lobby: unknown = await (await fetch(`${origin}/api/lobby`)).json();
+      assert.ok(isRecord(lobby));
+      return lobby["templates"];
+    };
+    const id = await createGame(origin);
+    const save = (body: object): Promise<Response> =>
+      post(`${origin}/api/games/${id}/save-template`, body);
+    await post(`${origin}/api/games/${id}/save-opening`, { "protagonist.name": "周叙" });
+    faux.script.settlement.push(initializeServant(), submitPacket());
+    await post(`${origin}/api/games/${id}/start`, {});
+
+    // 已经开始的存档也能取出当初的表。
+    assert.equal((await save({ name: " 占星师 " })).status, 200);
+    assert.equal((await save({ name: " " })).status, 409);
+    assert.match(await (await save({ name: "占星师" })).text(), /已经有叫「占星师」/u);
+    assert.equal((await save({ name: "占星师", replace: true })).status, 200);
+    assert.deepEqual(await templates(), ["占星师"]);
+
+    const created: unknown = await (
+      await post(`${origin}/api/games`, { title: "第二局", template: "占星师" })
+    ).json();
+    assert.ok(isRecord(created) && typeof created["id"] === "string");
+    assert.match(await opening(created["id"]), /"protagonist\.name":"周叙"/u);
+
+    await save({ name: "另一份" });
+    const rename = (title: string): Promise<Response> =>
+      post(`${origin}/api/templates/rename`, { name: "占星师", title });
+    assert.equal((await rename("另一份")).status, 409);
+    assert.equal((await rename("占星术士")).status, 200);
+    assert.equal((await post(`${origin}/api/templates/delete`, { name: "另一份" })).status, 200);
+    assert.deepEqual(await templates(), ["占星术士"]);
+    assert.equal(
+      (await post(`${origin}/api/games`, { title: "x", template: "占星师" })).status,
+      409,
+    );
   });
 });
 

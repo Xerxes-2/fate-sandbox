@@ -18,6 +18,10 @@ const CHAT_TAB = "chat";
 
 const lobby = element("lobby", HTMLElement);
 const saves = element("saves", HTMLUListElement);
+const templatesSection = element("templates-section", HTMLElement);
+const templateList = element("templates", HTMLUListElement);
+const templateMenu = element("template", HTMLElement);
+const templateForm = element("template-form", HTMLElement);
 const createForm = element("create", HTMLFormElement);
 const createTitle = element("create-title", HTMLInputElement);
 const gamePage = element("game", HTMLElement);
@@ -51,6 +55,7 @@ let content: GameContent | undefined;
 let status: GameStatus = { kind: "idle" };
 let events: EventSource | undefined;
 let models: readonly string[] = [];
+let templates: readonly string[] = [];
 let openingView: GameView["opening"] = null;
 let selectedTab = "status";
 let noticeTimer: number | undefined;
@@ -79,7 +84,7 @@ window.addEventListener("hashchange", () => void open());
 window.addEventListener("pagehide", () => void openingForm.flush());
 createForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  void create();
+  void create({ title: createTitle.value });
 });
 opening.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -118,6 +123,12 @@ temperature.addEventListener("change", () => {
   }
 });
 exportPlayer.addEventListener("change", renderExportLinks);
+templateMenu.addEventListener("toggle", (event) => {
+  if (event.newState === "open" && gameId !== undefined) {
+    const close = (): void => templateMenu.hidePopover();
+    replaceWithForm(templateForm, templateEdit(gameId, content?.title ?? "", close));
+  }
+});
 togglePanels.addEventListener("click", () => {
   const isOpen = panels.classList.toggle("open");
   togglePanels.setAttribute("aria-expanded", String(isOpen));
@@ -151,7 +162,7 @@ async function open(): Promise<void> {
     return;
   }
   models = view.models;
-  renderSaves(view);
+  renderLobby(view);
   openingForm.setOptions(view.opening);
   if (gameId === undefined) {
     document.title = "Fate Sandbox";
@@ -180,8 +191,8 @@ async function open(): Promise<void> {
   input.focus();
 }
 
-async function create(): Promise<void> {
-  const created = await request<{ id: string }>("/api/games", { title: createTitle.value });
+async function create(body: { title: string; template?: string }): Promise<void> {
+  const created = await request<{ id: string }>("/api/games", body);
   if (created === undefined) {
     return;
   }
@@ -244,53 +255,150 @@ async function request<T>(path: string, body?: Record<string, unknown>): Promise
   }
 }
 
-function renderSaves(view: LobbyView): void {
+function renderTemplates(names: readonly string[]): void {
+  templates = names;
+  templatesSection.hidden = names.length === 0;
+  templateList.replaceChildren(...names.map((name) => listItem(templateRow(name))));
+}
+
+function renderLobby(view: LobbyView): void {
+  renderTemplates(view.templates);
   if (view.games.length === 0) {
     const empty = node("li", "还没有存档。");
     empty.className = "empty";
     saves.replaceChildren(empty);
     return;
   }
-  saves.replaceChildren(
-    ...view.games.map((game) => {
-      const item = node("li");
-      renderSave(item, game);
-      return item;
+  saves.replaceChildren(...view.games.map((game) => listItem(saveRow(game))));
+}
+
+/** 存档页的一行：主链接或按钮，后面跟着就地展开的操作。 */
+interface Row {
+  title: string;
+  lead: HTMLElement;
+  removal: string;
+  rename: (title: string) => Promise<void>;
+  remove: () => Promise<void>;
+  /** 排在改名和删除前面的操作。 */
+  more?: { label: string; edit: (close: () => void) => InlineEdit };
+}
+
+function saveRow(game: SaveSummary): Row {
+  const lead = node("a", game.title);
+  lead.href = `#${game.id}`;
+  lead.append(timeElement(game.updatedAt));
+  return {
+    title: game.title,
+    lead,
+    removal: "所有分支都会一起删除，无法恢复。",
+    rename: (next) =>
+      changeLobby(`/api/games/${game.id}/rename`, { title: next }, `a[href="#${game.id}"]`),
+    remove: () => changeLobby(`/api/games/${game.id}/delete`),
+    more: { label: "存为预设", edit: (close) => templateEdit(game.id, game.title, close) },
+  };
+}
+
+function templateRow(name: string): Row {
+  const lead = actionButton(name, () => void create({ title: name, template: name }));
+  lead.append(node("span", "用它开新局"));
+  return {
+    title: name,
+    lead,
+    removal: "已经开始的存档不受影响。",
+    rename: (next) => changeLobby("/api/templates/rename", { name, title: next }),
+    remove: () => changeLobby("/api/templates/delete", { name }),
+  };
+}
+
+function listItem(row: Row): HTMLLIElement {
+  const item = node("li");
+  renderRow(item, row);
+  return item;
+}
+
+function renderRow(item: HTMLLIElement, row: Row): void {
+  const { title: name, lead, removal, more } = row;
+  const action = (label: string, edit: (close: () => void) => InlineEdit): HTMLButtonElement => {
+    const button = actionButton(label, () => {
+      replaceWithForm(
+        item,
+        edit(() => {
+          renderRow(item, row);
+          [...item.querySelectorAll("button")]
+            .find(({ textContent }) => textContent === label)
+            ?.focus();
+        }),
+      );
+    });
+    button.className = "quiet";
+    button.ariaLabel = `${label}「${name}」`;
+    return button;
+  };
+  item.replaceChildren(
+    lead,
+    ...(more === undefined ? [] : [action(more.label, more.edit)]),
+    action("重命名", (close) => {
+      const field = nameField(name, `「${name}」的新名字`);
+      return {
+        content: field,
+        confirm: "保存",
+        focus: field,
+        close,
+        run: () => row.rename(field.value),
+      };
     }),
+    action("删除", (close) => ({
+      content: node("p", `删除「${name}」？${removal}`),
+      confirm: "删除",
+      close,
+      run: row.remove,
+    })),
   );
 }
 
-function renderSave(item: HTMLLIElement, game: SaveSummary): void {
-  const link = node("a", game.title);
-  link.href = `#${game.id}`;
-  link.append(timeElement(game.updatedAt));
-  const rename = actionButton("重命名", () => {
-    const field = node("input");
-    field.value = game.title;
-    field.maxLength = createTitle.maxLength;
-    field.ariaLabel = `「${game.title}」的新名字`;
-    editSave(item, game, {
-      content: field,
-      confirm: "保存",
-      focus: field,
-      run: () => changeSave(game.id, "rename", { title: field.value }),
-      restore: 0,
-    });
-    field.select();
-  });
-  rename.className = "quiet";
-  rename.ariaLabel = `重命名「${game.title}」`;
-  const remove = actionButton("删除", () => {
-    editSave(item, game, {
-      content: node("p", `删除「${game.title}」？所有分支都会一起删除，无法恢复。`),
-      confirm: "删除",
-      run: () => changeSave(game.id, "delete"),
-      restore: 1,
-    });
-  });
-  remove.className = "quiet";
-  remove.ariaLabel = `删除「${game.title}」`;
-  item.replaceChildren(link, rename, remove);
+function nameField(value: string, label: string): HTMLInputElement {
+  const field = node("input");
+  field.value = value;
+  field.maxLength = createTitle.maxLength;
+  field.ariaLabel = label;
+  return field;
+}
+
+function templateEdit(id: string, name: string, close: () => void): InlineEdit {
+  const field = nameField(name, "预设名");
+  const hint = node("p", "已有同名预设，保存会覆盖它。");
+  hint.className = "hint";
+  const isTaken = (): boolean => templates.includes(field.value.trim());
+  const update = (): void => {
+    hint.hidden = !isTaken();
+  };
+  field.addEventListener("input", update);
+  update();
+  const box = node("div");
+  box.className = "template-name";
+  box.append(field, hint);
+  return {
+    content: box,
+    confirm: "保存",
+    focus: field,
+    close,
+    run: async () => {
+      const body = { name: field.value, replace: isTaken() };
+      // 表单上刚写的字也要存进去；在存档页时没有打开的表单。
+      if (id === gameId && !(await openingForm.flush())) {
+        return;
+      }
+      if ((await request(`/api/games/${id}/save-template`, body)) === undefined) {
+        return;
+      }
+      close();
+      show(`已存为预设「${field.value.trim()}」。`);
+      const view = await request<LobbyView>("/api/lobby");
+      if (view !== undefined) {
+        renderTemplates(view.templates);
+      }
+    },
+  };
 }
 
 interface InlineEdit {
@@ -300,21 +408,6 @@ interface InlineEdit {
   focus?: HTMLElement;
   run: () => Promise<void>;
   close: () => void;
-}
-
-/** 就地把一行存档换成表单；取消或按 Esc 恢复原样。 */
-function editSave(
-  item: HTMLLIElement,
-  game: SaveSummary,
-  { restore, ...edit }: Omit<InlineEdit, "close"> & { restore: number },
-): void {
-  replaceWithForm(item, {
-    ...edit,
-    close: () => {
-      renderSave(item, game);
-      item.querySelectorAll("button")[restore]?.focus();
-    },
-  });
 }
 
 function replaceWithForm(parent: HTMLElement, edit: InlineEdit): void {
@@ -338,21 +431,25 @@ function replaceWithForm(parent: HTMLElement, edit: InlineEdit): void {
   });
   parent.replaceChildren(form);
   (edit.focus ?? cancel).focus();
+  if (edit.focus instanceof HTMLInputElement) {
+    edit.focus.select();
+  }
 }
 
-async function changeSave(
-  id: string,
-  action: "rename" | "delete",
+async function changeLobby(
+  path: string,
   body: Record<string, unknown> = {},
+  focus?: string,
 ): Promise<void> {
-  if ((await request(`/api/games/${id}/${action}`, body)) === undefined) {
+  if ((await request(path, body)) === undefined) {
     return;
   }
   const view = await request<LobbyView>("/api/lobby");
   if (view !== undefined) {
-    renderSaves(view);
-    // 表单已经不在了；焦点落到改过的那一行，删掉的话回到新建框。
-    (saves.querySelector<HTMLElement>(`a[href="#${id}"]`) ?? createTitle).focus();
+    renderLobby(view);
+    // 表单已经不在了；焦点落到改过的那一行，没有的话回到新建框。
+    const row = focus === undefined ? null : saves.querySelector<HTMLElement>(focus);
+    (row ?? createTitle).focus();
   }
 }
 

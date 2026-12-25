@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 
+import { openingValues } from "../engine/core/campaign/opening-edits.ts";
 import { isRecord } from "../engine/core/utils/typebox-validation.ts";
 import { openingOptions, type OpeningOptions } from "../engine/prompt-assembly/opening-request.ts";
 import { CHAT_IMAGE_TYPE } from "./chat-image.ts";
@@ -37,6 +38,8 @@ const ASSETS: Readonly<Record<string, { file: string; type: string }>> = {
 
 export interface LobbyView {
   games: GameSummary[];
+  /** 开局预设的名字。 */
+  templates: string[];
   models: string[];
   opening: OpeningOptions;
 }
@@ -98,6 +101,7 @@ async function route(
     if (pathname === "/api/lobby") {
       const view: LobbyView = {
         games: await options.library.list(),
+        templates: await options.library.templates.names(),
         models: await options.listModels(),
         opening: openingOptions(),
       };
@@ -128,8 +132,17 @@ async function route(
       pathname.endsWith("/chat") ? MAX_CHAT_BODY_BYTES : MAX_BODY_BYTES,
     );
     if (pathname === "/api/games") {
-      const game = await options.library.create(stringField(body, "title"));
-      sendJson(response, 201, { id: game.id });
+      sendJson(response, 201, { id: await createGame(options.library, body) });
+      return;
+    }
+    if (pathname === "/api/templates/rename") {
+      await options.library.templates.rename(stringField(body, "name"), stringField(body, "title"));
+      sendJson(response, 200, {});
+      return;
+    }
+    if (pathname === "/api/templates/delete") {
+      await options.library.templates.remove(stringField(body, "name"));
+      sendJson(response, 200, {});
       return;
     }
     const [, id, action] = /^\/api\/games\/([a-z0-9-]+)\/([a-z-]+)$/u.exec(pathname) ?? [];
@@ -140,6 +153,18 @@ async function route(
     }
   }
   throw new HttpError(404, "没有这个地址。");
+}
+
+async function createGame(library: GameLibrary, body: Record<string, unknown>): Promise<string> {
+  const title = stringField(body, "title");
+  if (body["template"] === undefined) {
+    return (await library.create(title)).id;
+  }
+  // 先读预设再建存档：读不了时不留下空存档。
+  const draft = await library.templates.get(stringField(body, "template"));
+  const game = await library.create(title);
+  await game.saveOpening(openingValues(draft));
+  return game.id;
 }
 
 /** 改名和删除不打开存档，所以对打不开的存档也有效。 */
@@ -154,6 +179,10 @@ async function runSaveAction(
       return library.rename(id, stringField(body, "title"));
     case "delete":
       return library.remove(id);
+    case "save-template": {
+      const draft = await (await library.get(id)).openingDraft();
+      return library.templates.save(stringField(body, "name"), draft, body["replace"] === true);
+    }
     default:
       return runAction(await library.get(id), action, body);
   }

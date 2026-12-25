@@ -27,7 +27,7 @@ import {
   UserEntry,
 } from "@earendil-works/pi-durable";
 
-import { sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
+import { type OpeningDraft, sealOpeningSheet } from "../engine/core/campaign/opening-sheet.ts";
 import { beginTurnTrace } from "../engine/debug/api-trace.ts";
 import { openingBriefing, openingInvocation } from "../engine/prompt-assembly/opening-request.ts";
 import { parseSkillInvocation } from "../engine/prompt-assembly/skill-invocation.ts";
@@ -276,6 +276,11 @@ export class Game {
   /** 保存玩家在开局表单上的改动，按字段路径给出。 */
   saveOpening(edits: unknown): Promise<void> {
     return this.#exclusive((context) => this.#desk.save(edits, context));
+  }
+
+  /** 这份存档的开局表，开局之后也留着；只读表单，旧版本留下的存档也取得出来。 */
+  openingDraft(): Promise<OpeningDraft> {
+    return this.#desk.draft(BACKGROUND_CONTEXT);
   }
 
   /** 玩家发给开局助手的一张图。 */

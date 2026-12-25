@@ -124,21 +124,21 @@ a {
   margin-top: 2.5rem;
 }
 
-#saves {
+#lobby .saves {
   margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line);
 }
 
-#saves li {
+#lobby .saves li {
   display: flex;
   gap: 1rem;
   align-items: baseline;
   border-bottom: 1px solid var(--line);
 }
 
-#saves a {
+#lobby .saves a {
   display: flex;
   flex: 1;
   justify-content: space-between;
@@ -149,8 +149,47 @@ a {
   text-decoration: none;
 }
 
-#saves time {
+#lobby .saves time {
   flex: none;
+}
+
+#lobby .saves li > button:not(.quiet) {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.8rem 0.2rem;
+  border: 0;
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+#lobby .saves li > button:not(.quiet):hover {
+  color: var(--seal);
+}
+
+#lobby .saves li > button span {
+  flex: none;
+  color: var(--muted);
+}
+
+.template-name input {
+  width: 100%;
+  min-width: 0;
+}
+
+.template-name .hint {
+  margin: 0.3rem 0 0;
+}
+
+#template-form .inline-form {
+  flex-wrap: wrap;
+}
+
+#template-form .template-name {
+  flex-basis: 100%;
 }
 
 .quiet {
@@ -186,12 +225,12 @@ a {
   flex: none;
 }
 
-#saves a:hover {
+#lobby .saves a:hover {
   color: var(--seal);
 }
 
-#saves time,
-#saves .empty {
+#lobby .saves time,
+#lobby .saves .empty {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }

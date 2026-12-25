@@ -20,7 +20,11 @@
       </form>
       <section aria-labelledby="saves-heading">
         <h2 id="saves-heading">继续</h2>
-        <ul id="saves"></ul>
+        <ul id="saves" class="saves"></ul>
+      </section>
+      <section id="templates-section" aria-labelledby="templates-heading" hidden>
+        <h2 id="templates-heading">开局预设</h2>
+        <ul id="templates" class="saves"></ul>
       </section>
     </main>
 
@@ -28,6 +32,7 @@
       <header>
         <a href="#" class="back">存档</a>
         <h1 id="title"></h1>
+        <button type="button" popovertarget="template">存为预设</button>
         <button type="button" popovertarget="settings">设置</button>
         <button type="button" id="open-export" popovertarget="export" disabled>导出</button>
         <button type="button" id="toggle-panels" aria-expanded="false" aria-controls="panels">
@@ -64,6 +69,10 @@
             越高措辞越多变。有些模型不接受这个设置，正文写不出来时请留空。
           </p>
         </div>
+      </section>
+      <section id="template" class="menu" popover aria-label="存为预设">
+        <p class="hint">把这一局的开局表存下来，以后在存档页用它开新局。和助手的对话不会存。</p>
+        <div id="template-form"></div>
       </section>
       <section id="export" class="menu" popover aria-label="导出成书">
         <p class="hint">导出当前分支已经写出的正文。</p>
