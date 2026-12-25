@@ -1,5 +1,6 @@
 import { CAMPAIGN_PRESETS, getCampaignPreset } from "../../world-data/campaign-presets.ts";
 import { OPENING_SCENARIOS, type OpeningScenario } from "../../world-data/opening-scenarios.ts";
+import { worldRules } from "../../world-data/world-rules.ts";
 import { canonRolesOf } from "../core/campaign/canon-role.ts";
 import {
   FIELD_SETS,
@@ -98,7 +99,8 @@ export function openingMessage(sheet: OpeningSheet): string {
 }
 
 function worldlineNotes({ presetId }: OpeningSheet): string {
-  const notes = getCampaignPreset(presetId).openingNotes ?? [];
+  const { timeline, openingNotes = [] } = getCampaignPreset(presetId);
+  const notes = [...worldRules(timeline), ...openingNotes];
   return notes.length === 0
     ? ""
     : ["## 本世界线的注意事项", "", ...notes.map((note) => `- ${note}`)].join("\n");

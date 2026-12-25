@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resetState } from "../core/state/state-store.ts";
+import { configureCampaign } from "../core/campaign/campaign.ts";
+import { cloneState, commitState, resetState } from "../core/state/state-store.ts";
 import {
   buildRendererSystemPrompt,
   buildSettlementSystemPrompt,
@@ -91,6 +92,21 @@ void test("injectSettlementContext appends the turn's state and the final check"
   assert.match(texts[2] ?? "", /后台平行线账本/);
   assert.match(texts[3] ?? "", /<presence_impressions>/);
   assert.match(texts[4] ?? "", /<final_check>/);
+});
+
+void test("worldline rules stay in every settlement request, not only the opening", () => {
+  resetState();
+  const messages: UserMessage[] = [createUserMessage("继续。")];
+  const request = (): string =>
+    injectSettlementContext<UserMessage>(messages, { hasInitializedState: true })
+      .map((message) => textOf(message))
+      .join("\n");
+  assert.doesNotMatch(request(), /这条世界线的规矩/u);
+
+  const draft = cloneState();
+  configureCampaign(draft, { presetId: "carnival_phantasm", reason: "测试世界线规矩" });
+  commitState(draft);
+  assert.match(request(), /这条世界线的规矩：[^\n]*不得产生真正的角色死亡/u);
 });
 
 void test("buildRendererSystemPrompt assembles clean-room continuation stack", () => {

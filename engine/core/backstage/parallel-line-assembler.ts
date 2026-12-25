@@ -18,6 +18,7 @@ import type {
 import { Temporal } from "@js-temporal/polyfill";
 
 import { getTimelinePressureSlots } from "../../../world-data/timeline-pressure-palettes.ts";
+import { worldRules } from "../../../world-data/world-rules.ts";
 import { allActorAgendas } from "../secrets/secret-actor-state.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 import { offscreenTimeRange } from "./offscreen-event.ts";
@@ -69,7 +70,10 @@ export function assembleParallelLineInput(
   return {
     lineId,
     timelineId: timeline,
-    genreContract: `${state.public.campaign.title}：${state.public.campaign.premise}`,
+    genreContract: [
+      `${state.public.campaign.title}：${state.public.campaign.premise}`,
+      ...worldRules(timeline),
+    ].join("\n"),
     activePressurePalette,
     timeWindow: buildTimeWindow(state, lineId, input.elapsedMinutes),
     currentArc,

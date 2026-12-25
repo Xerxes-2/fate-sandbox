@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { worldRules } from "../../world-data/world-rules.ts";
 import { formatPresenceImpressionCards } from "../core/actor/actor-impression.ts";
 import { buildBackstageGmBrief } from "../core/backstage/backstage-brief.ts";
 import { buildGmBrief } from "../core/state/public-projection.ts";
@@ -225,10 +226,13 @@ function buildBackstageLedgerText(): string {
 }
 
 function buildStatePressureText(): string {
+  const publicState = getPublicState();
+  const rules = worldRules(publicState.campaign.timeline);
   return [
     "当前机械状态简报由 public state 派生，只读参考，工具返回值优先。",
     "",
-    buildGmBrief(getPublicState()),
+    buildGmBrief(publicState),
+    ...(rules.length === 0 ? [] : [`这条世界线的规矩：${rules.join("")}`]),
     "",
     "这份简报只用于压住叙事倾向，不能替代工具调用；本轮任何工具返回值都覆盖简报。",
   ].join("\n");
