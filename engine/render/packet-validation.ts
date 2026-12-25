@@ -174,7 +174,7 @@ function assertExistingPresentActor(
   }
   if (!ctx.presentActorIds.has(actorId)) {
     errors.push(
-      `${path} 指向不在场的 actor：${actorId}。远程/投影/通讯请先用 set_scene_presence 建模在场，再写 stance。`,
+      `${path} 指向不在场的 actor：${actorId}。远程/投影/通讯请先用 commit_turn 的 scene-presence 事件写进在场名单，再写 stance。`,
     );
   }
 }

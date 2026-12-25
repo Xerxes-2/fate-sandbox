@@ -3,8 +3,8 @@ import type { State } from "../state/state.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { commitTurnTool } from "../../../tools/settlement/commit-turn.ts";
 import { initializeNewGameTool } from "../../../tools/settlement/initialize-new-game.ts";
-import { updateServantFormTool } from "../../../tools/settlement/update-servant-form.ts";
 import { upsertActorTool } from "../../../tools/settlement/upsert-actor.ts";
 import { setScenePresence } from "../actor/actor.ts";
 import { buildGmBrief } from "../state/public-projection.ts";
@@ -44,16 +44,21 @@ function contractedServant(): State {
       reason: "登记人物",
     });
   }
-  updateServantFormTool({
-    kind: "change-contract",
-    actorId: SERVANT,
-    contract: {
-      masterActorId: MASTER,
-      masterName: "岸波白野",
-      status: "stable",
-      manaSupply: "sufficient",
-    },
-    reason: "契约成立",
+  commitTurnTool({
+    time: { kind: "elapsed", elapsedMinutes: 1, reason: "契约成立" },
+    events: [
+      {
+        kind: "change-contract",
+        actorId: SERVANT,
+        contract: {
+          masterActorId: MASTER,
+          masterName: "岸波白野",
+          status: "stable",
+          manaSupply: "sufficient",
+        },
+        reason: "契约成立",
+      },
+    ],
   });
   return cloneState();
 }

@@ -4,7 +4,7 @@ import type { ServantFormEvent } from "./servant-schema.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { updateServantFormTool } from "../../../tools/settlement/update-servant-form.ts";
+import { commitTurnTool } from "../../../tools/settlement/commit-turn.ts";
 import { upsertActorTool } from "../../../tools/settlement/upsert-actor.ts";
 import { buildGmBrief, buildStatusMarkdown } from "../state/public-projection.ts";
 import { cloneState, getState, resetState } from "../state/state-store.ts";
@@ -54,11 +54,18 @@ function setup(): void {
   });
 }
 
+function commitServantEvent(event: ServantFormEvent): void {
+  commitTurnTool({
+    time: { kind: "elapsed", elapsedMinutes: 1, reason: event.reason },
+    events: [event],
+  });
+}
+
 function changeContract(
   status: "stable" | "cut",
   extra: Partial<Extract<ServantFormEvent, { kind: "change-contract" }>> = {},
 ): void {
-  updateServantFormTool({
+  commitServantEvent({
     kind: "change-contract",
     actorId: SERVANT,
     contract: {
@@ -73,7 +80,7 @@ function changeContract(
 }
 
 function command(text: string): void {
-  updateServantFormTool({
+  commitServantEvent({
     kind: "use-command-spell",
     actorId: SERVANT,
     command: text,

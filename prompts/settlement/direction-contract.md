@@ -25,7 +25,7 @@ The packet is the only thing the renderer knows about this turn: a change you le
     - Good: "writes another name in the empty slot and caps the pen", "cuts in over the player to demand a two-minute halt", "pushes the last piece of cake across the table and says it was bought for her". These are concrete initiatives the renderer can stage.
 - `npcOmissions` (`binding`, optional): use this field only when the renderer must know that a present NPC cannot or will not act, such as someone unconscious or restrained.
   - `playerSafeNote` is only the surface the player can perceive, such as "stands silent by the door".
-  - Nobody appears in both `npcStances` and `npcOmissions`, and everyone in either is present in the scene. Establish remote, phone, or dream presence with `set_scene_presence` first.
+  - Nobody appears in both `npcStances` and `npcOmissions`, and everyone in either is present in the scene. Establish remote, phone, or dream presence with a `scene-presence` event first.
 - `leadDecision` (`binding`): required when the GM Brief says an NPC leads, omitted when the protagonist leads. `actorId` is that NPC; `decision` is what they have settled, as the protagonist sees or hears it, written as a statement. The same NPC also needs a `move` that puts it into action.
   - Bad: "asks Saber where to go next", "waits for Saber to say something". These hand the decision back.
   - Good: "she will look at the notice board upstairs before resting, and Saber is to stay hidden on the way". If nothing changed, write the next step of the plan already under way.

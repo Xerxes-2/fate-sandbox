@@ -43,11 +43,15 @@ export const ECONOMY_EVENT_KINDS = [
 const ECONOMY_EVENT_KIND_SCHEMA = stringEnumSchema(ECONOMY_EVENT_KINDS);
 
 const NON_NEGATIVE_AMOUNT_SCHEMA = Type.Integer({ minimum: 0 });
+const OWNER_ACTOR_ID_SCHEMA = Type.String({
+  minLength: 1,
+  description: "不写 purseId 时，用此人唯一的随身账户",
+});
 
 export const SPEND_MONEY_EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("spend-money"),
   purseId: Type.Optional(Type.String({ minLength: 1 })),
-  ownerActorId: Type.Optional(Type.String({ minLength: 1 })),
+  ownerActorId: Type.Optional(OWNER_ACTOR_ID_SCHEMA),
   amount: NON_NEGATIVE_AMOUNT_SCHEMA,
   reason: Type.String({ minLength: 1 }),
 });
@@ -55,7 +59,7 @@ export const SPEND_MONEY_EVENT_SCHEMA = Type.Object({
 export const GAIN_MONEY_EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("gain-money"),
   purseId: Type.Optional(Type.String({ minLength: 1 })),
-  ownerActorId: Type.Optional(Type.String({ minLength: 1 })),
+  ownerActorId: Type.Optional(OWNER_ACTOR_ID_SCHEMA),
   amount: NON_NEGATIVE_AMOUNT_SCHEMA,
   source: MONEY_GAIN_SOURCE_SCHEMA,
   counterparty: Type.String({ minLength: 1 }),
@@ -91,7 +95,9 @@ export const REPAY_DEBT_EVENT_SCHEMA = Type.Object({
   kind: Type.Literal("repay-debt"),
   debtId: Type.String({ minLength: 1 }),
   amount: NON_NEGATIVE_AMOUNT_SCHEMA,
-  purseId: Type.Optional(Type.String({ minLength: 1 })),
+  purseId: Type.Optional(
+    Type.String({ minLength: 1, description: "用钱还才写；抵债或对方免除就省略" }),
+  ),
   reason: Type.String({ minLength: 1 }),
 });
 

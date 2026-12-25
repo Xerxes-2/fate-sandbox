@@ -18,18 +18,8 @@ export function getStateSchemaTool(): ToolResult {
       "turnLog",
     ],
     secretBoundary: "普通工具只读写 public；secrets 仅供 秘密登记、揭开和 debug 路径使用。",
-    regularTools: [
-      "get_status",
-      "commit_turn",
-      "record_memory",
-      "upsert_actor",
-      "update_actor_condition",
-      "update_economy",
-      "update_servant_form",
-      "record_secret",
-      "disclose_fact",
-    ],
-    debugOnly: ["get_state_schema", "override_locked_fact", "reset_state"],
+    regularTools: ["commit_turn", "upsert_actor", "record_secret", "disclose_fact"],
+    debugOnly: ["configure_campaign", "get_state_schema", "override_locked_fact", "reset_state"],
     forbidden: "常规玩法禁止 raw JSON Patch；必须使用领域事件工具。",
   };
   return textResult(JSON.stringify(schema, null, 2));

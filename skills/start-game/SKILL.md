@@ -45,13 +45,12 @@
 
 ## 初始化
 
-- 必须调用 `initialize_new_game`；不要手动拼 `configure_campaign` / `upsert_actor` / `record_secret` 初始化链。字段见后面的「主角的初始化」。
+- 主角和世界线一次由 `initialize_new_game` 建好，不要再用别的工具拼。字段见后面的「主角的初始化」。
 - 冷门作品，或涉及憑依、伪装、身份分裂、召唤例外、跨世界角色的开局，先按「先查资料」查清，再初始化。
 - 它的输入不足以表达特殊开局时，先用它建立最小可运行 state，再用窄领域工具补上明确的缺口。
 - 每个 preset 都自带开局日期和时刻。玩家没有指定时间就不要传 `startOverride`，也不要自己挑季节或日期。
 - 玩家指定了时间才传 `startOverride`：`startedAt` 是 UTC ISO instant，`playerRequest` 引用玩家原话。
 - 如果用户说“当地晚上”，必须按 campaign timezone 换算成 UTC。
-- 不要为了地点修正传 `elapsedMinutes=0`；无时间流逝用 `set-location`。
 
 ## 登记人物
 
@@ -64,6 +63,8 @@
 - 这里只有人和打算，没有真相、谜底或线索。
 
 这份账本之后每轮都会出现在你的后台简报里。
+
+登记完，用一次 `commit_turn` 写入开场的其余状态：`time` 填 1 分钟，`events` 里按需放 `set-location`、`scene-presence`、`change-contract`。
 
 ## 自检
 

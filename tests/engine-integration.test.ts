@@ -11,7 +11,6 @@ import { recallMemoryTool } from "../tools/settlement/recall-memory.ts";
 import { recordOffscreenEventTool } from "../tools/settlement/record-offscreen-event.ts";
 import { recordSecretTool } from "../tools/settlement/record-secret.ts";
 import { resolveCombatExchangeTool } from "../tools/settlement/resolve-combat-exchange.ts";
-import { setScenePresenceTool } from "../tools/settlement/set-scene-presence.ts";
 import { updateHookTool } from "../tools/settlement/update-hook.ts";
 import { updateNpcTool } from "../tools/settlement/update-npc.ts";
 import { upsertActorTool } from "../tools/settlement/upsert-actor.ts";
@@ -61,10 +60,16 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     },
     reason: "集成走查引入 NPC",
   });
-  setScenePresenceTool({
-    presentActorIds: ["fuyuki-student", "tohsaka-rin"],
-    allyActorIds: [],
-    reason: "凛加入调查",
+  commitTurnTool({
+    time: { kind: "elapsed", elapsedMinutes: 1, reason: "凛加入调查" },
+    events: [
+      {
+        kind: "scene-presence",
+        presentActorIds: ["fuyuki-student", "tohsaka-rin"],
+        allyActorIds: [],
+        reason: "凛加入调查",
+      },
+    ],
   });
   assert.ok(getState().public.scene.presentActorIds.includes("tohsaka-rin"));
 
@@ -106,6 +111,7 @@ void test("full Fate slice runs end to end through the tool layer", () => {
         kind: "add-threat",
         summary: "结界内侧传来令人不安的低鸣。",
         severity: "medium",
+        reason: "走查",
       },
       {
         kind: "record-daily-event",
@@ -164,11 +170,12 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     summary: "交锋落点结算。",
     time: { kind: "elapsed", elapsedMinutes: 1, reason: "交锋后整备。" },
     events: [
-      { kind: "add-objective", summary: "掩护御主撤离后重新集结" },
+      { kind: "add-objective", summary: "掩护御主撤离后重新集结", reason: "走查" },
       {
         kind: "add-threat",
         summary: "Caster 阵地术式仍在锁定撤离路线。",
         severity: "high",
+        reason: "走查",
       },
       {
         kind: "spend-mana",

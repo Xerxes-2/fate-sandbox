@@ -62,11 +62,6 @@ export function getBackstageResults(): BackstageResults {
   return currentSlot().backstageResults;
 }
 
-/** 当前槽的身份；供按局去重的调用方用作 WeakMap key。 */
-export function currentStateSlot(): object {
-  return currentSlot();
-}
-
 /**
  * Game State Store 的唯一提交入口。仅供 Domain Event Tool Runner 与
  * store 生命周期代码（new game、debug 工具）调用；领域事件函数

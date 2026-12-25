@@ -48,10 +48,12 @@ export function recordOffscreenEventTool(params: unknown): ToolResult {
   });
 }
 
-/** player-known 有专属指引（改用 record_memory），必须先于 schema 枚举报错。 */
+/** player-known 有专属指引（改用 commit_turn 的记忆事件），必须先于 schema 枚举报错。 */
 function assertNotPlayerKnown(params: unknown): void {
   if (isRecord(params) && params["visibility"] === "player-known") {
-    throw new Error("record_offscreen_event 禁止写入 player-known；请改用 record_memory。");
+    throw new Error(
+      "record_offscreen_event 禁止写入 player-known；请改用 commit_turn 的记忆事件。",
+    );
   }
 }
 
@@ -64,7 +66,7 @@ export const recordOffscreenEventToolDefinition: FateToolDefinition = {
     "- NPC 阵营在视野外侦察/准备/转移/调结界/传令\n" +
     "- 保存 future hooks 但暂不入 public memory\n\n" +
     "禁区：\n" +
-    "- 写入 player-known（公开事实用 record_memory 或对应 update 工具）\n" +
+    "- 写入 player-known（公开事实用 commit_turn 的记忆事件）\n" +
     "- 把 privateSummary 原样展示给玩家\n" +
     "- 越过剧情窗口或违反 forbiddenEscalations",
   parameters: Type.Object({

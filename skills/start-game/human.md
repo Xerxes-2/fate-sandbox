@@ -31,4 +31,4 @@
 - 主角会魔术或手背已有令咒时，在 `protagonist` 里一次写齐，不必事后重新登记主角：`"roles": [{ "kind": "master" }]`，`"magecraft": { "circuits": { "count": "三条细弱的回路", "quality": "E", "od": 100, "status": "normal", "traits": ["占星"] }, "disciplines": [{ "name": "占星", "rank": "E", "notes": "家传的入门程度" }], "affiliation": null }`。
 - 非圣杯战争开局不要强行写令咒、从者、七骑规则。
 - 穿越者的原作知识不要写成 confirmed world fact。
-- 若需要记录角色已知事实，初始化后再用 `record_memory` 写 `protagonist-known`，并遵守 claims 证据规则。
+- 主角已知、以后还用得上的事实，在开场的 `commit_turn` 里用 `pin-fact` 记下。

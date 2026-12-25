@@ -14,7 +14,7 @@ import {
 import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-validation.ts";
 
 /**
- * Servant 领域事件（update_servant_form 工具）边界 schema：单一事实来源。
+ * Servant 领域事件（commit_turn 子事件）边界 schema：单一事实来源。
  * ServantFormEvent 类型由此派生（servant.ts re-export 原名）。
  *
  * modifier.id / defect.id 保持 Optional：缺省时由引擎 createId 生成。

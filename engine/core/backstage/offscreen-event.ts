@@ -39,7 +39,9 @@ export function recordOffscreenEvent(
   const eventId = createId(draft, "offscreen-event");
   const visibility = assertOffscreenEventVisibility(input.visibility);
   if (visibility === "player-known") {
-    throw new Error("record_offscreen_event 不能直接写入 player-known；请改用 record_memory。");
+    throw new Error(
+      "record_offscreen_event 不能直接写入 player-known；请改用 commit_turn 的记忆事件。",
+    );
   }
   const lineId = assertNonEmptyString(input.lineId, "lineId");
   const actorIds = input.actorIds.map((actorId) => assertNonEmptyString(actorId, "actorIds[]"));
@@ -78,7 +80,7 @@ export function recordOffscreenEvent(
   const facts = input.facts.map((fact) => {
     if (fact.knownBy.includes(draft.public.protagonistActorId)) {
       throw new Error(
-        `幕后事实的 knownBy 不能包含主角：${fact.text}。主角已知的事请改用 record_memory。`,
+        `幕后事实的 knownBy 不能包含主角：${fact.text}。主角已知的事请改用 commit_turn 的记忆事件。`,
       );
     }
     return pushFact(draft, {

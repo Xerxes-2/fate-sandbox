@@ -1,3 +1,6 @@
+import type { JsonValue } from "@earendil-works/pi-ai";
+
+import { validateToolArguments } from "@earendil-works/pi-ai/utils/validation";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -132,6 +135,7 @@ void test("commitTurnTool accepts canonical non-time event kinds only", () => {
       {
         kind: "add-objective",
         summary: "确认门外是否安全",
+        reason: "门外有动静",
       },
     ],
   });
@@ -139,34 +143,21 @@ void test("commitTurnTool accepts canonical non-time event kinds only", () => {
   assert.match(result.content[0]?.text ?? "", /回合已提交/);
 });
 
-void test("commitTurnTool ignores blank objectiveId when objectiveSummary is present", () => {
-  resetState();
-  beginBeatViaTool(["占位目标"]);
-
-  commitTurnTool({
-    summary: "添加目标。",
-    time: { kind: "elapsed", elapsedMinutes: 1, reason: "添加目标推进一个最小时间单位。" },
-    events: [
-      {
-        kind: "add-objective",
-        summary: "确认门外是否安全",
-      },
-    ],
-  });
-
-  const result = commitTurnTool({
-    summary: "解决目标。",
-    time: { kind: "elapsed", elapsedMinutes: 1, reason: "解决目标推进一个最小时间单位。" },
-    events: [
-      {
-        kind: "resolve-objective",
-        objectiveId: "",
-        objectiveSummary: "确认门外是否安全",
-      },
-    ],
-  });
-
-  assert.match(result.content[0]?.text ?? "", /回合已提交/);
+void test("the examples in the commit_turn description pass the host's own argument check", () => {
+  const { description, name, parameters } = commitTurnToolDefinition;
+  const examples = description.split("\n").filter((line) => line.startsWith("  { kind:"));
+  assert.equal(examples.length, 4);
+  // 示例是 JS 写法的单行对象；补上键的引号就是 JSON，省略号换成一个占位目标。
+  const events: JsonValue[] = examples.map((line) =>
+    JSON.parse(line.replace("[...]", '["目标"]').replace(/([{,] )(\w+):/gu, '$1"$2":')),
+  );
+  const time = { kind: "elapsed", elapsedMinutes: 1, reason: "示例。" };
+  assert.doesNotThrow(() =>
+    validateToolArguments(
+      { name, description, parameters },
+      { type: "toolCall", id: "example", name, arguments: { time, events } },
+    ),
+  );
 });
 
 void test("complete-beat settles objective and continued-threat obligations", () => {

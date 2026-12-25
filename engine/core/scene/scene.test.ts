@@ -376,7 +376,7 @@ void test("transitionSceneBeat clears completed window and can open next beat", 
   const result = transitionSceneBeat(draft, {
     completedBeatId: "wrapup",
     resolvedObjectiveIds: beat.objectiveIds,
-    memoryPrompt: "如果侦察结果有长期影响，调用 record_memory。",
+    memoryPrompt: "如果侦察结果有长期影响，用 pin-fact 记下。",
     reason: "beat 完成",
   });
   beginSceneBeat(draft, {
@@ -397,7 +397,7 @@ void test("transitionSceneBeat clears completed window and can open next beat", 
   assert.equal(state.public.scene.storyWindow?.currentBeatId, "home-debrief");
   assert.equal(state.public.scene.objectives.length, 1);
   assert.equal(state.public.scene.objectives[0]?.summary, "整理情报");
-  assert.equal(result.memoryPrompt, "如果侦察结果有长期影响，调用 record_memory。");
+  assert.equal(result.memoryPrompt, "如果侦察结果有长期影响，用 pin-fact 记下。");
 });
 
 void test("updateScene clear-threat removes a threat by id", () => {

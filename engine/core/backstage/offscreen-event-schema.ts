@@ -9,7 +9,7 @@ import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.
 /**
  * record_offscreen_event 工具边界 schema。
  * visibility 在工具边界故意只放行 secret/foreshadowed——player-known 在
- * 工具层有指向 record_memory 的领域报错，不进 schema。
+ * 工具层有指向 commit_turn 的领域报错，不进 schema。
  */
 const TOOL_OFFSCREEN_EVENT_VISIBILITY_SCHEMA = stringEnumSchema(["secret", "foreshadowed"]);
 

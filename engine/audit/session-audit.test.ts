@@ -6,7 +6,6 @@ import test from "node:test";
 import {
   auditSession,
   measureBackstageLedger,
-  measureGetStatusUsage,
   measureLint,
   measureParallelLine,
   measureTimeCoverage,
@@ -49,21 +48,6 @@ void test("measureTimeCoverage counts accepted canonical calls with top-level ti
   assert.equal(coverage.turnsWithCanonical, 2);
   assert.equal(coverage.turnsCovered, 1);
   assert.deepEqual(coverage.missingTimeTurns, [2]);
-});
-
-void test("measureGetStatusUsage flags repeat reads without state change", () => {
-  const usage = measureGetStatusUsage(
-    turnsOf({
-      toolCalls: [
-        call("get_status"),
-        call("get_status"), // 冗余
-        commit(ELAPSED_5),
-        call("get_status"), // 合法：state 已变
-      ],
-    }),
-  );
-  assert.equal(usage.calls, 3);
-  assert.equal(usage.redundant, 1);
 });
 
 void test("measureLint reports prose violations and secret leaks", () => {

@@ -3,9 +3,6 @@ import { describe, it } from "node:test";
 
 import { cloneState, openStateSlot, resetState } from "../../engine/core/state/state-store.ts";
 import { commitTurnTool } from "./commit-turn.ts";
-import { setScenePresenceTool } from "./set-scene-presence.ts";
-import { updateActorConditionTool } from "./update-actor-condition.ts";
-import { updateEconomyTool } from "./update-economy.ts";
 import { upsertActorTool } from "./upsert-actor.ts";
 
 void describe("Fate state tool-level smoke flow", () => {
@@ -24,27 +21,25 @@ void describe("Fate state tool-level smoke flow", () => {
         elapsedMinutes: 30,
         reason: "smoke test moves to a known public location",
       },
-      events: [],
+      events: [
+        {
+          kind: "spend-money",
+          purseId: "purse-actor-1-cash",
+          amount: 1200,
+          reason: "smoke test buys food during the move",
+        },
+        {
+          kind: "add-wound",
+          actorId: "actor-1",
+          severity: "minor",
+          text: "左手手背擦伤。",
+          source: "smoke test scripted scrape",
+          recoverable: true,
+        },
+      ],
     });
+
     assert.match(textOf(moveResult), /回合已提交/);
-
-    const spendResult = updateEconomyTool({
-      kind: "spend-money",
-      purseId: "purse-actor-1-cash",
-      amount: 1200,
-      reason: "smoke test buys food during the move",
-    });
-    assert.match(textOf(spendResult), /资金已支出/);
-
-    const woundResult = updateActorConditionTool({
-      kind: "add-wound",
-      actorId: "actor-1",
-      severity: "minor",
-      text: "左手手背擦伤。",
-      source: "smoke test scripted scrape",
-      recoverable: true,
-    });
-    assert.match(textOf(woundResult), /伤势已记录/);
 
     const beforeHydration = cloneState();
     const stored: unknown = JSON.parse(JSON.stringify(beforeHydration));
@@ -115,12 +110,17 @@ void describe("Fate state tool-level smoke flow", () => {
     });
 
     assert.match(textOf(result), /从者已写入：caster/);
-    const presenceResult = setScenePresenceTool({
-      presentActorIds: ["actor-1", "caster"],
-      allyActorIds: [],
-      reason: "Caster enters scene",
+    commitTurnTool({
+      time: { kind: "elapsed", elapsedMinutes: 1, reason: "Caster enters scene" },
+      events: [
+        {
+          kind: "scene-presence",
+          presentActorIds: ["actor-1", "caster"],
+          allyActorIds: [],
+          reason: "Caster enters scene",
+        },
+      ],
     });
-    assert.match(textOf(presenceResult), /场景在场 actor 已更新/);
     const state = cloneState();
     assert.equal(state.public.actors["caster"]?.servantForm?.identity.className, "Caster");
     assert.deepEqual(state.public.scene.presentActorIds, ["actor-1", "caster"]);

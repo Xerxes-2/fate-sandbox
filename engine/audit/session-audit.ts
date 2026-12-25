@@ -2,7 +2,7 @@
  * 存档叙事纪律审计（backlog #8）。
  *
  * 把「感觉最近 GM 变软了」变成数字：时间推进覆盖率、工具调用分布、
- * get_status 冗余率、输出契约违规、parallel-line 触发命中率、
+ * 输出契约违规、parallel-line 触发命中率、
  * backstage 义务账本结算情况（引擎实账）。
  *
  * 全部纯函数：输入是一条分支的回合，输出是结构化报告。
@@ -48,16 +48,6 @@ export interface AuditInput {
 // ---------- 指标 ----------
 
 const CANONICAL_COMMIT_TOOLS = new Set(["commit_turn"]);
-
-/** 不改变 state 的只读工具；get_status 冗余判定用 */
-const READ_ONLY_TOOLS = new Set([
-  "get_status",
-  "lookup",
-  "search_canon_wiki",
-  "read_canon_wiki",
-  "search_prose",
-  "get_state_schema",
-]);
 
 function topLevelTime(args: unknown): { present: boolean; elapsedMinutes: number } {
   if (!isRecord(args)) return { present: false, elapsedMinutes: 0 };
@@ -133,33 +123,6 @@ export function measureToolUsage(turns: readonly AuditTurn[]): ToolUsageRow[] {
     }
   }
   return [...rows.values()].toSorted((a, b) => b.calls - a.calls);
-}
-
-export interface GetStatusUsage {
-  calls: number;
-  /** 上一次 get_status 之后没有任何 state-changing accepted 工具就再次调用的次数 */
-  redundant: number;
-  redundancyRatio: number;
-}
-
-export function measureGetStatusUsage(turns: readonly AuditTurn[]): GetStatusUsage {
-  let calls = 0;
-  let redundant = 0;
-  let stateChangedSinceStatus = true; // session 开头第一次 get_status 不算冗余
-  for (const turn of turns) {
-    for (const call of turn.toolCalls) {
-      if (call.name === "get_status") {
-        calls += 1;
-        if (!stateChangedSinceStatus) redundant += 1;
-        stateChangedSinceStatus = false;
-        continue;
-      }
-      if (call.accepted && !READ_ONLY_TOOLS.has(call.name)) {
-        stateChangedSinceStatus = true;
-      }
-    }
-  }
-  return { calls, redundant, redundancyRatio: calls === 0 ? 0 : redundant / calls };
 }
 
 export interface LintReport {
@@ -314,7 +277,6 @@ export interface SessionAuditReport {
   turnCount: number;
   timeCoverage: TimeCoverage;
   toolUsage: ToolUsageRow[];
-  getStatus: GetStatusUsage;
   lint: LintReport;
   parallelLine: ParallelLineReport;
   backstageLedger: BackstageLedgerReport;
@@ -325,7 +287,6 @@ export function auditSession({ turns, secrets }: AuditInput): SessionAuditReport
     turnCount: turns.length,
     timeCoverage: measureTimeCoverage(turns),
     toolUsage: measureToolUsage(turns),
-    getStatus: measureGetStatusUsage(turns),
     lint: measureLint(turns),
     parallelLine: measureParallelLine(turns),
     backstageLedger: measureBackstageLedger(secrets),
@@ -356,11 +317,6 @@ export function renderAuditReport(report: SessionAuditReport): string {
   for (const row of report.toolUsage) {
     lines.push(`  ${row.name}: ${row.calls}${row.errors > 0 ? ` (errors: ${row.errors})` : ""}`);
   }
-
-  const gs = report.getStatus;
-  lines.push("");
-  lines.push("[get_status]");
-  lines.push(`  调用 ${gs.calls} 次，冗余 ${gs.redundant} 次 (${percent(gs.redundancyRatio)})`);
 
   const lint = report.lint;
   lines.push("");

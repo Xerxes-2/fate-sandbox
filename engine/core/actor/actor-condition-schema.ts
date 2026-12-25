@@ -17,12 +17,9 @@ import { parseTaggedTypeBoxUnion, trimStringsDeep } from "../utils/typebox-valid
 import { FATE_RANK_OR_NONE_SCHEMA, OUTFIT_STATE_SCHEMA } from "./actor-schema.ts";
 
 /**
- * Actor condition 领域事件（update_actor_condition 工具 / commit_turn 子事件）
+ * Actor condition 领域事件（commit_turn 子事件）
  * 边界 schema：单一事实来源。ActorConditionEvent 由此派生
  * （actor-condition.ts re-export 原名）。
- *
- * outfit 别名重路由、fallback reason、nullable 缺省归一等领域归一化
- * 留在 tools/settlement/actor-condition-normalizer.ts。
  */
 export const ACTOR_CONDITION_EVENT_KINDS = [
   "add-wound",
