@@ -1,802 +1,310 @@
+import type { ActorId, PublicActorState, State, TurnObligationKind } from "../state/state.ts";
 import type {
-  FateParams,
-  FateRank,
-  FateRankRange,
-  NoblePhantasm,
-  PublicActorState,
-  State,
-} from "../state/state.ts";
-import type {
-  CombatExchangeTactic,
-  CombatRiskTolerance,
-  CombatSwing,
+  CombatExchangeInput,
+  CombatExchangeRecord,
+  CombatOutcome,
+  CombatPosition,
 } from "./combat-exchange-schema.ts";
 
-import {
-  compareFateRanks,
-  fateRankOrderValue,
-  fateRankWithinRange,
-  isFateRankRange,
-  type FateRankComparison,
-} from "../actor/fate-rank.ts";
-
-export type {
-  CombatExchangeTactic,
-  CombatRiskTolerance,
-  CombatSwing,
-} from "./combat-exchange-schema.ts";
-
-export type CombatOutcomeBand =
-  | "clean-advantage"
-  | "advantage-with-cost"
-  | "exchange"
-  | "forced-defense"
-  | "failed-with-cost"
-  | "overwhelmed";
-export type CombatScale = "servant" | "mage" | "mundane";
-export type CombatStateLandingKind =
-  | "scene-objective"
-  | "scene-threat"
-  | "actor-condition"
-  | "servant-form"
-  | "memory"
-  | "disclose-fact";
-export type CombatParameter = keyof FateParams;
-
-export interface CombatExchangeInput {
-  actorId: string;
-  opponentId: string;
-  intent: string;
-  tactic: CombatExchangeTactic;
-  actorParameter: CombatParameter;
-  opponentParameter: CombatParameter;
-  actorNoblePhantasmName?: string;
-  opponentNoblePhantasmName?: string;
-  /** 可变宝具（rank 为 X~Y）本次释放的实际评级；必须落在范围内。 */
-  actorNoblePhantasmRelease?: FateRank;
-  opponentNoblePhantasmRelease?: FateRank;
-  targetObjective?: string;
-  committedResources: string[];
-  knownAdvantages: string[];
-  knownDisadvantages: string[];
-  riskTolerance: CombatRiskTolerance;
-  swing?: CombatSwing;
-}
-
-export interface CombatStateLanding {
-  kind: CombatStateLandingKind;
-  required: boolean;
-  reason: string;
-}
+import { fateRankTier } from "../actor/fate-rank.ts";
+import { updateServantForm } from "../actor/servant.ts";
+import { recordObligation } from "../turn/obligations.ts";
+import { seededRandomInt } from "../utils/seeded-rng.ts";
+import { assessCombatOdds, type OddsFactor, type ReleasedNoblePhantasm } from "./combat-odds.ts";
 
 export interface CombatExchangeResult {
-  actorId: string;
-  opponentId: string;
-  intent: string;
-  tactic: CombatExchangeTactic;
-  outcome: CombatOutcomeBand;
-  score: number;
-  swing: CombatSwing;
-  rankCheck: string;
-  stateLandings: CombatStateLanding[];
-  consequenceGuidance: string[];
-  narrativeConstraints: string[];
-  forbiddenNarration: string[];
-  nextActionWindow: string;
+  record: CombatExchangeRecord;
+  factors: OddsFactor[];
+  /** 引擎已经扣掉的资源，不必再提交事件。 */
+  paid: string[];
+  /** 必须在本回合落地的后果，已登记为义务。 */
+  landings: CombatLanding[];
+  /** 赌注的兑现方式，按结果从事先写好的 stakes 里取。 */
+  verdict: string;
 }
 
-type CombatRankSource = "noble-phantasm" | "parameter";
-
-interface CombatProfile {
-  scale: CombatScale;
-  rank: FateRank | null;
-  label: string;
-  /** 双轨 EX 语义：宝具栏 EX 按质性压制计分，属性栏 EX 走规格外中性。 */
-  source: CombatRankSource;
+interface CombatLanding {
+  kind: TurnObligationKind;
+  summary: string;
 }
 
-interface RankAssessment {
-  score: number;
-  /** 触发了瞬间倍化窗口的一方。 */
-  burstApplied: { actor: boolean; opponent: boolean };
-  /** 宝具栏 EX 质性压制生效的一方。 */
-  offScaleCrush: "actor" | "opponent" | null;
+const PERCENT = 100;
+
+/** 每档各结果的百分比，按 win / win-at-cost / shift / loss 排列。绝望时没有得手。 */
+export const OUTCOME_ODDS: Readonly<
+  Record<CombatPosition, ReadonlyArray<readonly [CombatOutcome, number]>>
+> = {
+  dominant: [
+    ["win", 70],
+    ["win-at-cost", 25],
+    ["shift", 5],
+  ],
+  ahead: [
+    ["win", 40],
+    ["win-at-cost", 35],
+    ["shift", 20],
+    ["loss", 5],
+  ],
+  even: [
+    ["win", 20],
+    ["win-at-cost", 30],
+    ["shift", 30],
+    ["loss", 20],
+  ],
+  behind: [
+    ["win", 5],
+    ["win-at-cost", 20],
+    ["shift", 35],
+    ["loss", 40],
+  ],
+  hopeless: [
+    ["shift", 30],
+    ["loss", 70],
+  ],
+};
+
+const COST_ODDS = [
+  ["body", 40],
+  ["ground", 35],
+  ["energy", 25],
+] as const;
+
+const SPENT_MANA = 20;
+const COST_ENERGY = 15;
+/** 解放宝具的魔力消耗，按主级 E..A 排列。 */
+const RELEASE_MANA = [10, 15, 20, 30, 40] as const;
+const OFF_SCALE_RELEASE_MANA = 50;
+
+const POSITION_LABELS: Readonly<Record<CombatPosition, string>> = {
+  hopeless: "绝望",
+  behind: "劣势",
+  even: "相当",
+  ahead: "占优",
+  dominant: "压倒",
+};
+const OUTCOME_LABELS: Readonly<Record<CombatOutcome, string>> = {
+  win: "得手",
+  "win-at-cost": "得手，但付出代价",
+  shift: "没能得手，局面变了",
+  loss: "吃亏",
+};
+
+export function formatCombatExchange(record: CombatExchangeRecord): string {
+  const { actorName, opponentName, position, outcome } = record;
+  return `${actorName} 对 ${opponentName}：${POSITION_LABELS[position]} · ${OUTCOME_LABELS[outcome]}`;
 }
 
+/** 裁决一场交锋：算档位、扣资源、掷骰、登记后果。原地修改 draft。 */
 export function resolveCombatExchange(
-  state: State,
+  draft: State,
   input: CombatExchangeInput,
 ): CombatExchangeResult {
-  const actor = requireActor(state.public.actors[input.actorId], input.actorId);
-  const opponent = requireActor(state.public.actors[input.opponentId], input.opponentId);
-  const actorProfile = buildCombatProfile(
-    actor,
-    input.actorParameter,
-    input.tactic,
-    input.actorNoblePhantasmName,
-    input.actorNoblePhantasmRelease,
-    "actorNoblePhantasmName",
-  );
-  const opponentProfile = buildCombatProfile(
-    opponent,
-    input.opponentParameter,
-    input.tactic,
-    input.opponentNoblePhantasmName,
-    input.opponentNoblePhantasmRelease,
-    "opponentNoblePhantasmName",
-  );
-  const rankComparison = compareProfiles(actorProfile, opponentProfile);
-  const rankAssessment = assessRank(rankComparison, actorProfile, opponentProfile, input);
-  const swing = combatSwing(input);
-  const score = calculateScore(input, actor, opponent, rankAssessment.score);
-  const outcome = determineOutcome(score, input);
-  return {
+  assertNewExchange(draft, input);
+  const { position, factors, released } = assessCombatOdds(draft.public, input);
+  const paid = [
+    ...payRelease(draft, input.actorId, released.actor),
+    ...payRelease(draft, input.opponentId, released.opponent),
+    ...paySpend(draft, input),
+  ];
+  const outcome = rollFrom(draft, OUTCOME_ODDS[position]);
+  const actor = requireActor(draft, input.actorId);
+  const opponent = requireActor(draft, input.opponentId);
+  const landings: CombatLanding[] = [
+    ...outcomeLandings(draft, input, position, outcome),
+    ...(released.actor === null && released.opponent === null
+      ? []
+      : [{ kind: "memory" as const, summary: "有人解放了宝具，在场者会记住这一幕。" }]),
+  ];
+  if (outcome === "win-at-cost") {
+    const cost = rollCost(draft, actor);
+    paid.push(...cost.paid);
+    landings.push(...cost.landings);
+  }
+  for (const landing of landings) {
+    recordObligation(draft, { source: "combat-exchange", ...landing });
+  }
+  const record: CombatExchangeRecord = {
     actorId: input.actorId,
     opponentId: input.opponentId,
-    intent: input.intent,
-    tactic: input.tactic,
+    actorName: actor.presentation.renderName,
+    opponentName: opponent.presentation.renderName,
+    position,
     outcome,
-    score,
-    swing,
-    rankCheck: formatRankCheck(actorProfile, opponentProfile, rankComparison, rankAssessment),
-    stateLandings: buildStateLandings(input, outcome, actorProfile, rankAssessment),
-    consequenceGuidance: buildConsequenceGuidance(outcome, swing),
-    narrativeConstraints: buildNarrativeConstraints(input, outcome, rankComparison, rankAssessment),
-    forbiddenNarration: buildForbiddenNarration(outcome),
-    nextActionWindow: buildNextActionWindow(input, outcome),
   };
+  draft.public.exchanges.push(record);
+  return { record, factors, paid, landings, verdict: verdictText(outcome, input) };
 }
 
-function requireActor(actor: PublicActorState | undefined, actorId: string): PublicActorState {
+/** 同一回合里同一对人只掷一次骰，否则对结果不满意就能重来。 */
+function assertNewExchange(draft: State, { actorId, opponentId }: CombatExchangeInput): void {
+  if (actorId === opponentId) {
+    throw new Error("resolve_combat_exchange: actorId 与 opponentId 不能是同一个人。");
+  }
+  if (opponentId === draft.public.protagonistActorId) {
+    throw new Error(
+      `resolve_combat_exchange: 主角亲自参与时必须写在 actorId。对调双方，goal 和 stakes 改从主角的角度写。`,
+    );
+  }
+  const settled = draft.public.exchanges.find((entry) =>
+    [entry.actorId, entry.opponentId].every((id) => id === actorId || id === opponentId),
+  );
+  if (settled !== undefined) {
+    throw new Error(
+      `resolve_combat_exchange: 这一回合已经裁决过「${formatCombatExchange(settled)}」，不能重掷。按这个结果落地，下一手留到下一回合。`,
+    );
+  }
+}
+
+function requireActor(draft: State, actorId: ActorId): PublicActorState {
+  const actor = draft.public.actors[actorId];
   if (actor === undefined) {
     throw new Error(`resolve_combat_exchange: actor ${actorId} 不存在。`);
   }
   return actor;
 }
 
-function shouldUseConcreteNoblePhantasm(
-  parameter: CombatParameter,
-  tactic: CombatExchangeTactic,
-  noblePhantasmName: string | undefined,
-): boolean {
-  return (
-    parameter === "noblePhantasm" &&
-    (tactic === "noble-phantasm" || noblePhantasmName !== undefined)
-  );
-}
-
-function selectConcreteNoblePhantasm(
-  actor: PublicActorState,
-  noblePhantasmName: string | undefined,
-  noblePhantasmRelease: FateRank | undefined,
-  noblePhantasmFieldName: string,
-): { name: string; rank: FateRank } {
-  const servant = actor.servantForm;
-  if (servant === null) {
-    throw new Error(`resolve_combat_exchange: ${actor.id} 不是从者，不能指定具体宝具。`);
-  }
-  const revealedNoblePhantasms = servant.noblePhantasms.filter(isConcreteNoblePhantasm);
-  if (noblePhantasmName !== undefined) {
-    const matched = revealedNoblePhantasms.find(
-      (noblePhantasm) => noblePhantasm.name === noblePhantasmName,
-    );
-    if (matched === undefined) {
-      throw new Error(
-        `resolve_combat_exchange: ${noblePhantasmFieldName} 未匹配公开宝具。可用: ${formatAvailableNoblePhantasms(revealedNoblePhantasms)}。`,
-      );
-    }
-    return {
-      name: matched.name,
-      rank: resolveNoblePhantasmRank(matched, noblePhantasmRelease, noblePhantasmFieldName),
-    };
-  }
-  if (revealedNoblePhantasms.length !== 1) {
-    throw new Error(
-      `resolve_combat_exchange: ${actor.id} 的公开宝具数量为 ${revealedNoblePhantasms.length}，必须用 ${noblePhantasmFieldName} 指定唯一宝具。可用: ${formatAvailableNoblePhantasms(revealedNoblePhantasms)}。`,
-    );
-  }
-  const onlyNoblePhantasm = revealedNoblePhantasms[0];
-  if (onlyNoblePhantasm === undefined) {
-    throw new Error(`resolve_combat_exchange: ${actor.id} 缺少可用公开宝具。`);
-  }
-  return {
-    name: onlyNoblePhantasm.name,
-    rank: resolveNoblePhantasmRank(onlyNoblePhantasm, noblePhantasmRelease, noblePhantasmFieldName),
-  };
-}
-
-/** 可变宝具（X~Y）必须指定本次释放档位；单值宝具忽略 release。 */
-function resolveNoblePhantasmRank(
-  noblePhantasm: { name: string; rank: FateRank | FateRankRange },
-  release: FateRank | undefined,
-  fieldName: string,
-): FateRank {
-  if (!isFateRankRange(noblePhantasm.rank)) {
-    return noblePhantasm.rank;
-  }
-  const releaseFieldName = fieldName.replace(/Name$/, "Release");
-  if (release === undefined) {
-    throw new Error(
-      `resolve_combat_exchange: 宝具「${noblePhantasm.name}」为可变评级 ${noblePhantasm.rank}，必须用 ${releaseFieldName} 指定本次释放档位。`,
-    );
-  }
-  if (!fateRankWithinRange(release, noblePhantasm.rank)) {
-    throw new Error(
-      `resolve_combat_exchange: ${releaseFieldName}=${release} 不在宝具「${noblePhantasm.name}」的可变范围 ${noblePhantasm.rank} 内。`,
-    );
-  }
-  return release;
-}
-
-function isConcreteNoblePhantasm(
-  noblePhantasm: NoblePhantasm,
-): noblePhantasm is NoblePhantasm & { rank: FateRank | FateRankRange } {
-  return noblePhantasm.status !== "hidden" && noblePhantasm.rank !== "none";
-}
-
-function formatAvailableNoblePhantasms(
-  noblePhantasms: ReadonlyArray<{ name: string; rank: FateRank | FateRankRange }>,
-): string {
-  if (noblePhantasms.length === 0) {
-    return "无";
-  }
-  return noblePhantasms
-    .map((noblePhantasm) => `「${noblePhantasm.name}」(${noblePhantasm.rank})`)
-    .join("、");
-}
-
-function buildCombatProfile(
-  actor: PublicActorState,
-  parameter: CombatParameter,
-  tactic: CombatExchangeTactic,
-  noblePhantasmName: string | undefined,
-  noblePhantasmRelease: FateRank | undefined,
-  noblePhantasmFieldName: string,
-): CombatProfile {
-  const source: CombatRankSource = parameter === "noblePhantasm" ? "noble-phantasm" : "parameter";
-  if (actor.servantForm !== null) {
-    if (shouldUseConcreteNoblePhantasm(parameter, tactic, noblePhantasmName)) {
-      const noblePhantasm = selectConcreteNoblePhantasm(
-        actor,
-        noblePhantasmName,
-        noblePhantasmRelease,
-        noblePhantasmFieldName,
-      );
-      return {
-        scale: "servant",
-        rank: noblePhantasm.rank,
-        label: `${actor.presentation.renderName}/${actor.servantForm.identity.className}.宝具「${noblePhantasm.name}」`,
-        source: "noble-phantasm",
-      };
-    }
-    const parameterValue = actor.servantForm.parameters.base[parameter];
-    return {
-      scale: "servant",
-      rank: parameterValue === "unknown" ? null : parameterValue,
-      label: `${actor.presentation.renderName}/${actor.servantForm.identity.className}.${parameter}${parameterValue === "unknown" ? "(未知)" : ""}`,
-      source,
-    };
-  }
-  if (actor.magecraft !== null) {
-    return {
-      scale: "mage",
-      rank: mageRank(actor, parameter),
-      label: `${actor.presentation.renderName}/magecraft.${parameter}`,
-      source,
-    };
-  }
-  return {
-    scale: "mundane",
-    rank: null,
-    label: `${actor.presentation.renderName}/mundane.${parameter}`,
-    source,
-  };
-}
-
-function mageRank(actor: PublicActorState, parameter: CombatParameter): FateRank | null {
-  if (actor.magecraft === null) {
-    return null;
-  }
-  if (parameter === "mana" && actor.magecraft.circuits.quality !== "none") {
-    return actor.magecraft.circuits.quality;
-  }
-  if (parameter !== "mana" && parameter !== "noblePhantasm") {
-    return null;
-  }
-  return bestDisciplineRank(actor.magecraft.disciplines.map((discipline) => discipline.rank));
-}
-
-function bestDisciplineRank(ranks: ReadonlyArray<FateRank | "none">): FateRank | null {
-  let best: FateRank | null = null;
-  for (const rank of ranks) {
-    if (rank === "none") {
-      continue;
-    }
-    if (best === null || fateRankOrderValue(rank) > fateRankOrderValue(best)) {
-      best = rank;
-    }
-  }
-  return best;
-}
-
-function compareProfiles(
-  actorProfile: CombatProfile,
-  opponentProfile: CombatProfile,
-): FateRankComparison | null {
-  if (actorProfile.rank === null || opponentProfile.rank === null) {
-    return null;
-  }
-  return compareFateRanks(actorProfile.rank, opponentProfile.rank);
-}
-
-function calculateScore(
-  input: CombatExchangeInput,
-  actor: PublicActorState,
-  opponent: PublicActorState,
-  rankScore: number,
-): number {
-  return (
-    rankScore +
-    scaleScore(actor, opponent) +
-    factorScore(input) +
-    swingScore(combatSwing(input)) +
-    vulnerabilityScore(opponent) -
-    vulnerabilityScore(actor)
-  );
-}
-
-/**
- * Canon 参数语义裁决：
- * - 基线：主级差 ×2（「-」已按低一级计入基线），限幅 ±6。
- * - 「+」瞬间倍化：仅在条件触发窗口（宝具释放或该侧有利 swing）生效，按倍化后数值重算级差。
- * - EX 双轨：宝具栏 EX 按质性压制 ±4；属性栏 EX 规格外中性计 0，交由叙事约束。
- */
-function assessRank(
-  comparison: FateRankComparison | null,
-  actorProfile: CombatProfile,
-  opponentProfile: CombatProfile,
-  input: CombatExchangeInput,
-): RankAssessment {
-  const noBurst = { actor: false, opponent: false };
-  if (comparison === null) {
-    return { score: 0, burstApplied: noBurst, offScaleCrush: null };
-  }
-  if (comparison.band === "off-scale") {
-    return {
-      score: offScaleScore(comparison, actorProfile, opponentProfile),
-      burstApplied: noBurst,
-      offScaleCrush: offScaleCrushSide(comparison, actorProfile, opponentProfile),
-    };
-  }
-  const actorBaseline = comparison.left.baselineValue;
-  const opponentBaseline = comparison.right.baselineValue;
-  if (actorBaseline === null || opponentBaseline === null) {
-    return { score: 0, burstApplied: noBurst, offScaleCrush: null };
-  }
-  const actorBurst =
-    burstTriggered("actor", actorProfile, input) && comparison.left.burstValue !== null;
-  const opponentBurst =
-    burstTriggered("opponent", opponentProfile, input) && comparison.right.burstValue !== null;
-  const actorValue = actorBurst ? (comparison.left.burstValue ?? actorBaseline) : actorBaseline;
-  const opponentValue = opponentBurst
-    ? (comparison.right.burstValue ?? opponentBaseline)
-    : opponentBaseline;
-  const tierDelta = (actorValue - opponentValue) / 10;
-  return {
-    score: clamp(Math.round(tierDelta * 2), -6, 6),
-    burstApplied: { actor: actorBurst, opponent: opponentBurst },
-    offScaleCrush: null,
-  };
-}
-
-/** 倍化触发窗口：宝具释放、或该侧的有利 swing；条件不满足时「+」完全不计。 */
-function burstTriggered(
-  side: "actor" | "opponent",
-  profile: CombatProfile,
-  input: CombatExchangeInput,
-): boolean {
-  if (profile.source === "noble-phantasm") {
-    return true;
-  }
-  const swing = input.swing ?? "neutral";
-  if (side === "actor") {
-    return swing === "opening" || swing === "turnabout";
-  }
-  return swing === "bad-break";
-}
-
-function offScaleScore(
-  comparison: FateRankComparison,
-  actorProfile: CombatProfile,
-  opponentProfile: CombatProfile,
-): number {
-  const crush = offScaleCrushSide(comparison, actorProfile, opponentProfile);
-  if (crush === "actor") return 4;
-  if (crush === "opponent") return -4;
-  return 0;
-}
-
-function offScaleCrushSide(
-  comparison: FateRankComparison,
-  actorProfile: CombatProfile,
-  opponentProfile: CombatProfile,
-): "actor" | "opponent" | null {
-  if (comparison.left.offScale && comparison.right.offScale) {
-    return null;
-  }
-  if (comparison.left.offScale && actorProfile.source === "noble-phantasm") {
-    return "actor";
-  }
-  if (comparison.right.offScale && opponentProfile.source === "noble-phantasm") {
-    return "opponent";
-  }
-  return null;
-}
-
-function scaleScore(actor: PublicActorState, opponent: PublicActorState): number {
-  return scaleValue(actorScale(actor)) - scaleValue(actorScale(opponent));
-}
-
-function actorScale(actor: PublicActorState): CombatScale {
-  if (actor.servantForm !== null) {
-    return "servant";
-  }
-  if (actor.magecraft !== null) {
-    return "mage";
-  }
-  return "mundane";
-}
-
-function scaleValue(scale: CombatScale): number {
-  switch (scale) {
-    case "servant":
-      return 3;
-    case "mage":
-      return 1;
-    case "mundane":
-      return 0;
-    default:
-      throw new Error("unreachable combat scale");
-  }
-}
-
-function factorScore(input: CombatExchangeInput): number {
-  return (
-    Math.min(input.committedResources.length, 2) +
-    Math.min(input.knownAdvantages.length, 3) -
-    Math.min(input.knownDisadvantages.length, 3) +
-    riskScore(input.riskTolerance)
-  );
-}
-
-function combatSwing(input: CombatExchangeInput): CombatSwing {
-  return input.swing ?? "neutral";
-}
-
-function swingScore(swing: CombatSwing): number {
-  switch (swing) {
-    case "bad-break":
-      return -2;
-    case "pressure":
-      return -1;
-    case "neutral":
-      return 0;
-    case "opening":
-      return 1;
-    case "turnabout":
-      return 2;
-    default:
-      throw new Error("unreachable combat swing");
-  }
-}
-
-export function formatCombatSwing(swing: CombatSwing): string {
-  switch (swing) {
-    case "bad-break":
-      return "恶化变数：敌方抓到节奏或环境突然转坏。";
-    case "pressure":
-      return "压力变数：火线、距离或误判增加了行动压力。";
-    case "neutral":
-      return "平稳变数：没有额外偏移，按参数、资源和目标裁决。";
-    case "opening":
-      return "开口变数：出现短暂位置、节奏或判断破绽。";
-    case "turnabout":
-      return "逆转变数：罕见破绽放大，允许低位方争取局部翻盘窗口。";
-    default:
-      throw new Error("unreachable combat swing");
-  }
-}
-
-function riskScore(riskTolerance: CombatRiskTolerance): number {
-  switch (riskTolerance) {
-    case "low":
-      return -1;
-    case "medium":
-      return 0;
-    case "high":
-    case "desperate":
-      return 1;
-    default:
-      throw new Error("unreachable combat risk tolerance");
-  }
-}
-
-function vulnerabilityScore(actor: PublicActorState): number {
-  return woundVulnerability(actor) + servantVulnerability(actor);
-}
-
-function woundVulnerability(actor: PublicActorState): number {
-  return actor.condition.wounds.reduce((score, wound) => {
-    switch (wound.severity) {
-      case "minor":
-        return score;
-      case "moderate":
-        return score + 1;
-      case "severe":
-        return score + 2;
-      case "critical":
-        return score + 3;
-      default:
-        throw new Error("unreachable wound severity");
-    }
-  }, 0);
-}
-
-function servantVulnerability(actor: PublicActorState): number {
-  const servant = actor.servantForm;
-  if (servant === null) {
-    return 0;
-  }
-  return (
-    resourceVulnerability(servant.condition.mana.value) +
-    resourceVulnerability(servant.condition.spiritualCore.value)
-  );
-}
-
-function resourceVulnerability(value: number): number {
-  if (value <= 20) {
-    return 2;
-  }
-  if (value <= 40) {
-    return 1;
-  }
-  return 0;
-}
-
-function determineOutcome(score: number, input: CombatExchangeInput): CombatOutcomeBand {
-  if (score >= 5) {
-    return input.riskTolerance === "high" || input.riskTolerance === "desperate"
-      ? "advantage-with-cost"
-      : "clean-advantage";
-  }
-  if (score >= 2) {
-    return "advantage-with-cost";
-  }
-  if (score >= -1) {
-    return "exchange";
-  }
-  if (score >= -4) {
-    return input.riskTolerance === "desperate" ? "failed-with-cost" : "forced-defense";
-  }
-  return "overwhelmed";
-}
-
-function formatRankCheck(
-  actorProfile: CombatProfile,
-  opponentProfile: CombatProfile,
-  rankComparison: FateRankComparison | null,
-  rankAssessment: RankAssessment,
-): string {
-  if (rankComparison === null) {
-    return `${actorProfile.label} vs ${opponentProfile.label}: 至少一方缺少可比较 Fate rank（未知/无参数）；以尺度、资源、伤势、情报与行动目标裁决。`;
-  }
-  const extras: string[] = [];
-  if (rankAssessment.burstApplied.actor) {
-    extras.push(
-      `本次交锋左侧触发瞬间倍化（${rankComparison.left.rank} 以 ${rankComparison.left.burstValue} 参与判定）。`,
-    );
-  }
-  if (rankAssessment.burstApplied.opponent) {
-    extras.push(
-      `本次交锋右侧触发瞬间倍化（${rankComparison.right.rank} 以 ${rankComparison.right.burstValue} 参与判定）。`,
-    );
-  }
-  if (rankAssessment.offScaleCrush !== null) {
-    extras.push("宝具栏 EX：按质性压制计分，但压制形态必须写出其「质」的具体表现。");
-  }
-  const extraText = extras.length > 0 ? ` ${extras.join("")}` : "";
-  return `${actorProfile.label} ${rankComparison.left.rank} vs ${opponentProfile.label} ${rankComparison.right.rank}: ${rankComparison.narrative}${extraText}`;
-}
-
-function buildStateLandings(
-  input: CombatExchangeInput,
-  outcome: CombatOutcomeBand,
-  actorProfile: CombatProfile,
-  rankAssessment: RankAssessment,
-): CombatStateLanding[] {
-  const landings: CombatStateLanding[] = [
-    {
-      kind: "scene-objective",
-      required: true,
-      reason:
-        input.targetObjective === undefined
-          ? `交锋必须说明「${input.intent}」推进、受阻或转化成哪个下一窗口。`
-          : `交锋必须落到当前目标：${input.targetObjective}。`,
-    },
-  ];
-  if (outcome !== "clean-advantage") {
-    landings.push({
-      kind: "scene-threat",
-      required: true,
-      reason: "非无损优势必须保留威胁、距离压力或敌方下一手。",
-    });
-  }
-  if (requiresActorCost(outcome, input.riskTolerance)) {
-    landings.push({
-      kind: "actor-condition",
-      required: true,
-      reason: "失利或绝境交锋需要伤势、疲劳、失衡、暴露或其他可审计代价。",
-    });
-  } else if (input.riskTolerance === "high" || input.riskTolerance === "desperate") {
-    landings.push({
-      kind: "actor-condition",
-      required: false,
-      reason: "高风险代价可落在疲劳、失衡或暴露；若已由魔力、位置或敌方下一手承接，可不写伤势。",
-    });
-  }
-  if (actorProfile.scale === "servant" && requiresServantCost(outcome, input)) {
-    landings.push({
-      kind: "servant-form",
-      required: true,
-      reason: "从者高强度交锋、宝具或不利交换需要魔力/灵核/参数修正落点。",
-    });
-  }
-  if (rankAssessment.burstApplied.actor) {
-    landings.push({
-      kind: actorProfile.scale === "servant" ? "servant-form" : "actor-condition",
-      required: true,
-      reason: "瞬间倍化只覆盖一瞬：倍化过后必须落反噬、硬直、魔力消耗或暴露破绽，不得当常驻强化。",
-    });
-  }
-  if (input.tactic === "noble-phantasm") {
-    landings.push({
-      kind: "memory",
-      required: true,
-      reason: "宝具级行动若被玩家确认，需要长期记忆或揭示链路承接。",
-    });
-    landings.push({
-      kind: "disclose-fact",
-      required: false,
-      reason: "若宝具名、真名或隐藏能力从线索变成公开事实，必须走 disclose_fact。",
-    });
-  }
-  return landings;
-}
-
-function requiresActorCost(
-  outcome: CombatOutcomeBand,
-  riskTolerance: CombatRiskTolerance,
-): boolean {
-  return (
-    outcome === "forced-defense" ||
-    outcome === "failed-with-cost" ||
-    outcome === "overwhelmed" ||
-    (outcome === "advantage-with-cost" && riskTolerance === "desperate")
-  );
-}
-
-function requiresServantCost(outcome: CombatOutcomeBand, input: CombatExchangeInput): boolean {
-  return (
-    input.tactic === "noble-phantasm" ||
-    input.committedResources.length > 0 ||
-    outcome !== "clean-advantage"
-  );
-}
-
-function buildConsequenceGuidance(outcome: CombatOutcomeBand, swing: CombatSwing): string[] {
-  const guidance: string[] = [];
-  switch (outcome) {
-    case "clean-advantage":
-      guidance.push("给出明确战果：位置、火线、阵型、距离或目标进度至少改变一项。");
-      break;
-    case "advantage-with-cost":
-      guidance.push("战果要大于一句挡住：允许切开火力、撕出通路、逼退一步或迫使敌方改手。");
-      guidance.push("代价优先落到魔力、暴露、位置或倒计时；不要默认每次都写伤势。");
-      break;
-    case "exchange":
-      guidance.push("双方都要有后果：至少交换位置、情报、资源、距离或下一手主动权。");
-      break;
-    case "forced-defense":
-      guidance.push("防守不是原地卡住：必须给出撤退路线、保护窗口、资源投入口或改换目标。");
-      break;
-    case "failed-with-cost":
-    case "overwhelmed":
-      guidance.push("失败后果可以重：位置崩坏、保护目标受压、资源大耗、暴露弱点或被迫分离。");
-      break;
-    default:
-      throw new Error("unreachable combat outcome");
-  }
-  if (swing === "opening" || swing === "turnabout") {
-    guidance.push("有利变数可以打破单调等级压制，但只能兑现为局部窗口、资源交换或目标推进。");
-  }
-  if (swing === "bad-break" || swing === "pressure") {
-    guidance.push("不利变数应扩大局势后果，而不是只把动作写成失败。");
-  }
-  return guidance;
-}
-
-function buildNarrativeConstraints(
-  input: CombatExchangeInput,
-  outcome: CombatOutcomeBand,
-  rankComparison: FateRankComparison | null,
-  rankAssessment: RankAssessment,
+function payRelease(
+  draft: State,
+  actorId: ActorId,
+  released: ReleasedNoblePhantasm | null,
 ): string[] {
-  const constraints = [
-    "交锋裁决只覆盖当前交锋意图；不要借此直接写完整场战斗结束，除非当前目标就是终结战斗且状态落点已处理。",
-    "结果必须落到位置、距离、伤势、魔力、目标推进、威胁变化或自然可接续的新局面；不要写成纯气势胜负。",
-    "骰子或气氛不能覆盖 Fate 参数压制、Locked Facts、真名/宝具信息安全与已记录伤势。",
-  ];
-  if (rankComparison?.band === "overwhelming") {
-    constraints.push(
-      "两级以上参数压制默认成立；低位方只能靠相性、地形、情报、牺牲资源或改换目标争取局部窗口。",
-    );
+  if (released === null) {
+    return [];
   }
-  if (rankComparison?.band === "off-scale") {
-    constraints.push(
-      rankAssessment.offScaleCrush !== null
-        ? "宝具栏 EX 按质性压制处理：叙事必须写出其规格外『质』的具体形态；对侧仍可用相性、发动条件限制或代价争取局部窗口。"
-        : "EX 为规格外参数：不默认强于 A，不按数值压制计分；其能力的质性是否适用本次交锋，由 knownAdvantages/knownDisadvantages 与场景条件决定。",
-    );
-  }
-  if (rankAssessment.burstApplied.actor || rankAssessment.burstApplied.opponent) {
-    constraints.push(
-      "「+」是条件触发的瞬间倍化：只覆盖本次交锋的一瞬，不是常驻强化；倍化过后的破绽或代价必须写进后续。",
-    );
-  }
-  if (input.riskTolerance === "high" || input.riskTolerance === "desperate") {
-    constraints.push(
-      "高风险投入必须留下代价，但代价可落在魔力、暴露、位置、倒计时或敌方下一手；不要每次都写伤势或停手。",
-    );
-  }
-  if (outcome === "overwhelmed") {
-    constraints.push(
-      "被压制方不得正面赢下交换；只能保住局部目标、被迫退让、付出代价或等待新资源介入。",
-    );
-  }
-  return constraints;
+  const tier = fateRankTier(released.rank);
+  const amount =
+    tier === null ? OFF_SCALE_RELEASE_MANA : (RELEASE_MANA[Math.max(tier, 1) - 1] ?? 0);
+  return [drainEnergy(draft, actorId, amount, `解放宝具「${released.name}」`)];
 }
 
-function buildForbiddenNarration(outcome: CombatOutcomeBand): string[] {
-  const forbidden = [
-    "禁止输出 HP、伤害数字、DC、score 或内部字段。",
-    "禁止把未揭示的真名、宝具、弱点或幕后判断直接写进玩家视角。",
-    "禁止把无资源投入的高风险行动写成免费成功。",
-  ];
-  if (outcome === "overwhelmed") {
-    forbidden.push("禁止让被压制方靠决心、气势或一句台词正面反杀。");
-  }
-  return forbidden;
-}
-
-function buildNextActionWindow(input: CombatExchangeInput, outcome: CombatOutcomeBand): string {
-  switch (outcome) {
-    case "clean-advantage":
-      return `「${input.intent}」取得局部主动；推进到追击、撤离、逼问、保护目标或扩大战果的选择点。`;
-    case "advantage-with-cost":
-      return `「${input.intent}」推进成功且代价显现；推进到承受代价继续、转入防守或要求支援的选择点。`;
-    case "exchange":
-      return `「${input.intent}」与对方应对相互抵消；推进到距离、情报或目标出现新缺口的选择点。`;
-    case "forced-defense":
-      return `「${input.intent}」被迫转为防守；推进到撤退、保护同伴、投入资源或改换目标的选择点。`;
-    case "failed-with-cost":
-      return `「${input.intent}」失败且代价落下；推进到处理伤势/失衡/暴露或请求援护的选择点。`;
-    case "overwhelmed":
-      return `「${input.intent}」遭到压制；推进到付出更高代价、利用地形相性、撤退或等待外部窗口的选择点。`;
+function paySpend(draft: State, { actorId, intent, spend }: CombatExchangeInput): string[] {
+  switch (spend) {
+    case undefined:
+    case "none":
+      return [];
+    case "mana":
+      return [drainEnergy(draft, actorId, SPENT_MANA, "拼上魔力")];
+    case "command-spell":
+      return [
+        updateServantForm(draft, {
+          kind: "use-command-spell",
+          actorId,
+          command: intent,
+          reason: "交锋中投入令咒",
+        }).message,
+      ];
     default:
-      throw new Error("unreachable combat outcome");
+      return spend satisfies never;
   }
 }
 
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(Math.max(value, minimum), maximum);
+/** 从者扣魔力，魔术师扣 Od；付不起就不能这么做。 */
+function drainEnergy(draft: State, actorId: ActorId, amount: number, reason: string): string {
+  const actor = requireActor(draft, actorId);
+  const energy = energyOf(actor);
+  if (energy === null || energy < amount) {
+    throw new Error(
+      `resolve_combat_exchange: ${actorId} 付不起「${reason}」：需要 ${amount}，现有 ${energy ?? 0}。换一种打法。`,
+    );
+  }
+  if (actor.servantForm !== null) {
+    actor.servantForm.condition.mana.value -= amount;
+  } else if (actor.magecraft !== null) {
+    actor.magecraft.circuits.od -= amount;
+  }
+  return `${actor.presentation.renderName}因${reason}消耗 ${amount}，剩 ${energy - amount}`;
+}
+
+function energyOf({ servantForm, magecraft }: PublicActorState): number | null {
+  return servantForm?.condition.mana.value ?? magecraft?.circuits.od ?? null;
+}
+
+function rollFrom<const T extends string>(
+  draft: State,
+  odds: ReadonlyArray<readonly [T, number]>,
+): T {
+  let remaining = seededRandomInt(draft, PERCENT);
+  for (const [value, chance] of odds) {
+    if (remaining < chance) {
+      return value;
+    }
+    remaining -= chance;
+  }
+  throw new Error("概率表的总和不足 100。");
+}
+
+function outcomeLandings(
+  draft: State,
+  { actorId, opponentId, goal, stakes }: CombatExchangeInput,
+  position: CombatPosition,
+  outcome: CombatOutcome,
+): CombatLanding[] {
+  switch (outcome) {
+    case "win":
+    case "win-at-cost":
+      return [
+        ...(goal === "defeat"
+          ? [woundLanding(opponentId, outcome === "win" ? "severe" : "moderate")]
+          : []),
+        ...(draft.public.scene.storyWindow === null
+          ? []
+          : [{ kind: "scene-objective" as const, summary: `得手：${stakes.onWin}` }]),
+      ];
+    case "shift":
+      return [
+        { kind: "scene-threat", summary: "没能得手，但局面不是原样：写出新的威胁或对手的下一手。" },
+      ];
+    case "loss":
+      return [
+        woundLanding(actorId, position === "hopeless" ? "severe" : "moderate"),
+        { kind: "scene-threat", summary: `吃亏：${stakes.onLoss}` },
+      ];
+    default:
+      return outcome satisfies never;
+  }
+}
+
+function woundLanding(actorId: ActorId, severity: "minor" | "moderate" | "severe"): CombatLanding {
+  return {
+    kind: "actor-condition",
+    summary: `${actorId} 受 ${severity} 级的伤，或同等分量的异常状态。`,
+  };
+}
+
+/** 代价落在哪里也由骰子决定，不由模型挑最轻的。 */
+function rollCost(
+  draft: State,
+  actor: PublicActorState,
+): { paid: string[]; landings: CombatLanding[] } {
+  const cost = rollFrom(draft, COST_ODDS);
+  if (cost === "body") {
+    return { paid: [], landings: [woundLanding(actor.id, "minor")] };
+  }
+  if (cost === "energy" && (energyOf(actor) ?? 0) >= COST_ENERGY) {
+    return { paid: [drainEnergy(draft, actor.id, COST_ENERGY, "这一手的代价")], landings: [] };
+  }
+  return {
+    paid: [],
+    landings: [
+      {
+        kind: "scene-threat",
+        summary: "代价落在局面上：位置暴露、退路变窄、时间更紧，或对手有了下一手。",
+      },
+    ],
+  };
+}
+
+function verdictText(outcome: CombatOutcome, { stakes }: CombatExchangeInput): string {
+  switch (outcome) {
+    case "win":
+      return `事先说好的结果兑现：${stakes.onWin}`;
+    case "win-at-cost":
+      return `事先说好的结果兑现：${stakes.onWin}。同时付出下面的代价`;
+    case "shift":
+      return `既没有「${stakes.onWin}」，也没有「${stakes.onLoss}」；双方换到一个新的局面`;
+    case "loss":
+      return `事先说好的损失兑现：${stakes.onLoss}`;
+    default:
+      return outcome satisfies never;
+  }
 }

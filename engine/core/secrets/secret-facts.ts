@@ -2,7 +2,6 @@ import type { ActorId, NoblePhantasm, SecretFact, State } from "../state/state.t
 import type { SecretInput } from "./secrets-schema.ts";
 
 import { recordMemory } from "../memory/memory.ts";
-import { settleOldestObligation } from "../turn/obligations.ts";
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString, isRecord } from "../utils/typebox-validation.ts";
 
@@ -189,15 +188,11 @@ export function discloseFacts(draft: State, input: DiscloseFactsInput): SecretFa
     return fact;
   });
   for (const fact of facts) {
-    const { knownBy, isPublic } = fact;
     const wasKnown = isKnownToPlayerSide(draft, fact);
     fact.knownBy = [...new Set([...fact.knownBy, ...actorIds])];
     fact.isPublic = fact.isPublic || input.toEveryone === true;
     if (!wasKnown && isKnownToPlayerSide(draft, fact)) {
       revealIdentity(draft, fact);
-    }
-    if (fact.knownBy.length > knownBy.length || fact.isPublic !== isPublic) {
-      settleOldestObligation(draft, ["disclose-fact"]);
     }
   }
   const learned = facts.filter(

@@ -188,7 +188,8 @@ function bindTool(
       }
       const settlesTurn = definition.name === SUBMIT_DIRECTION_PACKET_TOOL;
       const slot = await slots.open(api, api.conversationId, context);
-      const revision = slot.revision;
+      const { revision } = slot;
+      const { exchanges } = slot.state.public;
       try {
         const result = await runWithStateSlot(slot, () => execute(args, api, context));
         if (slot.revision !== revision || settlesTurn) {
@@ -205,6 +206,7 @@ function bindTool(
               const data = {
                 inputId,
                 packet: toJsonObject(parseDirectionPacket(args, "direction packet")),
+                exchanges,
               };
               await tx.appendEntry(TurnEntry, api.conversationId, { data });
             }

@@ -7,7 +7,7 @@ import {
   stringEnumSchema,
   stringEnumSchema as omissionReasonSchema,
 } from "../../engine/core/state/state-enum-schemas.ts";
-import { getState } from "../../engine/core/state/state-store.ts";
+import { cloneState, commitState, getState } from "../../engine/core/state/state-store.ts";
 import { findPacketLeaks } from "../../engine/render/packet-firewall.ts";
 import {
   type DirectionPacket,
@@ -24,7 +24,8 @@ import { textResult, type ToolResult } from "../runtime/tool-result.ts";
 
 /**
  * 双 pass 收尾工具：验证 direction packet、过知情边界，terminate 结束
- * 结算循环；渲染由宿主的 RenderTask 接手。本工具不改 state。
+ * 结算循环；渲染由宿主的 RenderTask 接手。对 state 只做一件事：清空本回合的
+ * 交锋记录——宿主已把它们写进回合记录，下一回合同一对人又可以交锋。
  */
 export function submitDirectionPacketTool(params: unknown): ToolResult & { terminate: true } {
   const packet = parseDirectionPacket(params, "direction packet");
@@ -38,6 +39,11 @@ export function submitDirectionPacketTool(params: unknown): ToolResult & { termi
       `direction packet 被知情边界拦截，字段 ${leaks.map(({ path }) => path).join("、")}：` +
         describeLeaks(leaks.map(({ leak }) => leak)),
     );
+  }
+  if (state.public.exchanges.length > 0) {
+    const draft = cloneState();
+    draft.public.exchanges = [];
+    commitState(draft);
   }
   return { ...textResult(formatAccepted(packet), { packet }), terminate: true };
 }

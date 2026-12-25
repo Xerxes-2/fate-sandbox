@@ -2,6 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import type { UserMessage } from "@earendil-works/pi-ai";
 import type { Cursor, EntryId, EntryQuery, EntryRecord, Page } from "@earendil-works/pi-durable";
 
+import type { CombatExchangeRecord } from "../engine/core/combat/combat-exchange-schema.ts";
 import type { ProseDelivery } from "./prose-delivery.ts";
 
 import { UserEntry } from "@earendil-works/pi-durable";
@@ -43,6 +44,7 @@ export async function readBranch(reader: EntryReader, context: Context): Promise
 export interface Settlement {
   turnId: EntryId;
   turn: SettledTurn;
+  exchanges: readonly CombatExchangeRecord[];
 }
 
 /** 分支上的一个玩家回合：一次输入，至多一份被接受的 packet，至多一次交付。 */
@@ -85,7 +87,11 @@ export function readTurns(entries: readonly EntryRecord[]): PlayerTurn[] {
       const turn = required(byInput.get(entry.data.inputId), `回合记录 ${entry.id}`);
       const packet = parseDirectionPacket(entry.data.packet, `回合记录 ${entry.id}`);
       const base = { turnId: String(entry.id), playerInput: turn.playerInput };
-      turn.settlement = { turnId: entry.id, turn: settledTurn(base, packet, undefined) };
+      turn.settlement = {
+        turnId: entry.id,
+        turn: settledTurn(base, packet, undefined),
+        exchanges: entry.data.exchanges,
+      };
       byTurn.set(entry.id, turn);
     } else if (ProseEntry.is(entry)) {
       const turn = required(byTurn.get(entry.data.details.turnId), `正文 ${entry.id}`);

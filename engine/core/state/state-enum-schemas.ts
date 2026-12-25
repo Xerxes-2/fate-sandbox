@@ -14,8 +14,11 @@ import { Type } from "typebox";
  * 注意 tools/registry.ts 的 parameters schema 故意保持松（枚举写在
  * description 里），不从这里引用——那一层是 LLM-facing 文档，职责不同。
  */
-export function stringEnumSchema<const T extends readonly string[]>(values: T) {
-  return Type.Unsafe<T[number]>({ enum: [...values] });
+export function stringEnumSchema<const T extends readonly string[]>(
+  values: T,
+  options: { description?: string } = {},
+) {
+  return Type.Unsafe<T[number]>({ ...options, enum: [...values] });
 }
 
 export const TIMELINE_IDS = [

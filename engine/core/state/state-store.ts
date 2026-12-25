@@ -166,6 +166,7 @@ export function createInitialState(playerActorId: string = INITIAL_PLAYER_ACTOR_
         dailySummaries: [],
       },
       turnLog: [],
+      exchanges: [],
       obligations: [],
       hooks: [],
       relationshipSignals: [],

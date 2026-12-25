@@ -40,5 +40,7 @@ Start a line with `run_parallel_line` when a turn advances 30 minutes or more, c
 
 ## Contested action
 
-- Call `resolve_combat_exchange` before settling the outcome of high-risk contested action: combat, pressured retreat, protection, restraint breaking, ability probing, or a Noble Phantasm exchange. It judges ranks, `+`, `-`, `EX`, and unknown parameters; do not reason them out yourself. Skip it when success or failure is inevitable.
-- It judges one exchange and changes no state: land the wounds, mana, threats, and reveals it returns, including the cost of a costly success. Give it only facts the player may see.
+- Call `resolve_combat_exchange` before settling any contested action whose outcome is open: combat, pressured retreat, protection, breaking a restraint, probing an ability, or releasing a Noble Phantasm. Skip it when success or failure is certain, and never narrate a contested result you did not roll.
+- The dice decide, not the story you had in mind. A plan can fail and a long shot can land; build the scene from the verdict.
+- When the player names what they stake (a Command Spell, a Noble Phantasm, all their mana), pass it on. Do not stake the protagonist's resources for them.
+- A weaker side survives by changing what it wants: escape, stalling, and probing are easier than winning.

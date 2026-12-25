@@ -565,6 +565,11 @@ function turnElement(turn: TurnView, isLast: boolean): HTMLElement {
   const prose = node("div");
   prose.className = "prose";
   prose.append(renderMarkdown(turn.delivery.text));
+  const exchanges = turn.delivery.exchanges.map((line) => {
+    const verdict = node("p", line);
+    verdict.className = "exchange";
+    return verdict;
+  });
   const footer = node("div");
   footer.className = "turn-footer";
   if (isLast && turn.delivery.kind !== "direct-reply") {
@@ -578,7 +583,7 @@ function turnElement(turn: TurnView, isLast: boolean): HTMLElement {
     details.append(node("summary", "本轮结算"), list);
     footer.append(details);
   }
-  article.append(prose, footer);
+  article.append(prose, ...exchanges, footer);
   return article;
 }
 

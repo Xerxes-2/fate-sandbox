@@ -134,6 +134,7 @@ type SceneResult =
 - `commit_turn`：canonical turn 的唯一提交入口，Scene Beat 的开启与收口也在这里；顶层 `time` 是必填 turn envelope。`events` 每项只有一层，新增事件时 `kind` 必须全局唯一，不要再套对象——模型在深层嵌套里会数错括号。
   - 场景、在场、伤势与物品、从者状态、资金、记忆都只能作为它的事件提交，没有独立工具；独立工具会绕开时间推进。
   - 资金事件有账户、有来源、有 reason；修账户名用 `rename-purse`，不要伪造 spend/gain。
+- `resolve_combat_exchange`：有对抗的行动由引擎裁决。胜算只算账上的东西（`combat-odds.ts`），结果由骰子定（`combat-exchange.ts`）；不要加让模型自由打分的参数，新的优势来源必须能在 state 里查到。同一回合同一对人只裁决一次。
 - `record_secret` / `disclose_fact`：登记一件只有部分人知道的事，以及记录谁得知了它；不能用叙事直接泄密。
 - `record_offscreen_event`：玩家视野外的真实后台事件；前台只能看到痕迹、传闻、梦境、异常投影或后果。
 

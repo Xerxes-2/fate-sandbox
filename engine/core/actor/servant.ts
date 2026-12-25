@@ -3,7 +3,6 @@ import type { ServantFormEvent } from "./servant-schema.ts";
 
 import { Temporal } from "@js-temporal/polyfill";
 
-import { settleOldestObligation } from "../turn/obligations.ts";
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString, assertPercent } from "../utils/typebox-validation.ts";
 import { boundMaster, masterRole } from "./contract.ts";
@@ -33,9 +32,7 @@ export function pruneExpiredParamModifiers(state: State): State {
 
 export function updateServantForm(draft: State, event: ServantFormEvent): ServantFormEventResult {
   assertNonEmptyString(event.reason, "reason");
-  const result = applyServantFormEvent(draft, event);
-  settleOldestObligation(draft, ["servant-form"]);
-  return result;
+  return applyServantFormEvent(draft, event);
 }
 
 function applyServantFormEvent(draft: State, event: ServantFormEvent): ServantFormEventResult {

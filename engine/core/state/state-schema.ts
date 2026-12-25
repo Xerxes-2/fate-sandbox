@@ -19,6 +19,7 @@ import {
   OFFSCREEN_EVENT_SCHEMA,
   SCHEDULED_EVENT_SCHEMA,
 } from "../backstage/backstage-state-schema.ts";
+import { COMBAT_EXCHANGE_RECORD_SCHEMA } from "../combat/combat-exchange-schema.ts";
 import { ECONOMY_STATE_SCHEMA } from "../economy/economy-schema.ts";
 import { HOOK_STATE_SCHEMA } from "../memory/hook-schema.ts";
 import { CAMPAIGN_MEMORY_SCHEMA } from "../memory/memory-schema.ts";
@@ -103,9 +104,7 @@ export const TURN_OBLIGATION_KINDS = [
   "scene-objective",
   "scene-threat",
   "actor-condition",
-  "servant-form",
   "memory",
-  "disclose-fact",
 ] as const;
 
 export const TURN_OBLIGATION_SCHEMA = Type.Object({
@@ -129,6 +128,8 @@ export const PUBLIC_GAME_STATE_SCHEMA = Type.Object({
   economy: ECONOMY_STATE_SCHEMA,
   memory: CAMPAIGN_MEMORY_SCHEMA,
   turnLog: Type.Array(TURN_LOG_ENTRY_SCHEMA),
+  /** 本回合已裁决的交锋；交付 direction packet 时转入回合记录并清空 */
+  exchanges: Type.Array(COMBAT_EXCHANGE_RECORD_SCHEMA),
   /** 裁决已出、尚未落地的强制状态变更；canonical commit 前必须清空 */
   obligations: Type.Array(TURN_OBLIGATION_SCHEMA),
   /** 未了的事：hook budget 从 prompt 自觉变成领域对象（backlog #2） */

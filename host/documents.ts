@@ -1,6 +1,7 @@
 import type { ConversationId, EntryId, JsonObject, Tx } from "@earendil-works/pi-durable";
 
 import type { OpeningChange } from "../engine/core/campaign/opening-edits.ts";
+import type { CombatExchangeRecord } from "../engine/core/combat/combat-exchange-schema.ts";
 import type { State } from "../engine/core/state/state.ts";
 import type { ProseDelivery } from "./prose-delivery.ts";
 
@@ -18,7 +19,7 @@ const DELTAS_PER_CHECKPOINT = 50;
  */
 export const GameStateDoc = defineDoc<{ state: JsonObject | null }>({
   kind: "fate.game-state",
-  version: 5,
+  version: 6,
   scope: "conversation",
   history: "rewindable",
   fork: "asOf",
@@ -174,7 +175,12 @@ export const GameDoc = defineDoc<GameIndex>({
  * 一个回合被接受的 direction packet，与接受它的工具结果同一次提交落盘。它是“这一轮
  * 结算了什么”的唯一来源；渲染、历史折叠、界面、审计和导出都从这里读。
  */
-export const TurnEntry = defineEntry<{ inputId: EntryId; packet: JsonObject }>("fate.turn");
+export const TurnEntry = defineEntry<{
+  inputId: EntryId;
+  packet: JsonObject;
+  /** 本回合裁决过的交锋，按发生顺序。 */
+  exchanges: CombatExchangeRecord[];
+}>("fate.turn");
 
 /** 玩家可见正文。没有 model 载荷，因此从不自动进入结算器上下文。 */
 export const ProseEntry = defineEntry<ProseDelivery>(PROSE_CUSTOM_TYPE);

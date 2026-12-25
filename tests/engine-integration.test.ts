@@ -152,19 +152,16 @@ void test("full Fate slice runs end to end through the tool layer", () => {
       actorId: "saber",
       opponentId: "caster",
       intent: "护住御主从术式火线中撤出",
-      tactic: "protect",
+      goal: "protect",
       actorParameter: "agility",
       opponentParameter: "mana",
-      targetObjective: "护住御主撤离",
-      committedResources: ["Saber 主动承受术式余波"],
-      knownAdvantages: ["撤离目标明确"],
-      knownDisadvantages: ["Caster 处于阵地内"],
-      riskTolerance: "high",
+      spend: "mana",
+      stakes: { onWin: "御主撤出术式范围", onLoss: "退路被术式封死" },
     }),
   );
   assert.match(combat, /交锋裁决：/u);
-  // 交锋走 seeded RNG，落点义务组合随裁决变化（四类之内）；同一次 commit_turn 的
-  // 领域事件可自清（FIFO 对账），四类全覆盖：多余事件无义务时正常落账。
+  // 交锋走 seeded RNG，落点义务组合随裁决变化；同一次 commit_turn 的
+  // 领域事件可自清（FIFO 对账），多余事件无义务时正常落账。
   assert.equal(getState().public.obligations.length > 0, true);
   commitTurnTool({
     summary: "交锋落点结算。",

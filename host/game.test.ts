@@ -221,6 +221,44 @@ const offered = async (debugTools: boolean): Promise<readonly string[]> => {
   return faux.requests.find((request) => request.pass === "settlement")?.tools ?? [];
 };
 
+void test("a contested turn shows its odds and verdict, and the pair may clash again next turn", async () => {
+  const faux = createFauxModels();
+  const { game } = await openFauxGame(faux);
+  faux.script.settlement.push(initializeServant(), submitPacket());
+  await play(game, "开局");
+  const clash = callTool("resolve_combat_exchange", {
+    actorId: "servant-saber",
+    opponentId: "guard",
+    intent: "用剑脊打落警卫的枪",
+    goal: "defeat",
+    actorParameter: "strength",
+    opponentParameter: "strength",
+    stakes: { onWin: "警卫失去武器", onLoss: "枪声惊动整条街" },
+  });
+  faux.script.settlement.push(
+    callTool("upsert_actor", {
+      kind: "ensure-public-npc",
+      npc: { id: "guard", internalName: "警卫", publicIdentity: "巡夜的警卫" },
+      reason: "登记",
+    }),
+    clash,
+    clash,
+    submitPacket(),
+  );
+  await play(game, "打落他的枪");
+  faux.script.settlement.push(clash, submitPacket());
+  await play(game, "再来一次");
+
+  const { turns } = await game.view();
+  const lines = turns.map((turn) => turn.delivery?.exchanges ?? []);
+  assert.deepEqual(
+    lines.map(({ length }) => length),
+    [0, 1, 1],
+  );
+  assert.match(lines[1]?.[0] ?? "", /^Saber 对 警卫：压倒 · /u);
+  await game.close();
+});
+
 void test("state-repair tools reach the model only when the player enables them", async () => {
   const [normal, debug] = await Promise.all([offered(false), offered(true)]);
   assert.ok(normal.includes("commit_turn"));

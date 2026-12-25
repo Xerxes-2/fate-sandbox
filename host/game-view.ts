@@ -7,6 +7,7 @@ import type { ProseDeliveryDetails } from "./prose-delivery.ts";
 import type { RenderProgress } from "./prose-renderer.ts";
 import type { RenderChoice } from "./render-settings.ts";
 
+import { formatCombatExchange } from "../engine/core/combat/combat-exchange.ts";
 import {
   buildHooksMarkdown,
   buildJournalMarkdown,
@@ -28,6 +29,8 @@ export interface DeliveryView {
   /** 本轮已结算事实；提交时已过知情边界。 */
   resolvedChanges: readonly string[];
   suggestedActions: readonly string[];
+  /** 本轮掷过骰的交锋，每场一行：胜算档位和结果。 */
+  exchanges: readonly string[];
 }
 
 export type GameStatus =
@@ -141,6 +144,7 @@ function turnView({ inputId, playerInput, settlement, delivery }: PlayerTurn): T
         details.kind === "rendered"
           ? details.suggestedActions.map((action) => action.submitText)
           : [],
+      exchanges: (settlement?.exchanges ?? []).map(formatCombatExchange),
     },
   };
 }

@@ -3,65 +3,22 @@ import test from "node:test";
 
 import {
   assertFateRank,
-  compareFateRanks,
   fateRankOrderValue,
-  fateRankSide,
+  fateRankPlusCount,
+  fateRankTier,
   fateRankWithinRange,
   isFateRankRange,
   parseFateRankRange,
 } from "./fate-rank.ts";
 
-void test("Fate rank comparison treats two main ranks as overwhelming", () => {
-  const result = compareFateRanks("A", "C");
-
-  assert.equal(result.baselineTierDelta, 2);
-  assert.equal(result.band, "overwhelming");
-});
-
-void test("plus does not raise the baseline: B+ vs A stays a disadvantage", () => {
-  const result = compareFateRanks("B+", "A");
-
-  assert.equal(result.baselineTierDelta, -1);
-  assert.equal(result.band, "advantage");
-  assert.match(result.narrative, /倍化窗口/u);
-});
-
-void test("plus carries a burst value of baseline times (1 + plus count)", () => {
-  assert.equal(fateRankSide("B+").burstValue, 80);
-  assert.equal(fateRankSide("B++").burstValue, 120);
-  assert.equal(fateRankSide("C+++").burstValue, 120);
-  assert.equal(fateRankSide("B").burstValue, null);
-});
-
-void test("minus counts one tier lower at baseline per canon instability", () => {
-  const side = fateRankSide("B-");
-  assert.equal(side.baselineValue, 30);
-  assert.equal(side.unstable, true);
-
-  const result = compareFateRanks("B+", "B-");
-  assert.equal(result.baselineTierDelta, 1);
-  assert.equal(result.band, "advantage");
-  assert.match(result.narrative, /不安定/u);
-});
-
-void test("same-tier with asymmetric burst potential is an edge", () => {
-  const result = compareFateRanks("B+", "B");
-
-  assert.equal(result.baselineTierDelta, 0);
-  assert.equal(result.band, "edge");
-});
-
-void test("EX is off-scale and never linearly compared", () => {
-  const result = compareFateRanks("EX", "B");
-
-  assert.equal(result.band, "off-scale");
-  assert.equal(result.baselineTierDelta, 0);
-  assert.equal(result.left.offScale, true);
-  assert.equal(result.left.baselineValue, null);
-  assert.match(result.narrative, /规格外/u);
-  assert.match(result.narrative, /不默认强于 A/u);
-
-  assert.equal(compareFateRanks("EX", "EX").band, "off-scale");
+void test("rank tiers follow the canon modifiers", () => {
+  assert.equal(fateRankTier("E"), 1);
+  assert.equal(fateRankTier("A"), 5);
+  assert.equal(fateRankTier("B+"), 4);
+  assert.equal(fateRankTier("B-"), 3);
+  assert.equal(fateRankTier("EX"), null);
+  assert.equal(fateRankPlusCount("C+++"), 3);
+  assert.equal(fateRankPlusCount("C-"), 0);
 });
 
 void test("Fate rank validation accepts multi-plus ranks", () => {

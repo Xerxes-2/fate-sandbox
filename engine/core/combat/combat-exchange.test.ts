@@ -1,452 +1,257 @@
 import type { FateParams, NoblePhantasm, PublicActorState, State } from "../state/state.ts";
+import type { CombatExchangeInput } from "./combat-exchange-schema.ts";
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createInitialState } from "../state/state-store.ts";
-import { parseCombatExchangeInput } from "./combat-exchange-schema.ts";
-import { resolveCombatExchange } from "./combat-exchange.ts";
+import { formatCombatExchange, OUTCOME_ODDS, resolveCombatExchange } from "./combat-exchange.ts";
+import { assessCombatOdds } from "./combat-odds.ts";
 
-void test("resolveCombatExchange gives a superior servant local advantage without HP math", () => {
+const INPUT: CombatExchangeInput = {
+  actorId: "saber",
+  opponentId: "rider",
+  intent: "正面逼退 Rider",
+  goal: "defeat",
+  actorParameter: "strength",
+  opponentParameter: "strength",
+  stakes: { onWin: "Rider 退到桥的另一头", onLoss: "Saber 被逼到栏杆边" },
+};
+
+function duel(
+  saber: Partial<FateParams>,
+  rider: Partial<FateParams>,
+  phantasms: { saber?: NoblePhantasm[]; rider?: NoblePhantasm[] } = {},
+): State {
   const draft = createInitialState();
-  insertActor(draft, servantActor("saber", "Saber", strongParams()));
-  insertActor(draft, servantActor("rider", "Rider", weakParams()));
+  insertActor(
+    draft,
+    servantActor("saber", "Saber", { ...weakParams(), ...saber }, phantasms.saber),
+  );
+  insertActor(
+    draft,
+    servantActor("rider", "Rider", { ...weakParams(), ...rider }, phantasms.rider),
+  );
+  return draft;
+}
 
-  const result = resolveCombatExchange(draft, {
-    actorId: "saber",
-    opponentId: "rider",
-    intent: "正面逼退 Rider，为御主创造撤离窗口",
-    tactic: "direct-attack",
-    actorParameter: "agility",
-    opponentParameter: "agility",
-    targetObjective: "护住御主撤离",
-    committedResources: [],
-    knownAdvantages: ["Saber 已经贴近到刀剑距离"],
-    knownDisadvantages: [],
-    riskTolerance: "medium",
-  });
+function position(draft: State, overrides: Partial<CombatExchangeInput> = {}): string {
+  return assessCombatOdds(draft.public, { ...INPUT, ...overrides }).position;
+}
 
-  assert.equal(result.outcome, "clean-advantage");
-  assert.match(result.rankCheck, /两级以上参数压制/u);
-  assert.match(result.forbiddenNarration.join("\n"), /禁止输出 HP/u);
+function phantasm(name: string, rank: NoblePhantasm["rank"]): NoblePhantasm {
+  return { name, rank, kind: "对人宝具", status: "revealed", summary: "测试用。" };
+}
+
+function actorOf(draft: State, id: string): PublicActorState {
+  const actor = draft.public.actors[id];
+  assert.ok(actor);
+  return actor;
+}
+
+/** 换不同的种子反复裁决同一场交锋。 */
+function outcomes(
+  make: () => State,
+  input: CombatExchangeInput,
+  count: number,
+): Map<string, number> {
+  const tally = new Map<string, number>();
+  for (let seed = 1; seed <= count; seed += 1) {
+    const draft = make();
+    draft.meta.rngSeed = seed;
+    const { outcome } = resolveCombatExchange(draft, input).record;
+    tally.set(outcome, (tally.get(outcome) ?? 0) + 1);
+  }
+  return tally;
+}
+
+void test("rank difference sets the position", () => {
+  assert.equal(position(duel({ strength: "A" }, { strength: "C" })), "dominant");
+  assert.equal(position(duel({ strength: "B" }, { strength: "C" })), "ahead");
+  assert.equal(position(duel({}, {})), "even");
+  assert.equal(position(duel({ strength: "B-" }, { strength: "B" })), "behind");
+  assert.equal(position(duel({}, { strength: "A" })), "hopeless");
+  assert.equal(position(duel({ strength: "unknown" }, { strength: "A" })), "even");
 });
 
-void test("resolveCombatExchange uses concrete noble phantasm rank for true-name releases", () => {
-  const draft = createInitialState();
-  insertActor(
-    draft,
-    servantActor("saber", "Saber", weakParams(), [
-      {
-        name: "无垢识·空之境界 (Mukushiki Kara no Kyoukai)",
-        rank: "EX",
-        kind: "对人宝具",
-        status: "revealed",
-        summary: "切断对象死线的真名解放。",
-      },
-    ]),
-  );
-  insertActor(
-    draft,
-    servantActor("rider", "Rider", { ...strongParams(), noblePhantasm: "A+" }, [
-      {
-        name: "黄金鹿与暴风夜 (Golden Wild Hunt)",
-        rank: "A+",
-        kind: "对军宝具",
-        status: "revealed",
-        summary: "舰队级炮火压制。",
-      },
-    ]),
-  );
-
-  const result = resolveCombatExchange(draft, {
-    actorId: "saber",
-    opponentId: "rider",
-    intent: "真名解放，以无垢识·空之境界切开 Rider 的舰队级炮火",
-    tactic: "noble-phantasm",
-    actorParameter: "noblePhantasm",
-    opponentParameter: "noblePhantasm",
-    targetObjective: "切开 Rider 的舰队级炮火",
-    committedResources: ["真名解放「无垢识·空之境界」"],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "high",
-  });
-
-  assert.match(result.rankCheck, /无垢识·空之境界.*EX/u);
-  assert.doesNotMatch(result.rankCheck, /Saber\/Saber\.noblePhantasm C/u);
-});
-
-void test("resolveCombatExchange requires explicit public noble phantasm names for multi-NP releases", () => {
-  const draft = createInitialState();
-  insertActor(
-    draft,
-    servantActor("saber", "Saber", weakParams(), [
-      {
-        name: "第一宝具",
-        rank: "EX",
-        kind: "对界宝具",
-        status: "revealed",
-        summary: "测试用高阶宝具。",
-      },
-      {
-        name: "第二宝具",
-        rank: "B",
-        kind: "对人宝具",
-        status: "revealed",
-        summary: "测试用指定宝具。",
-      },
-    ]),
-  );
-  insertActor(
-    draft,
-    servantActor("rider", "Rider", { ...strongParams(), noblePhantasm: "A+" }, [
-      {
-        name: "黄金鹿与暴风夜 (Golden Wild Hunt)",
-        rank: "A+",
-        kind: "对军宝具",
-        status: "revealed",
-        summary: "舰队级炮火压制。",
-      },
-    ]),
-  );
-
-  const input = {
-    actorId: "saber",
-    opponentId: "rider",
-    intent: "指定第二宝具切开 Rider 的舰队级炮火",
-    tactic: "noble-phantasm" as const,
-    actorParameter: "noblePhantasm" as const,
-    opponentParameter: "noblePhantasm" as const,
-    committedResources: ["真名解放"],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "high" as const,
+void test("a human cannot beat a servant in good shape, whatever they bring", () => {
+  const draft = duel({}, {});
+  const { protagonistActorId } = draft.public;
+  const human = actorOf(draft, protagonistActorId);
+  human.magecraft = {
+    circuits: { count: "多", quality: "A", od: 100, status: "normal", traits: [] },
+    disciplines: [{ name: "强化", rank: "A", notes: "测试" }],
+    affiliation: null,
   };
-
-  assert.throws(() => resolveCombatExchange(draft, input), /actorNoblePhantasmName/u);
-
-  const result = resolveCombatExchange(draft, { ...input, actorNoblePhantasmName: "第二宝具" });
-
-  assert.match(result.rankCheck, /第二宝具.*B/u);
-  assert.doesNotMatch(result.rankCheck, /第一宝具.*EX/u);
-});
-
-void test("resolveCombatExchange blocks clean wins under servant-scale suppression", () => {
-  const draft = createInitialState();
-  insertActor(draft, servantActor("saber", "Saber", weakParams()));
-  insertActor(draft, servantActor("berserker", "Berserker", strongParams()));
-
-  const result = resolveCombatExchange(draft, {
-    actorId: "saber",
-    opponentId: "berserker",
-    intent: "无资源投入地正面斩开 Berserker 的压制",
-    tactic: "direct-attack",
-    actorParameter: "strength",
-    opponentParameter: "endurance",
-    committedResources: [],
-    knownAdvantages: [],
-    knownDisadvantages: ["对方体格压制", "己方没有真名情报"],
-    riskTolerance: "medium",
-  });
-
-  assert.equal(result.outcome, "overwhelmed");
-  assert.match(result.forbiddenNarration.join("\n"), /正面反杀/u);
-  assert.match(result.nextActionWindow, /撤退|地形相性/u);
-});
-
-void test("resolveCombatExchange lets resources turn a bad matchup into a costly contested exchange", () => {
-  const draft = createInitialState();
-  insertActor(draft, servantActor("saber", "Saber", weakParams()));
-  insertActor(draft, servantActor("rider", "Rider", strongParams()));
-
-  const result = resolveCombatExchange(draft, {
-    actorId: "saber",
-    opponentId: "rider",
-    intent: "斩断拘束术式而不是直接击败 Rider",
-    tactic: "break-restraint",
-    actorParameter: "agility",
-    opponentParameter: "mana",
-    targetObjective: "打断束缚并创造出手机会",
-    committedResources: ["御主 Code Cast 支援", "Saber 放弃闪避承受火线压力"],
-    knownAdvantages: ["目标是术式拘束点，不是 Rider 本体", "拘束术式已经被终端接触到"],
-    knownDisadvantages: ["舰炮火力正在压制场地"],
-    riskTolerance: "high",
-  });
-
-  assert.equal(result.outcome, "exchange");
-  assert.ok(result.stateLandings.some((landing) => landing.kind === "actor-condition"));
-  assert.ok(result.stateLandings.some((landing) => landing.kind === "servant-form"));
-});
-
-void test("resolveCombatExchange lets battle swing soften rank suppression into a local exchange", () => {
-  const draft = createInitialState();
-  insertActor(draft, servantActor("saber", "Saber", weakParams()));
-  insertActor(draft, servantActor("rider", "Rider", strongParams()));
-
-  const baseInput = {
-    actorId: "saber",
-    opponentId: "rider",
-    intent: "冒险切入 Rider 的压制火线，争取一个局部身位",
-    tactic: "direct-attack" as const,
-    actorParameter: "agility" as const,
-    opponentParameter: "agility" as const,
-    committedResources: ["放弃后撤强行切入"],
-    knownAdvantages: ["目标只是争取局部身位，不是击败 Rider"],
-    knownDisadvantages: [],
-    riskTolerance: "medium" as const,
+  const all: Partial<CombatExchangeInput> = {
+    actorId: protagonistActorId,
+    actorParameter: "mana",
+    edges: [{ side: "actor", basis: "强化", how: "强化拳头" }],
+    spend: "mana",
   };
-
-  const neutral = resolveCombatExchange(draft, { ...baseInput, swing: "neutral" });
-  const turnabout = resolveCombatExchange(draft, { ...baseInput, swing: "turnabout" });
-
-  assert.equal(neutral.outcome, "forced-defense");
-  assert.equal(turnabout.outcome, "exchange");
-  assert.match(turnabout.consequenceGuidance.join("\n"), /局部窗口/u);
+  assert.equal(position(draft, all), "hopeless");
+  assert.equal(position(draft, { ...all, goal: "escape" }), "behind");
+  human.magecraft = null;
+  human.abilities = [{ id: "a", label: "剑道", summary: "剑道三段" }];
+  assert.equal(
+    position(draft, {
+      ...all,
+      spend: "none",
+      edges: [{ side: "actor", basis: "剑道", how: "先手一击" }],
+    }),
+    "hopeless",
+  );
 });
 
-void test("resolveCombatExchange does not force wounds or hard stops for costly NP advantage", () => {
-  const draft = createInitialState();
-  insertActor(
-    draft,
-    servantActor("saber", "Saber", weakParams(), [
-      {
-        name: "无垢识·空之境界 (Mukushiki Kara no Kyoukai)",
-        rank: "EX",
-        kind: "对人宝具",
-        status: "revealed",
-        summary: "切断对象死线的真名解放。",
-      },
-    ]),
-  );
-  insertActor(
-    draft,
-    servantActor("rider", "Rider", { ...strongParams(), noblePhantasm: "A+" }, [
-      {
-        name: "黄金鹿与暴风夜 (Golden Wild Hunt)",
-        rank: "A+",
-        kind: "对军宝具",
-        status: "revealed",
-        summary: "舰队级炮火压制。",
-      },
-    ]),
-  );
+void test("an easier goal and spent resources each move the position", () => {
+  const draft = duel({}, { strength: "A" });
+  assert.equal(position(draft, { goal: "escape" }), "behind");
+  assert.equal(position(draft, { goal: "escape", spend: "mana" }), "even");
+});
 
-  const result = resolveCombatExchange(draft, {
-    actorId: "saber",
-    opponentId: "rider",
-    intent: "真名解放，以无垢识·空之境界切开 Rider 的舰队级炮火",
-    tactic: "noble-phantasm",
-    actorParameter: "noblePhantasm",
-    opponentParameter: "noblePhantasm",
-    committedResources: ["真名解放「无垢识·空之境界」"],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "high",
+void test("a plus counts only in the moment something is staked", () => {
+  const draft = duel({ strength: "B+" }, { strength: "A" });
+  assert.equal(position(draft), "behind");
+  // 投入本身一档，「+」再一档。
+  assert.equal(position(draft, { spend: "mana" }), "ahead");
+});
+
+void test("wounds and exhaustion weigh on whoever carries them", () => {
+  const draft = duel({}, {});
+  actorOf(draft, "rider").condition.wounds.push({
+    id: "w",
+    severity: "severe",
+    text: "左肩贯穿",
+    treatment: "无",
+    recoverable: true,
   });
-
-  assert.equal(result.outcome, "advantage-with-cost");
-  assert.ok(
-    result.stateLandings.some((landing) => landing.kind === "servant-form" && landing.required),
-  );
-  assert.ok(
-    result.stateLandings.every(
-      (landing) => landing.kind !== "actor-condition" || !landing.required,
-    ),
-  );
-  assert.doesNotMatch(result.nextActionWindow, /停在/u);
+  assert.equal(position(draft), "ahead");
+  const mana = actorOf(draft, "saber").servantForm?.condition.mana;
+  assert.ok(mana);
+  mana.value = 10;
+  assert.equal(position(draft), "even");
 });
 
-void test("plus burst only fires inside a triggered window and demands a cost landing", () => {
-  const draft = createInitialState();
-  insertActor(draft, servantActor("lancer", "Lancer", { ...weakParams(), strength: "B+" }));
-  insertActor(draft, servantActor("saber", "Saber", { ...weakParams(), strength: "A" }));
-
-  const baseInput = {
-    actorId: "lancer",
-    opponentId: "saber",
-    intent: "以全力一击压过 Saber 的防线",
-    tactic: "direct-attack" as const,
-    actorParameter: "strength" as const,
-    opponentParameter: "strength" as const,
-    committedResources: [],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "medium" as const,
-  };
-
-  const neutral = resolveCombatExchange(draft, { ...baseInput, swing: "neutral" });
-  assert.doesNotMatch(neutral.rankCheck, /触发瞬间倍化/u);
-  assert.match(neutral.rankCheck, /倍化窗口/u);
-
-  const burst = resolveCombatExchange(draft, { ...baseInput, swing: "opening" });
-  assert.match(burst.rankCheck, /触发瞬间倍化/u);
-  assert.match(burst.rankCheck, /80/u);
-  assert.ok(
-    burst.stateLandings.some(
-      (landing) => landing.kind === "servant-form" && /瞬间倍化/u.test(landing.reason),
-    ),
-  );
-  assert.match(burst.narrativeConstraints.join("\n"), /不是常驻强化/u);
-  assert.ok(burst.score > neutral.score);
+void test("an edge must name something on record, one per side", () => {
+  const draft = duel({}, {});
+  const edge = { side: "actor", basis: "风王结界", how: "看不见剑身" } as const;
+  assert.throws(() => position(draft, { edges: [edge] }), /没有登记过/u);
+  const servant = actorOf(draft, "saber").servantForm;
+  assert.ok(servant);
+  servant.skills.personalSkills.push({ name: "风王结界", rank: "C", summary: "隐藏剑身" });
+  assert.equal(position(draft, { edges: [edge] }), "ahead");
+  assert.throws(() => position(draft, { edges: [edge, edge] }), /每一方最多一条/u);
 });
 
-void test("parameter EX is off-scale neutral while noble phantasm EX crushes", () => {
-  const draft = createInitialState();
-  insertActor(draft, servantActor("berserker", "Berserker", { ...weakParams(), strength: "EX" }));
-  insertActor(draft, servantActor("saber", "Saber", { ...weakParams(), strength: "B" }));
-
-  const parameterClash = resolveCombatExchange(draft, {
-    actorId: "berserker",
-    opponentId: "saber",
-    intent: "以蛮力碎墕压倒 Saber",
-    tactic: "direct-attack",
-    actorParameter: "strength",
-    opponentParameter: "strength",
-    committedResources: [],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "medium",
-    swing: "neutral",
-  });
-  assert.match(parameterClash.rankCheck, /规格外/u);
-  assert.match(parameterClash.narrativeConstraints.join("\n"), /不默认强于 A/u);
-  assert.doesNotMatch(parameterClash.rankCheck, /两级以上参数压制/u);
-
-  const draft2 = createInitialState();
-  insertActor(
-    draft2,
-    servantActor("archer", "Archer", { ...weakParams(), noblePhantasm: "EX" }, [
-      {
-        name: "乃央得天之剑",
-        rank: "EX",
-        kind: "对界宝具",
-        status: "revealed",
-        summary: "规格外的对界宝具。",
-      },
-    ]),
+void test("only a noble phantasm EX overwhelms, a parameter EX does not", () => {
+  assert.equal(position(duel({ strength: "EX" }, { strength: "B" })), "even");
+  const draft = duel(
+    {},
+    {},
+    { saber: [phantasm("乖离剑", "EX")], rider: [phantasm("骑英之缰绳", "A+")] },
   );
-  insertActor(
-    draft2,
-    servantActor("saber", "Saber", { ...weakParams(), noblePhantasm: "B" }, [
-      {
-        name: "风王结界",
-        rank: "B",
-        kind: "对人宝具",
-        status: "revealed",
-        summary: "风压防幕。",
-      },
-    ]),
-  );
-
-  const noblePhantasmClash = resolveCombatExchange(draft2, {
-    actorId: "archer",
-    opponentId: "saber",
-    intent: "真名解放，以对界宝具碾压战场",
-    tactic: "noble-phantasm",
-    actorParameter: "noblePhantasm",
-    opponentParameter: "noblePhantasm",
-    committedResources: ["真名解放"],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "medium",
-    swing: "neutral",
-  });
-  assert.match(noblePhantasmClash.rankCheck, /按质性压制计分/u);
-  assert.ok(noblePhantasmClash.score > parameterClash.score);
+  const clash = { actorParameter: "noblePhantasm", opponentParameter: "noblePhantasm" } as const;
+  assert.equal(position(draft, clash), "dominant");
 });
 
-void test("unknown parameters fall back to the no-rank comparison path", () => {
-  const draft = createInitialState();
-  insertActor(
-    draft,
-    servantActor("arcueid", "Berserker", { ...weakParams(), strength: "unknown" }),
-  );
-  insertActor(draft, servantActor("saber", "Saber", { ...weakParams(), strength: "B" }));
-
-  const result = resolveCombatExchange(draft, {
-    actorId: "arcueid",
-    opponentId: "saber",
-    intent: "以未知的腕力直接压制",
-    tactic: "direct-attack",
-    actorParameter: "strength",
-    opponentParameter: "strength",
-    committedResources: [],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "medium",
-  });
-
-  assert.match(result.rankCheck, /未知/u);
-  assert.match(result.rankCheck, /缺少可比较 Fate rank/u);
-});
-
-void test("variable noble phantasm ranks require an in-range release pick", () => {
-  const draft = createInitialState();
-  insertActor(
-    draft,
-    servantActor("archer", "Archer", weakParams(), [
-      {
-        name: "无限剑制",
-        rank: "E~A++",
-        kind: "固有结界",
-        status: "revealed",
-        summary: "可变输出的固有结界。",
-      },
-    ]),
-  );
-  insertActor(
-    draft,
-    servantActor("lancer", "Lancer", { ...weakParams(), noblePhantasm: "B" }, [
-      {
-        name: "刺穿死棘之枪",
-        rank: "B",
-        kind: "对人宝具",
-        status: "revealed",
-        summary: "因果逆转的魔枪。",
-      },
-    ]),
-  );
-
-  const input = {
-    actorId: "archer",
-    opponentId: "lancer",
-    intent: "展开固有结界压制 Lancer",
-    tactic: "noble-phantasm" as const,
-    actorParameter: "noblePhantasm" as const,
-    opponentParameter: "noblePhantasm" as const,
-    committedResources: ["固有结界展开"],
-    knownAdvantages: [],
-    knownDisadvantages: [],
-    riskTolerance: "high" as const,
-  };
-
-  assert.throws(() => resolveCombatExchange(draft, input), /actorNoblePhantasmRelease/u);
+void test("a noble phantasm must be picked, in range, and paid for", () => {
+  const draft = duel({}, {}, { saber: [phantasm("无限剑制", "E~A++"), phantasm("干将莫邪", "C")] });
+  const release = { ...INPUT, actorParameter: "noblePhantasm" } as const;
+  assert.throws(() => resolveCombatExchange(draft, release), /actorNoblePhantasmName/u);
+  const named = { ...release, actorNoblePhantasmName: "无限剑制" };
+  assert.throws(() => resolveCombatExchange(draft, named), /actorNoblePhantasmRelease/u);
   assert.throws(
-    () => resolveCombatExchange(draft, { ...input, actorNoblePhantasmRelease: "EX" }),
-    /不在宝具/u,
+    () => resolveCombatExchange(draft, { ...named, actorNoblePhantasmRelease: "EX" }),
+    /E~A\+\+ 之内/u,
   );
-
-  const result = resolveCombatExchange(draft, { ...input, actorNoblePhantasmRelease: "A" });
-  assert.match(result.rankCheck, /无限剑制.*A vs/u);
+  const mana = actorOf(draft, "saber").servantForm?.condition.mana;
+  assert.ok(mana);
+  mana.value = 30;
+  const full: CombatExchangeInput = { ...named, actorNoblePhantasmRelease: "A" };
+  assert.throws(() => resolveCombatExchange(draft, full), /付不起/u);
+  assert.equal(mana.value, 30);
+  mana.value = 100;
+  resolveCombatExchange(draft, full);
+  assert.ok(mana.value <= 60);
+  assert.ok(draft.public.obligations.some(({ kind }) => kind === "memory"));
 });
 
-void test("parseCombatExchangeInput rejects model-authored difficulty language", () => {
+void test("a command spell is taken from the master at once", () => {
+  const draft = duel({}, {});
+  const { protagonistActorId } = draft.public;
+  const master = actorOf(draft, protagonistActorId);
+  master.roles.push({ kind: "master", commandSpells: { total: 3, remaining: 1 } });
+  const servant = actorOf(draft, "saber").servantForm;
+  assert.ok(servant);
+  servant.contract = {
+    masterActorId: protagonistActorId,
+    masterName: null,
+    status: "stable",
+    manaSupply: "sufficient",
+  };
+  resolveCombatExchange(draft, { ...INPUT, spend: "command-spell" });
+  assert.deepEqual(master.roles[0], {
+    kind: "master",
+    commandSpells: { total: 3, remaining: 0 },
+  });
+  assert.equal(servant.commandsReceived[0]?.command, INPUT.intent);
+  draft.public.exchanges = [];
   assert.throws(
-    () =>
-      parseCombatExchangeInput(
-        {
-          actorId: "saber",
-          opponentId: "rider",
-          intent: "攻击",
-          tactic: "困难",
-          actorParameter: "strength",
-          opponentParameter: "endurance",
-          riskTolerance: "medium",
-        },
-        "resolve_combat_exchange 参数",
-      ),
-    /tactic 必须是允许值之一: direct-attack/u,
+    () => resolveCombatExchange(draft, { ...INPUT, spend: "command-spell" }),
+    /没有可用的令咒/u,
   );
+});
+
+void test("every position's odds add up, and a hopeless fight is never won", () => {
+  for (const odds of Object.values(OUTCOME_ODDS)) {
+    assert.equal(
+      odds.reduce((sum, [, chance]) => sum + chance, 0),
+      100,
+    );
+  }
+  const tally = outcomes(() => duel({}, { strength: "A" }), INPUT, 300);
+  assert.deepEqual(new Set(tally.keys()), new Set(["shift", "loss"]));
+});
+
+void test("an even fight can go any way", () => {
+  const tally = outcomes(() => duel({}, {}), INPUT, 300);
+  assert.deepEqual(new Set(tally.keys()), new Set(["win", "win-at-cost", "shift", "loss"]));
+});
+
+void test("the same pair is rolled once per turn, from either side", () => {
+  const draft = duel({}, {});
+  const { record } = resolveCombatExchange(draft, INPUT);
+  assert.match(formatCombatExchange(record), /^Saber 对 Rider：相当 · /u);
+  assert.throws(() => resolveCombatExchange(draft, INPUT), /不能重掷/u);
+  assert.throws(
+    () => resolveCombatExchange(draft, { ...INPUT, actorId: "rider", opponentId: "saber" }),
+    /不能重掷/u,
+  );
+});
+
+void test("the protagonist is always the acting side", () => {
+  const draft = duel({}, {});
+  assert.throws(
+    () => resolveCombatExchange(draft, { ...INPUT, opponentId: draft.public.protagonistActorId }),
+    /必须写在 actorId/u,
+  );
+});
+
+void test("a loss lands the stated stake and a wound", () => {
+  for (let seed = 1; seed <= 50; seed += 1) {
+    const draft = duel({}, { strength: "A" });
+    draft.meta.rngSeed = seed;
+    const { record, landings } = resolveCombatExchange(draft, INPUT);
+    if (record.outcome !== "loss") continue;
+    assert.deepEqual(
+      landings.map(({ kind }) => kind),
+      ["actor-condition", "scene-threat"],
+    );
+    assert.match(landings[1]?.summary ?? "", /栏杆边/u);
+    assert.equal(draft.public.obligations.length, 2);
+    return;
+  }
+  assert.fail("50 个种子里没有掷出吃亏。");
 });
 
 function insertActor(draft: State, actor: PublicActorState): void {
@@ -501,17 +306,6 @@ function servantActor(
     inventory: { ordinaryItems: [] },
     abilities: [],
     relationshipToProtagonist: { stance: "neutral", summary: "测试关系。" },
-  };
-}
-
-function strongParams(): FateParams {
-  return {
-    strength: "A",
-    endurance: "A",
-    agility: "A",
-    mana: "A",
-    luck: "B",
-    noblePhantasm: "A",
   };
 }
 

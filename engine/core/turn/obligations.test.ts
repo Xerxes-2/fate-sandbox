@@ -42,7 +42,7 @@ void test("settleOldestObligation clears FIFO, one per call", () => {
   assert.match(settled?.summary ?? "", /必须登记伤口/);
   assert.equal(draft.public.obligations.length, 1);
 
-  assert.equal(settleOldestObligation(draft, ["servant-form"]), undefined);
+  assert.equal(settleOldestObligation(draft, ["memory"]), undefined);
   assert.equal(draft.public.obligations.length, 1);
 });
 

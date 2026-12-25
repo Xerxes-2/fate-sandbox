@@ -527,6 +527,12 @@ header button {
   margin: 0 0 1em;
 }
 
+.exchange {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .turn-footer {
   display: flex;
   flex-wrap: wrap;
