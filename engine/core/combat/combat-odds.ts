@@ -274,7 +274,7 @@ function registeredBases(publicState: PublicGameState, sides: readonly Side[]): 
 function sideBases({ actor, released }: Side): string[] {
   const { servantForm, magecraft, condition, abilities } = actor;
   return [
-    ...abilities.map(({ label }) => label),
+    ...abilities,
     ...(magecraft?.disciplines ?? []).map((discipline) => discipline.name),
     ...[...condition.afflictions, ...condition.permanentEffects].map(({ text }) => text),
     ...(servantForm === null

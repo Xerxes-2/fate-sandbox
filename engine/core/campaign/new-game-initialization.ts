@@ -1,15 +1,12 @@
-import type { PublicNpcSkeletonInput, ServantInput } from "../actor/actor.ts";
+import type { ActorInput } from "../actor/actor.ts";
 import type { ProtagonistGender } from "../actor/protagonist-gender.ts";
 import type { SecretInput } from "../secrets/secrets-schema.ts";
 import type {
   ActorId,
-  ActorRole,
   FateParams,
   MagecraftCapability,
   NoblePhantasm,
   OutfitState,
-  PublicActorState,
-  RelationshipState,
   ServantClass,
   ServantSkill,
   State,
@@ -19,7 +16,6 @@ import type { CanonPlacement, CanonRoleInput } from "./canon-role.ts";
 
 import { getCampaignPreset } from "../../../world-data/campaign-presets.ts";
 import { setScenePresence, upsertActor } from "../actor/actor.ts";
-import { recordMemory } from "../memory/memory.ts";
 import { recordSecrets } from "../secrets/secret-facts.ts";
 import { createInitialState, IDENTITY_UNFIXED_FACT_ID } from "../state/state-store.ts";
 import { formatHumanTime } from "../utils/date-time.ts";
@@ -44,7 +40,6 @@ export interface HumanNewGameInput {
   /** 玩家在开局表里选定的人物，由引擎写入；GM 不能改。 */
   canonPlacement?: CanonPlacement;
   presence?: NewGamePresenceInput;
-  knownFacts?: NewGameKnownFactInput[];
   reason: string;
 }
 
@@ -55,9 +50,7 @@ export interface ServantNewGameInput {
   canonRole?: CanonRoleInput;
   /** 玩家在开局表里选定的人物，由引擎写入；GM 不能改。 */
   canonPlacement?: CanonPlacement;
-  master?: PublicNpcSkeletonInput;
   presence?: NewGamePresenceInput;
-  knownFacts?: NewGameKnownFactInput[];
   hiddenTrueName?: { name: string; aliases?: string[] };
   hiddenNoblePhantasms?: NoblePhantasm[];
   reason: string;
@@ -74,7 +67,8 @@ export interface HumanProtagonistOpeningInput {
   gender?: ProtagonistGender;
   outfit: OutfitState;
   demeanor: string;
-  roles?: ActorRole[];
+  /** 手背上已有的令咒划数。 */
+  commandSpells?: number;
   magecraft?: MagecraftCapability | null;
   abilities?: string[];
   ordinaryItems?: string[];
@@ -94,28 +88,13 @@ export interface ServantProtagonistOpeningInput {
   trueNameDisplay: string;
   trueNameStatus: "hidden" | "suspected";
   parameters?: FateParams;
-  classSkills?: ServantSkill[];
   personalSkills?: ServantSkill[];
-  noblePhantasms?: NoblePhantasm[];
-  spiritualCore?: number;
-  mana?: number;
-  masterActorId?: ActorId | null;
-  contractStatus?: "stable" | "weak" | "cut" | "masterless";
-  currentOrder?: string;
-  publicRoles?: ActorRole[];
-  relationshipToProtagonist?: RelationshipState;
   ordinaryItems?: string[];
 }
 
 export interface NewGamePresenceInput {
   presentActorIds: ActorId[];
   allyActorIds?: ActorId[];
-}
-
-export interface NewGameKnownFactInput {
-  scope: "protagonist" | "npc" | "faction" | "world";
-  subject?: string;
-  text: string;
 }
 
 export interface NewGameInitializationResult {
@@ -166,12 +145,10 @@ export function initializeNewGame(
   });
   steps.push("configure-campaign");
 
+  // createInitialState 放的是占位主角，它的缺省资料不能混进来。
+  delete draft.public.actors[playerActorId];
   if (input.kind === "human-protagonist") {
-    upsertActor(draft, {
-      kind: "setup-protagonist",
-      actor: buildHumanProtagonist(input.protagonist),
-      reason: input.reason,
-    });
+    initializeHumanProtagonist(draft, input.protagonist);
     steps.push("setup-human-protagonist");
   } else {
     initializeServantProtagonist(draft, input, steps);
@@ -192,16 +169,6 @@ export function initializeNewGame(
       reason: input.reason,
     });
     steps.push("set-scene-presence");
-  }
-
-  for (const fact of input.knownFacts ?? []) {
-    recordMemory(draft, {
-      kind: "pin-fact",
-      scope: fact.scope,
-      subject: fact.subject ?? playerActorId,
-      text: fact.text,
-    });
-    steps.push("record-known-fact");
   }
 
   assertNewGameInitialized(draft, input);
@@ -236,20 +203,56 @@ function describeOpening(draft: State, input: NewGameInitializationInput): strin
   ];
 }
 
+function initializeHumanProtagonist(draft: State, input: HumanProtagonistOpeningInput): void {
+  const { magecraft, commandSpells, abilities, background } = input;
+  upsertActor(draft, {
+    ...sharedProfile(input),
+    kind: "human",
+    ...(magecraft === undefined || magecraft === null ? {} : { magecraft }),
+    commandSpells,
+    abilities,
+  });
+  const actor = draft.public.actors[input.actorId];
+  if (actor !== undefined) {
+    actor.identity.background = background;
+  }
+}
+
+/** 人类与从者共有的部分。 */
+function sharedProfile(
+  input: HumanProtagonistOpeningInput | ServantProtagonistOpeningInput,
+): ActorInput {
+  const { actorId, internalName, renderName, publicIdentity } = input;
+  const { apparentAge, outfit, demeanor, ordinaryItems } = input;
+  return {
+    id: actorId,
+    internalName,
+    renderName,
+    publicIdentity,
+    apparentAge,
+    outfit,
+    demeanor,
+    ordinaryItems,
+    relationshipToProtagonist: { stance: "self", summary: "玩家本人。" },
+  };
+}
+
 function initializeServantProtagonist(
   draft: State,
   input: ServantNewGameInput,
   steps: string[],
 ): void {
-  if (input.master !== undefined) {
-    upsertActor(draft, { kind: "ensure-public-npc", npc: input.master, reason: input.reason });
-    steps.push("ensure-master-npc");
-  }
-
+  const { className, trueNameDisplay, trueNameStatus, parameters, personalSkills } =
+    input.protagonist;
   upsertActor(draft, {
-    kind: "upsert-servant",
-    servant: buildServantProtagonist(input.protagonist),
-    reason: input.reason,
+    ...sharedProfile(input.protagonist),
+    servant: {
+      className,
+      trueNameDisplay,
+      trueNameStatus,
+      parameters: parameters ?? DEFAULT_FATE_PARAMS,
+      personalSkills,
+    },
   });
   steps.push("setup-servant-protagonist");
 
@@ -268,66 +271,6 @@ function initializeServantProtagonist(
     recordSecrets(draft, secrets);
     steps.push("record-servant-secrets");
   }
-}
-
-function buildHumanProtagonist(input: HumanProtagonistOpeningInput): PublicActorState {
-  return {
-    id: input.actorId,
-    kind: "human",
-    roles: input.roles ?? [],
-    magecraft: input.magecraft ?? null,
-    servantForm: null,
-    identity: {
-      publicIdentity: input.publicIdentity,
-      background: input.background,
-      lockedFacts: [],
-    },
-    presentation: {
-      internalName: input.internalName,
-      renderName: input.renderName ?? input.internalName,
-      apparentAge: input.apparentAge,
-      outfit: input.outfit,
-      demeanor: input.demeanor,
-    },
-    condition: { wounds: [], afflictions: [], permanentEffects: [] },
-    inventory: { ordinaryItems: input.ordinaryItems ?? [] },
-    abilities: (input.abilities ?? []).map((summary, index) => ({
-      id: `ability-${input.actorId}-${index + 1}`,
-      label: summary,
-      summary,
-    })),
-    relationshipToProtagonist: { stance: "self", summary: "玩家本人。" },
-  };
-}
-
-function buildServantProtagonist(input: ServantProtagonistOpeningInput): ServantInput {
-  return {
-    id: input.actorId,
-    internalName: input.internalName,
-    renderName: input.renderName,
-    publicIdentity: input.publicIdentity,
-    apparentAge: input.apparentAge,
-    outfit: input.outfit,
-    demeanor: input.demeanor,
-    className: input.className,
-    trueNameDisplay: input.trueNameDisplay,
-    trueNameStatus: input.trueNameStatus,
-    parameters: input.parameters ?? DEFAULT_FATE_PARAMS,
-    classSkills: input.classSkills ?? [],
-    personalSkills: input.personalSkills ?? [],
-    noblePhantasms: input.noblePhantasms ?? [],
-    spiritualCore: input.spiritualCore ?? 100,
-    mana: input.mana ?? 100,
-    masterActorId: input.masterActorId ?? null,
-    contractStatus: input.contractStatus ?? "masterless",
-    currentOrder: input.currentOrder ?? "等待玩家行动。",
-    publicRoles: input.publicRoles ?? [],
-    relationshipToProtagonist: input.relationshipToProtagonist ?? {
-      stance: "self",
-      summary: "玩家本人。",
-    },
-    ordinaryItems: input.ordinaryItems ?? [],
-  };
 }
 
 function assertNewGameInitialized(state: State, input: NewGameInitializationInput): void {

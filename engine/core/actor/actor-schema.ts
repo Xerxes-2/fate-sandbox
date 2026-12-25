@@ -1,12 +1,6 @@
 import type { Static } from "typebox";
 
-import type { TypeBoxValidator } from "../utils/typebox-validation.ts";
-import type {
-  FateRank,
-  FateRankOrUnknown,
-  FateRankRange,
-  PublicActorState,
-} from "./actor-state.ts";
+import type { FateRank, FateRankOrUnknown, FateRankRange } from "./actor-state.ts";
 
 import { Type } from "typebox";
 import { Compile } from "typebox/compile";
@@ -32,11 +26,7 @@ import {
   WOUND_SEVERITY_SCHEMA,
 } from "../state/state-enum-schemas.ts";
 import { LOCATION_STATE_SCHEMA } from "../turn/turn-time-schema.ts";
-import {
-  parseTaggedTypeBoxUnion,
-  parseTypeBoxValue,
-  trimStringsDeep,
-} from "../utils/typebox-validation.ts";
+import { parseTypeBoxValue, trimStringsDeep } from "../utils/typebox-validation.ts";
 
 /**
  * Actor 领域工具边界 schema：单一事实来源。
@@ -134,155 +124,6 @@ export const COMMAND_SPELL_STATE_SCHEMA = Type.Object({
   remaining: Type.Integer({ minimum: 0 }),
 });
 
-export const MASTER_ROLE_SCHEMA = Type.Object({
-  kind: Type.Literal("master"),
-  commandSpells: COMMAND_SPELL_STATE_SCHEMA,
-});
-
-export const SOCIAL_ROLE_SCHEMA = Type.Object({
-  kind: Type.Literal("social"),
-  label: Type.String({ minLength: 1 }),
-});
-
-export const FACTION_ROLE_SCHEMA = Type.Object({
-  kind: Type.Literal("faction"),
-  factionId: Type.String({ minLength: 1 }),
-  label: Type.String({ minLength: 1 }),
-});
-
-export const ACTOR_ROLE_SCHEMA = Type.Union([
-  MASTER_ROLE_SCHEMA,
-  SOCIAL_ROLE_SCHEMA,
-  FACTION_ROLE_SCHEMA,
-]);
-
-export const PUBLIC_NPC_INPUT_SCHEMA = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  /** 缺省：新人物按 human，已有人物不变。 */
-  kind: Type.Optional(ACTOR_KIND_SCHEMA),
-  internalName: Type.String({ minLength: 1 }),
-  renderName: Type.Optional(Type.String({ minLength: 1 })),
-  publicIdentity: Type.String({ minLength: 1 }),
-  apparentAge: Type.String({ minLength: 1 }),
-  outfit: OUTFIT_STATE_SCHEMA,
-  demeanor: Type.String({ minLength: 1 }),
-  publicRoles: Type.Array(ACTOR_ROLE_SCHEMA),
-  relationshipToProtagonist: RELATIONSHIP_STATE_SCHEMA,
-  ordinaryItems: Type.Array(Type.String({ minLength: 1 })),
-});
-export type PublicNpcInput = Static<typeof PUBLIC_NPC_INPUT_SCHEMA>;
-
-export const PUBLIC_NPC_SKELETON_INPUT_SCHEMA = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  kind: Type.Optional(ACTOR_KIND_SCHEMA),
-  internalName: Type.String({ minLength: 1 }),
-  renderName: Type.Optional(Type.String({ minLength: 1 })),
-  publicIdentity: Type.String({ minLength: 1 }),
-  apparentAge: Type.Optional(Type.String({ minLength: 1 })),
-  outfit: Type.Optional(OUTFIT_STATE_SCHEMA),
-  demeanor: Type.Optional(Type.String({ minLength: 1 })),
-  publicRoles: Type.Optional(Type.Array(ACTOR_ROLE_SCHEMA)),
-  relationshipToProtagonist: Type.Optional(RELATIONSHIP_STATE_SCHEMA),
-  ordinaryItems: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-});
-export type PublicNpcSkeletonInput = Static<typeof PUBLIC_NPC_SKELETON_INPUT_SCHEMA>;
-
-export const SERVANT_INPUT_SCHEMA = Type.Object({
-  id: Type.String({ minLength: 1 }),
-  internalName: Type.String({ minLength: 1 }),
-  renderName: Type.Optional(Type.String({ minLength: 1 })),
-  publicIdentity: Type.String({ minLength: 1 }),
-  apparentAge: Type.String({ minLength: 1 }),
-  outfit: OUTFIT_STATE_SCHEMA,
-  demeanor: Type.String({ minLength: 1 }),
-  className: SERVANT_CLASS_SCHEMA,
-  trueNameDisplay: Type.String({ minLength: 1 }),
-  trueNameStatus: REVEAL_STATUS_SCHEMA,
-  parameters: FATE_PARAMS_SCHEMA,
-  classSkills: Type.Array(SERVANT_SKILL_SCHEMA),
-  personalSkills: Type.Array(SERVANT_SKILL_SCHEMA),
-  noblePhantasms: Type.Array(NOBLE_PHANTASM_SCHEMA),
-  spiritualCore: Type.Integer(),
-  mana: Type.Integer(),
-  masterActorId: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
-  contractStatus: stringEnumSchema(["stable", "weak", "cut", "masterless"]),
-  currentOrder: Type.String({ minLength: 1 }),
-  publicRoles: Type.Optional(Type.Array(ACTOR_ROLE_SCHEMA)),
-  relationshipToProtagonist: Type.Optional(RELATIONSHIP_STATE_SCHEMA),
-  ordinaryItems: Type.Optional(Type.Array(Type.String({ minLength: 1 }))),
-});
-export type ServantInput = Static<typeof SERVANT_INPUT_SCHEMA>;
-
-/** setup-protagonist 的 actor 整体由 Domain Event Tool Runner 提交时的 assertState 负责校验；这里故意放行。 */
-const PUBLIC_ACTOR_STATE_DELEGATED_SCHEMA = Type.Unsafe<PublicActorState>({});
-
-export const ACTOR_REGISTRY_KINDS = [
-  "setup-protagonist",
-  "upsert-public-npc",
-  "ensure-public-npc",
-  "upsert-servant",
-] as const;
-const ACTOR_REGISTRY_KIND_SCHEMA = stringEnumSchema(ACTOR_REGISTRY_KINDS);
-
-const SETUP_PROTAGONIST_INPUT_SCHEMA = Type.Object({
-  kind: Type.Literal("setup-protagonist"),
-  actor: PUBLIC_ACTOR_STATE_DELEGATED_SCHEMA,
-  reason: Type.String({ minLength: 1 }),
-});
-
-const UPSERT_PUBLIC_NPC_INPUT_SCHEMA = Type.Object({
-  kind: Type.Literal("upsert-public-npc"),
-  npc: PUBLIC_NPC_INPUT_SCHEMA,
-  reason: Type.String({ minLength: 1 }),
-});
-
-const ENSURE_PUBLIC_NPC_INPUT_SCHEMA = Type.Object({
-  kind: Type.Literal("ensure-public-npc"),
-  npc: PUBLIC_NPC_SKELETON_INPUT_SCHEMA,
-  reason: Type.String({ minLength: 1 }),
-});
-
-const UPSERT_SERVANT_INPUT_SCHEMA = Type.Object({
-  kind: Type.Literal("upsert-servant"),
-  servant: SERVANT_INPUT_SCHEMA,
-  reason: Type.String({ minLength: 1 }),
-});
-
-export type ActorRegistryInput =
-  | Static<typeof SETUP_PROTAGONIST_INPUT_SCHEMA>
-  | Static<typeof UPSERT_PUBLIC_NPC_INPUT_SCHEMA>
-  | Static<typeof ENSURE_PUBLIC_NPC_INPUT_SCHEMA>
-  | Static<typeof UPSERT_SERVANT_INPUT_SCHEMA>;
-
-const ACTOR_REGISTRY_KIND_VALIDATOR = Compile(ACTOR_REGISTRY_KIND_SCHEMA);
-const SETUP_PROTAGONIST_INPUT_VALIDATOR = Compile(SETUP_PROTAGONIST_INPUT_SCHEMA);
-const UPSERT_PUBLIC_NPC_INPUT_VALIDATOR = Compile(UPSERT_PUBLIC_NPC_INPUT_SCHEMA);
-const ENSURE_PUBLIC_NPC_INPUT_VALIDATOR = Compile(ENSURE_PUBLIC_NPC_INPUT_SCHEMA);
-const UPSERT_SERVANT_INPUT_VALIDATOR = Compile(UPSERT_SERVANT_INPUT_SCHEMA);
-
-// Compile 必须在独立常量上调用（satisfies 上下文会干扰泛型推导）。
-const ACTOR_REGISTRY_VARIANT_VALIDATORS = {
-  "setup-protagonist": SETUP_PROTAGONIST_INPUT_VALIDATOR,
-  "upsert-public-npc": UPSERT_PUBLIC_NPC_INPUT_VALIDATOR,
-  "ensure-public-npc": ENSURE_PUBLIC_NPC_INPUT_VALIDATOR,
-  "upsert-servant": UPSERT_SERVANT_INPUT_VALIDATOR,
-} satisfies Record<ActorRegistryInput["kind"], TypeBoxValidator<ActorRegistryInput>>;
-
-export function parseActorRegistryInput(value: unknown, fieldName: string): ActorRegistryInput {
-  return parseTaggedTypeBoxUnion<ActorRegistryInput["kind"], ActorRegistryInput>(
-    trimStringsDeep(value),
-    fieldName,
-    "kind",
-    ACTOR_REGISTRY_KIND_VALIDATOR,
-    ACTOR_REGISTRY_VARIANT_VALIDATORS,
-  );
-}
-
-/**
- * ---- Actor 状态树 schema（自 state-schema.ts 分拆而来） ----
- * 状态类型在 actor-state.ts 从这里派生，schema 是唯一事实源。
- */
-
 export const MAGECRAFT_CIRCUIT_STATE_SCHEMA = Type.Object({
   count: NON_EMPTY_STRING_SCHEMA,
   quality: FATE_RANK_OR_NONE_SCHEMA,
@@ -302,12 +143,74 @@ export const MAGECRAFT_CAPABILITY_SCHEMA = Type.Object({
   affiliation: nullable(NON_EMPTY_STRING_SCHEMA),
 });
 
+/** 从者的灵基；第一次登记必须有 className 和 parameters，之后只写变化的字段。 */
+const SERVANT_INPUT_SCHEMA = Type.Object({
+  className: Type.Optional(SERVANT_CLASS_SCHEMA),
+  trueNameDisplay: Type.Optional(
+    Type.String({ minLength: 1, description: "玩家看到的真名；真名未公开时写职阶名，可省略" }),
+  ),
+  trueNameStatus: Type.Optional(REVEAL_STATUS_SCHEMA),
+  parameters: Type.Optional(FATE_PARAMS_SCHEMA),
+  classSkills: Type.Optional(Type.Array(SERVANT_SKILL_SCHEMA)),
+  personalSkills: Type.Optional(Type.Array(SERVANT_SKILL_SCHEMA)),
+  noblePhantasms: Type.Optional(Type.Array(NOBLE_PHANTASM_SCHEMA)),
+  masterActorId: Type.Optional(
+    Type.String({ minLength: 1, description: "登场时已有契约才写；之后用 change-contract" }),
+  ),
+  spiritualCore: Type.Optional(
+    Type.Integer({ minimum: 0, maximum: 100, description: "登场时的灵核完整度，省略为 100" }),
+  ),
+  mana: Type.Optional(
+    Type.Integer({ minimum: 0, maximum: 100, description: "登场时的魔力余量，省略为 100" }),
+  ),
+});
+export type ServantInput = Static<typeof SERVANT_INPUT_SCHEMA>;
+
+/** 一个人的公开资料；第一次登记必须有 internalName 和 publicIdentity，之后只写变化的字段。 */
+export const ACTOR_INPUT_SCHEMA = Type.Object({
+  id: Type.String({ minLength: 1 }),
+  internalName: Type.Optional(
+    Type.String({ minLength: 1, description: "内部用名，可以是玩家还不知道的真名；正文不使用" }),
+  ),
+  renderName: Type.Optional(
+    Type.String({ minLength: 1, description: "正文固定用名，即玩家现在知道的称呼" }),
+  ),
+  publicIdentity: Type.Optional(
+    Type.String({ minLength: 1, description: "玩家现在知道的身份摘要" }),
+  ),
+  kind: Type.Optional(ACTOR_KIND_SCHEMA),
+  apparentAge: Type.Optional(Type.String({ minLength: 1 })),
+  outfit: Type.Optional(OUTFIT_STATE_SCHEMA),
+  demeanor: Type.Optional(Type.String({ minLength: 1, description: "玩家可见的举止" })),
+  relationshipToProtagonist: Type.Optional(RELATIONSHIP_STATE_SCHEMA),
+  ordinaryItems: Type.Optional(NON_EMPTY_STRING_ARRAY_SCHEMA),
+  abilities: Type.Optional(
+    Type.Array(Type.String({ minLength: 1 }), {
+      description: "魔术以外的特长，如剑道三段；写就是整份替换",
+    }),
+  ),
+  magecraft: Type.Optional(MAGECRAFT_CAPABILITY_SCHEMA),
+  commandSpells: Type.Optional(
+    Type.Integer({ minimum: 1, description: "登场时手背上已有的令咒划数" }),
+  ),
+  servant: Type.Optional(SERVANT_INPUT_SCHEMA),
+});
+export type ActorInput = Static<typeof ACTOR_INPUT_SCHEMA>;
+
+const ACTOR_INPUT_VALIDATOR = Compile(ACTOR_INPUT_SCHEMA);
+
+export function parseActorInput(value: unknown, fieldName: string): ActorInput {
+  return parseTypeBoxValue(trimStringsDeep(value), fieldName, ACTOR_INPUT_VALIDATOR);
+}
+
+/**
+ * ---- Actor 状态树 schema（自 state-schema.ts 分拆而来） ----
+ * 状态类型在 actor-state.ts 从这里派生，schema 是唯一事实源。
+ */
+
 export const IDENTITY_STATE_SCHEMA = Type.Object({
   publicIdentity: NON_EMPTY_STRING_SCHEMA,
   background: NON_EMPTY_STRING_SCHEMA,
-  lockedFacts: Type.Array(
-    Type.Object({ id: NON_EMPTY_STRING_SCHEMA, text: NON_EMPTY_STRING_SCHEMA }),
-  ),
 });
 
 export const PRESENTATION_STATE_SCHEMA = Type.Object({
@@ -344,12 +247,6 @@ export const CONDITION_STATE_SCHEMA = Type.Object({
 
 export const INVENTORY_STATE_SCHEMA = Type.Object({
   ordinaryItems: NON_EMPTY_STRING_ARRAY_SCHEMA,
-});
-
-export const ABILITY_STATE_SCHEMA = Type.Object({
-  id: NON_EMPTY_STRING_SCHEMA,
-  label: NON_EMPTY_STRING_SCHEMA,
-  summary: NON_EMPTY_STRING_SCHEMA,
 });
 
 export const TRUE_NAME_STATE_SCHEMA = Type.Object({
@@ -407,20 +304,20 @@ export const SERVANT_CORE_STATE_SCHEMA = Type.Object({
   parameters: SERVANT_PARAMETER_STATE_SCHEMA,
   skills: SERVANT_SKILL_STATE_SCHEMA,
   noblePhantasms: Type.Array(NOBLE_PHANTASM_SCHEMA),
-  currentOrder: NON_EMPTY_STRING_SCHEMA,
 });
 
 export const PUBLIC_ACTOR_STATE_SCHEMA = Type.Object({
   id: NON_EMPTY_STRING_SCHEMA,
   kind: ACTOR_KIND_SCHEMA,
-  roles: Type.Array(ACTOR_ROLE_SCHEMA),
+  /** 手背上的令咒；没有就是 null。 */
+  commandSpells: nullable(COMMAND_SPELL_STATE_SCHEMA),
   magecraft: nullable(MAGECRAFT_CAPABILITY_SCHEMA),
   servantForm: nullable(SERVANT_CORE_STATE_SCHEMA),
   identity: IDENTITY_STATE_SCHEMA,
   presentation: PRESENTATION_STATE_SCHEMA,
   condition: CONDITION_STATE_SCHEMA,
   inventory: INVENTORY_STATE_SCHEMA,
-  abilities: Type.Array(ABILITY_STATE_SCHEMA),
+  abilities: NON_EMPTY_STRING_ARRAY_SCHEMA,
   relationshipToProtagonist: RELATIONSHIP_STATE_SCHEMA,
 });
 

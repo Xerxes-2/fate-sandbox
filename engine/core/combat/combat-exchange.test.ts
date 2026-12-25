@@ -92,7 +92,7 @@ void test("a human cannot beat a servant in good shape, whatever they bring", ()
   assert.equal(position(draft, all), "hopeless");
   assert.equal(position(draft, { ...all, goal: "escape" }), "behind");
   human.magecraft = null;
-  human.abilities = [{ id: "a", label: "剑道", summary: "剑道三段" }];
+  human.abilities = ["剑道"];
   assert.equal(
     position(draft, {
       ...all,
@@ -178,7 +178,7 @@ void test("a command spell is taken from the master at once", () => {
   const draft = duel({}, {});
   const { protagonistActorId } = draft.public;
   const master = actorOf(draft, protagonistActorId);
-  master.roles.push({ kind: "master", commandSpells: { total: 3, remaining: 1 } });
+  master.commandSpells = { total: 3, remaining: 1 };
   const servant = actorOf(draft, "saber").servantForm;
   assert.ok(servant);
   servant.contract = {
@@ -186,10 +186,7 @@ void test("a command spell is taken from the master at once", () => {
     status: "stable",
   };
   resolveCombatExchange(draft, { ...INPUT, spend: "command-spell" });
-  assert.deepEqual(master.roles[0], {
-    kind: "master",
-    commandSpells: { total: 3, remaining: 0 },
-  });
+  assert.deepEqual(master.commandSpells, { total: 3, remaining: 0 });
   assert.equal(servant.commandsReceived[0]?.command, INPUT.intent);
   draft.public.exchanges = [];
   assert.throws(
@@ -263,7 +260,7 @@ function servantActor(
   return {
     id,
     kind: "spirit",
-    roles: [],
+    commandSpells: null,
     magecraft: null,
     servantForm: {
       identity: {
@@ -283,9 +280,8 @@ function servantActor(
       parameters: { base: parameters, modifiers: [] },
       skills: { classSkills: [], personalSkills: [] },
       noblePhantasms,
-      currentOrder: "测试交锋",
     },
-    identity: { publicIdentity: internalName, background: "测试 actor", lockedFacts: [] },
+    identity: { publicIdentity: internalName, background: "测试 actor" },
     presentation: {
       internalName,
       renderName: internalName,

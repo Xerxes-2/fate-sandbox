@@ -256,11 +256,7 @@ void test("a contested turn shows its odds and verdict, and the pair may clash a
     stakes: { onWin: "警卫失去武器", onLoss: "枪声惊动整条街" },
   });
   faux.script.settlement.push(
-    callTool("upsert_actor", {
-      kind: "ensure-public-npc",
-      npc: { id: "guard", internalName: "警卫", publicIdentity: "巡夜的警卫" },
-      reason: "登记",
-    }),
+    callTool("upsert_actor", { id: "guard", internalName: "警卫", publicIdentity: "巡夜的警卫" }),
     clash,
     clash,
     submitPacket(),

@@ -10,49 +10,37 @@ import { retireActor, setScenePresence, upsertActor } from "./actor.ts";
 void test("upsertActor adds an entered NPC from safe public projection", () => {
   const draft = createInitialState();
 
-  const result = upsertActor(draft, {
-    kind: "upsert-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      kind: "human",
-      internalName: "远坂凛",
-      publicIdentity: "穗群原学园二年A班学生，校内知名优等生。",
-      apparentAge: "十七岁左右",
-      outfit: { label: "穗群原学园制服", details: "红色外套与黑色长袜。" },
-      demeanor: "优等生式的从容。",
-      publicRoles: [{ kind: "social", label: "穗群原学园学生" }],
-      relationshipToProtagonist: { stance: "friendly", summary: "同校学生。" },
-      ordinaryItems: [],
-    },
-    reason: "NPC enters scene during smoke test",
+  upsertActor(draft, {
+    id: "tohsaka-rin",
+    kind: "human",
+    internalName: "远坂凛",
+    publicIdentity: "穗群原学园二年A班学生，校内知名优等生。",
+    apparentAge: "十七岁左右",
+    outfit: { label: "穗群原学园制服", details: "红色外套与黑色长袜。" },
+    demeanor: "优等生式的从容。",
+    relationshipToProtagonist: { stance: "friendly", summary: "同校学生。" },
+    ordinaryItems: [],
   });
 
   const publicState = draft.public;
   const actor = publicState.actors["tohsaka-rin"];
-  assert.equal(result.message, "public npc 已写入：tohsaka-rin。");
   assert.equal(actor?.presentation.internalName, "远坂凛");
   assert.equal(actor?.magecraft, null);
   assert.deepEqual(actor?.abilities, []);
-  assert.deepEqual(actor?.identity.lockedFacts, []);
   assert.equal(publicState.scene.presentActorIds.includes("tohsaka-rin"), false);
 });
 
-void test("ensurePublicNpc creates a minimal public skeleton", () => {
+void test("a name and a public identity are enough to register someone", () => {
   const draft = createInitialState();
 
-  const result = upsertActor(draft, {
-    kind: "ensure-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      internalName: "远坂凛",
-      publicIdentity: "穗群原学园学生，当前与士郎同行调查的魔术师。",
-    },
-    reason: "确保同行 NPC 可被 scene presence 引用",
+  upsertActor(draft, {
+    id: "tohsaka-rin",
+    internalName: "远坂凛",
+    publicIdentity: "穗群原学园学生，当前与士郎同行调查的魔术师。",
   });
 
   const publicState = draft.public;
   const actor = publicState.actors["tohsaka-rin"];
-  assert.equal(result.message, "public npc skeleton 已写入：tohsaka-rin。");
   assert.equal(actor?.presentation.internalName, "远坂凛");
   assert.equal(actor?.presentation.renderName, "远坂凛");
   assert.equal(actor?.presentation.apparentAge, "玩家可见年龄未确认");
@@ -61,18 +49,14 @@ void test("ensurePublicNpc creates a minimal public skeleton", () => {
   assert.equal(publicState.scene.presentActorIds.includes("tohsaka-rin"), false);
 });
 
-void test("ensurePublicNpc preserves a distinct player-facing render name", () => {
+void test("registration keeps a distinct player-facing render name", () => {
   const draft = createInitialState();
 
   upsertActor(draft, {
-    kind: "ensure-public-npc",
-    npc: {
-      id: "homurahara-duty-teacher",
-      internalName: "Homurahara duty teacher",
-      renderName: "值班老师",
-      publicIdentity: "放学后仍在校内值班的穗群原学园教师。",
-    },
-    reason: "确保内部标识不会泄漏到玩家正文",
+    id: "homurahara-duty-teacher",
+    internalName: "Homurahara duty teacher",
+    renderName: "值班老师",
+    publicIdentity: "放学后仍在校内值班的穗群原学园教师。",
   });
 
   const actor = draft.public.actors["homurahara-duty-teacher"];
@@ -80,91 +64,50 @@ void test("ensurePublicNpc preserves a distinct player-facing render name", () =
   assert.equal(actor?.presentation.renderName, "值班老师");
 });
 
-void test("ensurePublicNpc does not overwrite an existing actor", () => {
+void test("an update changes only the fields it writes", () => {
   const draft = createInitialState();
+  upsertTestCaster(draft);
 
   upsertActor(draft, {
-    kind: "upsert-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      kind: "human",
-      internalName: "远坂凛",
-      publicIdentity: "穗群原学园二年A班学生，校内知名优等生。",
-      apparentAge: "十七岁左右",
-      outfit: { label: "穗群原学园制服", details: "红色外套与黑色长袜。" },
-      demeanor: "优等生式的从容。",
-      publicRoles: [{ kind: "social", label: "穗群原学园学生" }],
-      relationshipToProtagonist: { stance: "friendly", summary: "同校学生。" },
-      ordinaryItems: ["红色发带"],
-    },
-    reason: "NPC enters scene during smoke test",
+    id: "caster",
+    publicIdentity: "葛木的婚约者",
+    servant: { personalSkills: [] },
   });
 
-  const result = upsertActor(draft, {
-    kind: "ensure-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      internalName: "远坂",
-      publicIdentity: "不完整 skeleton 不应覆盖既有 actor。",
-    },
-    reason: "重复确保 actor 存在",
-  });
-
-  const actor = draft.public.actors["tohsaka-rin"];
-  assert.equal(result.message, "actor 已存在：tohsaka-rin。");
-  assert.equal(actor?.presentation.internalName, "远坂凛");
-  assert.equal(actor?.presentation.outfit.label, "穗群原学园制服");
-  assert.deepEqual(actor?.inventory.ordinaryItems, ["红色发带"]);
+  const caster = draft.public.actors["caster"];
+  assert.equal(caster?.identity.publicIdentity, "葛木的婚约者");
+  assert.equal(caster.presentation.demeanor, "谨慎、孤高");
+  assert.deepEqual(caster.servantForm?.skills.personalSkills, []);
+  assert.equal(caster.servantForm.skills.classSkills[0]?.name, "阵地作成");
+  assert.equal(caster.servantForm.condition.mana.value, 90);
 });
 
-void test("upsertActor rejects non-protagonist setup", () => {
+void test("someone new needs a name and an identity, a new servant also a class", () => {
   const draft = createInitialState();
-
+  const id = "stranger";
+  assert.throws(() => upsertActor(draft, { id, internalName: "路人" }), /publicIdentity/u);
   assert.throws(
     () =>
       upsertActor(draft, {
-        kind: "setup-protagonist",
-        actor: {
-          id: "tohsaka-rin",
-          kind: "human",
-          roles: [{ kind: "social", label: "穗群原学园学生" }],
-          magecraft: null,
-          servantForm: null,
-          identity: { publicIdentity: "远坂凛", background: "测试", lockedFacts: [] },
-          presentation: {
-            internalName: "远坂凛",
-            renderName: "远坂凛",
-            apparentAge: "17岁",
-            outfit: { label: "制服", details: "测试" },
-            demeanor: "测试",
-          },
-          condition: { wounds: [], afflictions: [], permanentEffects: [] },
-          inventory: { ordinaryItems: [] },
-          abilities: [],
-          relationshipToProtagonist: { stance: "neutral", summary: "测试" },
-        },
-        reason: "测试",
+        id,
+        internalName: "路人",
+        publicIdentity: "路人",
+        servant: { className: "Caster" },
       }),
-    /setup-protagonist 只能写入当前 protagonistActorId 指向的 actor/,
+    /servant\.parameters/u,
   );
 });
 
-void test("setup-protagonist accepts the actor id that protagonistActorId points to", () => {
+void test("mana, spiritual core and the contract cannot be reset by registering again", () => {
   const draft = createInitialState();
-  const seed = draft.public.actors[draft.public.protagonistActorId];
-  if (seed === undefined) {
-    throw new Error("seed protagonist missing");
+  upsertTestCaster(draft);
+  for (const servant of [
+    { mana: 100 },
+    { spiritualCore: 50 },
+    { masterActorId: draft.public.protagonistActorId },
+  ]) {
+    assert.throws(() => upsertActor(draft, { id: "caster", servant }), /不能靠重新登记改动/u);
   }
-  // 模拟换主角：指针指向非种子 id；setup-protagonist 应接受该 id。
-  draft.public.protagonistActorId = "hero";
-
-  const result = upsertActor(draft, {
-    kind: "setup-protagonist",
-    actor: { ...seed, id: "hero" },
-    reason: "换主角后重写主角骨架",
-  });
-
-  assert.match(result.message, /hero/);
 });
 
 void test("upsertActor can replace protagonist setup skeleton", () => {
@@ -193,14 +136,13 @@ void test("GM brief separates servant mana parameter from mana remaining percent
   const draft = createInitialState();
 
   upsertActor(draft, {
-    kind: "upsert-servant",
+    id: draft.public.protagonistActorId,
+    internalName: "Saber",
+    publicIdentity: "玩家扮演的 Saber",
+    apparentAge: "不明",
+    outfit: { label: "蓝银甲胄", details: "灵装显现。" },
+    demeanor: "克制而警惕。",
     servant: {
-      id: draft.public.protagonistActorId,
-      internalName: "Saber",
-      publicIdentity: "玩家扮演的 Saber",
-      apparentAge: "不明",
-      outfit: { label: "蓝银甲胄", details: "灵装显现。" },
-      demeanor: "克制而警惕。",
       className: "Saber",
       trueNameDisplay: "Saber",
       trueNameStatus: "hidden",
@@ -217,11 +159,7 @@ void test("GM brief separates servant mana parameter from mana remaining percent
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 100,
-      masterActorId: null,
-      contractStatus: "masterless",
-      currentOrder: "自主行动",
     },
-    reason: "测试玩家从者魔力显示",
   });
 
   const brief = buildGmBrief(draft.public);
@@ -236,14 +174,13 @@ void test("a servant without a render name never falls back to a hidden true nam
 function renderNameFor(trueNameStatus: "hidden" | "revealed"): string | undefined {
   const draft = createInitialState();
   upsertActor(draft, {
-    kind: "upsert-servant",
+    id: "servant-archer",
+    internalName: "吉尔伽美什",
+    publicIdentity: "金色铠甲的从者",
+    apparentAge: "青年",
+    outfit: { label: "金色铠甲", details: "灵装显现。" },
+    demeanor: "傲慢。",
     servant: {
-      id: "servant-archer",
-      internalName: "吉尔伽美什",
-      publicIdentity: "金色铠甲的从者",
-      apparentAge: "青年",
-      outfit: { label: "金色铠甲", details: "灵装显现。" },
-      demeanor: "傲慢。",
       className: "Archer",
       trueNameDisplay: trueNameStatus === "hidden" ? "Archer" : "吉尔伽美什",
       trueNameStatus,
@@ -260,69 +197,48 @@ function renderNameFor(trueNameStatus: "hidden" | "revealed"): string | undefine
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 100,
-      masterActorId: null,
-      contractStatus: "masterless",
-      currentOrder: "自主行动",
     },
-    reason: "测试正文用名的缺省值",
   });
   return draft.public.actors["servant-archer"]?.presentation.renderName;
 }
 
 function upsertShirouProtagonist(draft: State, od: number): void {
   upsertActor(draft, {
-    kind: "setup-protagonist",
-    actor: {
-      id: draft.public.protagonistActorId,
-      kind: "human",
-      roles: [{ kind: "social", label: "穗群原学园学生" }],
-      magecraft: {
-        circuits: { count: "27", quality: "E", od, status: "normal" },
-        disciplines: [
-          { name: "强化", rank: "E", notes: "可强化物体结构。" },
-          { name: "投影", rank: "E-", notes: "基础投影，稳定性低。" },
-        ],
-        affiliation: null,
-      },
-      servantForm: null,
-      identity: {
-        publicIdentity: "卫宫士郎",
-        background: "穗群原学园二年级学生，独居于深山镇卫宫邸。",
-        lockedFacts: [{ id: "setup-identity", text: "卫宫士郎" }],
-      },
-      presentation: {
-        internalName: "卫宫士郎",
-        renderName: "卫宫士郎",
-        apparentAge: "17岁",
-        outfit: { label: "穗群原学园制服", details: "冬季制服。" },
-        demeanor: "固执且容易主动帮忙。",
-      },
-      condition: { wounds: [], afflictions: [], permanentEffects: [] },
-      inventory: { ordinaryItems: [] },
-      abilities: [
-        { id: "reinforcement", label: "强化魔术", summary: "强化物体结构。" },
-        { id: "projection", label: "投影魔术", summary: "基础投影。" },
+    id: draft.public.protagonistActorId,
+    kind: "human",
+    magecraft: {
+      circuits: { count: "27", quality: "E", od, status: "normal" },
+      disciplines: [
+        { name: "强化", rank: "E", notes: "可强化物体结构。" },
+        { name: "投影", rank: "E-", notes: "基础投影，稳定性低。" },
       ],
-      relationshipToProtagonist: { stance: "self", summary: "玩家本人。" },
+      affiliation: null,
     },
-    reason: "setup confirmed protagonist identity",
+    publicIdentity: "卫宫士郎",
+    internalName: "卫宫士郎",
+    renderName: "卫宫士郎",
+    apparentAge: "17岁",
+    outfit: { label: "穗群原学园制服", details: "冬季制服。" },
+    demeanor: "固执且容易主动帮忙。",
+    ordinaryItems: [],
+    abilities: ["强化魔术", "投影魔术"],
+    relationshipToProtagonist: { stance: "self", summary: "玩家本人。" },
   });
 }
 
 function upsertTestCaster(draft: State): void {
-  upsertTestCasterWithMaster(draft, null);
+  upsertTestCasterWithMaster(draft, undefined);
 }
 
-function upsertTestCasterWithMaster(draft: State, masterActorId: string | null): void {
+function upsertTestCasterWithMaster(draft: State, masterActorId: string | undefined): void {
   upsertActor(draft, {
-    kind: "upsert-servant",
+    id: "caster",
+    internalName: "Caster",
+    publicIdentity: "柳洞寺驻留的从者",
+    apparentAge: "不明",
+    outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
+    demeanor: "谨慎、孤高",
     servant: {
-      id: "caster",
-      internalName: "Caster",
-      publicIdentity: "柳洞寺驻留的从者",
-      apparentAge: "不明",
-      outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
-      demeanor: "谨慎、孤高",
       className: "Caster",
       trueNameDisplay: "Caster",
       trueNameStatus: "hidden",
@@ -340,10 +256,7 @@ function upsertTestCasterWithMaster(draft: State, masterActorId: string | null):
       spiritualCore: 100,
       mana: 90,
       masterActorId,
-      contractStatus: masterActorId === null ? "masterless" : "stable",
-      currentOrder: "守卫柳洞寺山门",
     },
-    reason: "测试从者入场",
   });
 }
 
@@ -351,14 +264,13 @@ void test("upsert-servant writes servant form with full parameter block", () => 
   const draft = createInitialState();
 
   upsertActor(draft, {
-    kind: "upsert-servant",
+    id: "caster",
+    internalName: "Caster",
+    publicIdentity: "柳洞寺驻留的从者",
+    apparentAge: "不明",
+    outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
+    demeanor: "谨慎、孤高",
     servant: {
-      id: "caster",
-      internalName: "Caster",
-      publicIdentity: "柳洞寺驻留的从者",
-      apparentAge: "不明",
-      outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
-      demeanor: "谨慎、孤高",
       className: "Caster",
       trueNameDisplay: "Caster",
       trueNameStatus: "hidden",
@@ -383,11 +295,7 @@ void test("upsert-servant writes servant form with full parameter block", () => 
       ],
       spiritualCore: 100,
       mana: 90,
-      masterActorId: null,
-      contractStatus: "masterless",
-      currentOrder: "守卫柳洞寺山门",
     },
-    reason: "测试从者入场",
   });
 
   const state = draft;
@@ -438,20 +346,15 @@ void test("retireActor removes a non-referenced actor from registry and scene", 
 void test("retireActor rejects actors referenced by master contracts", () => {
   const draft = createInitialState();
   upsertActor(draft, {
-    kind: "upsert-public-npc",
-    npc: {
-      id: "master",
-      kind: "human",
-      internalName: "御主",
-      publicIdentity: "测试御主",
-      apparentAge: "不明",
-      outfit: { label: "便服", details: "测试" },
-      demeanor: "谨慎",
-      publicRoles: [{ kind: "social", label: "测试御主" }],
-      relationshipToProtagonist: { stance: "neutral", summary: "测试" },
-      ordinaryItems: [],
-    },
-    reason: "测试御主入场",
+    id: "master",
+    kind: "human",
+    internalName: "御主",
+    publicIdentity: "测试御主",
+    apparentAge: "不明",
+    outfit: { label: "便服", details: "测试" },
+    demeanor: "谨慎",
+    relationshipToProtagonist: { stance: "neutral", summary: "测试" },
+    ordinaryItems: [],
   });
   upsertTestCasterWithMaster(draft, "master");
 
@@ -464,20 +367,15 @@ void test("retireActor rejects actors referenced by master contracts", () => {
 void test("retireActor refuses an actor who still owns funds or holds debt", () => {
   const draft = createInitialState();
   upsertActor(draft, {
-    kind: "upsert-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      kind: "human",
-      internalName: "远坂凛",
-      publicIdentity: "学生。",
-      apparentAge: "十七",
-      outfit: { label: "制服", details: "红外套。" },
-      demeanor: "从容。",
-      publicRoles: [{ kind: "social", label: "学生" }],
-      relationshipToProtagonist: { stance: "friendly", summary: "同校。" },
-      ordinaryItems: [],
-    },
-    reason: "seed fund owner",
+    id: "tohsaka-rin",
+    kind: "human",
+    internalName: "远坂凛",
+    publicIdentity: "学生。",
+    apparentAge: "十七",
+    outfit: { label: "制服", details: "红外套。" },
+    demeanor: "从容。",
+    relationshipToProtagonist: { stance: "friendly", summary: "同校。" },
+    ordinaryItems: [],
   });
   draft.public.economy.accessibleFunds.push({
     id: "rin-wallet",
@@ -520,20 +418,15 @@ function countActorReferences(state: State, actorId: string): Record<string, num
 void test("retireActor leaves no orphan rows in any actor-keyed side table", () => {
   const draft = createInitialState();
   upsertActor(draft, {
-    kind: "upsert-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      kind: "human",
-      internalName: "远坂凛",
-      publicIdentity: "穗群原学园学生。",
-      apparentAge: "十七岁左右",
-      outfit: { label: "制服", details: "红色外套。" },
-      demeanor: "从容。",
-      publicRoles: [{ kind: "social", label: "学生" }],
-      relationshipToProtagonist: { stance: "friendly", summary: "同校学生。" },
-      ordinaryItems: [],
-    },
-    reason: "seed actor for orphan test",
+    id: "tohsaka-rin",
+    kind: "human",
+    internalName: "远坂凛",
+    publicIdentity: "穗群原学园学生。",
+    apparentAge: "十七岁左右",
+    outfit: { label: "制服", details: "红色外套。" },
+    demeanor: "从容。",
+    relationshipToProtagonist: { stance: "friendly", summary: "同校学生。" },
+    ordinaryItems: [],
   });
   setScenePresence(draft, {
     presentActorIds: [draft.public.protagonistActorId, "tohsaka-rin"],

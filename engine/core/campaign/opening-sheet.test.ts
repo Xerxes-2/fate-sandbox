@@ -152,7 +152,7 @@ void test("what the player wrote overrides whatever the GM passed", () => {
   });
   assert.equal(actor?.identity.background, "没落的占星世家");
   assert.deepEqual(actor?.inventory.ordinaryItems, ["星盘", "旧怀表"]);
-  assert.equal(actor?.roles[0]?.kind, "master");
+  assert.deepEqual(actor?.commandSpells, { total: 3, remaining: 3 });
   assert.equal(actor?.magecraft?.circuits.count, "三条");
   assert.deepEqual(actor?.magecraft?.disciplines, [{ name: "占星", rank: "D", notes: "占星" }]);
   const brief = buildBackstageGmBrief(state, new Map());
@@ -181,15 +181,15 @@ void test("what the player left blank stays with the GM", () => {
 });
 
 void test("an EXTRA master has no command spells until the preliminary's contract", () => {
-  const cases: Array<[string, string[]]> = [
-    ["", []],
-    ["prelim", []],
-    ["round-1", ["master"]],
+  const cases: Array<[string, number | undefined]> = [
+    ["", undefined],
+    ["prelim", undefined],
+    ["round-1", 3],
   ];
   for (const [stage, expected] of cases) {
     resetState();
     initializeNewGameTool(
-      { ...HUMAN, protagonist: { ...HUMAN.protagonist, roles: [{ kind: "master" }] } },
+      { ...HUMAN, protagonist: { ...HUMAN.protagonist, commandSpells: 3 } },
       parse({
         presetId: "extra_2032_seraph",
         roleId: "master",
@@ -197,8 +197,8 @@ void test("an EXTRA master has no command spells until the preliminary's contrac
         sets: { master: { commandSpells: "yes" } },
       }),
     );
-    const roles = getState().public.actors["zhou-xu"]?.roles.map(({ kind }) => kind);
-    assert.deepEqual(roles, expected, stage);
+    const spells = getState().public.actors["zhou-xu"]?.commandSpells;
+    assert.equal(spells?.remaining, expected, stage);
   }
 });
 
@@ -234,10 +234,9 @@ void test("powers and class cards land on the protagonist", () => {
       },
     }),
   );
-  assert.deepEqual(
-    getState().public.actors["zhou-xu"]?.abilities.map(({ label }) => label),
-    ["直死之魔眼；看见死线；代价或限制：头痛"],
-  );
+  assert.deepEqual(getState().public.actors["zhou-xu"]?.abilities, [
+    "直死之魔眼；看见死线；代价或限制：头痛",
+  ]);
   assert.doesNotMatch(JSON.stringify(getState().public), /濒死/u);
 
   resetState();

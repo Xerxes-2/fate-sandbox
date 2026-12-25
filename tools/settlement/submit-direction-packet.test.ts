@@ -28,14 +28,13 @@ const RENDER_PACKET = {
 function seedHiddenTrueName(trueName: string): void {
   resetState();
   upsertActorTool({
-    kind: "upsert-servant",
+    id: "saber_shiki",
+    internalName: "Saber",
+    publicIdentity: "和服装束的女性剑士",
+    apparentAge: "二十岁前后",
+    outfit: { label: "和服", details: "白色和服配皮夹克。" },
+    demeanor: "態懒",
     servant: {
-      id: "saber_shiki",
-      internalName: "Saber",
-      publicIdentity: "和服装束的女性剑士",
-      apparentAge: "二十岁前后",
-      outfit: { label: "和服", details: "白色和服配皮夹克。" },
-      demeanor: "態懒",
       className: "Saber",
       trueNameDisplay: "Saber",
       trueNameStatus: "hidden",
@@ -52,10 +51,7 @@ function seedHiddenTrueName(trueName: string): void {
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 100,
-      contractStatus: "masterless",
-      currentOrder: "随行护卫御主",
     },
-    reason: "测试种子 actor",
   });
   const draft = cloneState();
   // stance 引用 saber_shiki：它必须在场才能通过 direction packet 语义校验。

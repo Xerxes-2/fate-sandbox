@@ -1,20 +1,16 @@
 import type { Static } from "typebox";
 
 import type {
-  ABILITY_STATE_SCHEMA,
   ACTOR_IMPRESSION_SCHEMA,
-  ACTOR_ROLE_SCHEMA,
   AFFLICTION_STATE_SCHEMA,
   COMMAND_SPELL_STATE_SCHEMA,
   CONDITION_STATE_SCHEMA,
-  FACTION_ROLE_SCHEMA,
   FATE_PARAMS_SCHEMA,
   IDENTITY_STATE_SCHEMA,
   INVENTORY_STATE_SCHEMA,
   MAGECRAFT_CAPABILITY_SCHEMA,
   MAGECRAFT_CIRCUIT_STATE_SCHEMA,
   MAGECRAFT_DISCIPLINE_SCHEMA,
-  MASTER_ROLE_SCHEMA,
   OUTFIT_STATE_SCHEMA,
   PARAM_MODIFIER_SCHEMA,
   PERMANENT_EFFECT_SCHEMA,
@@ -31,7 +27,6 @@ import type {
   SERVANT_PARAMETER_STATE_SCHEMA,
   SERVANT_SKILL_SCHEMA,
   SERVANT_SKILL_STATE_SCHEMA,
-  SOCIAL_ROLE_SCHEMA,
   TRACKED_ITEM_STATE_SCHEMA,
   TRUE_NAME_STATE_SCHEMA,
   WOUND_STATE_SCHEMA,
@@ -60,14 +55,9 @@ export type FateRankOrUnknown = FateRank | "unknown";
 
 export type PublicActorState = Static<typeof PUBLIC_ACTOR_STATE_SCHEMA>;
 
-export type ActorRole = Static<typeof ACTOR_ROLE_SCHEMA>;
-export type MasterRole = Static<typeof MASTER_ROLE_SCHEMA>;
-export type SocialRole = Static<typeof SOCIAL_ROLE_SCHEMA>;
-export type FactionRole = Static<typeof FACTION_ROLE_SCHEMA>;
 export type CommandSpellState = Static<typeof COMMAND_SPELL_STATE_SCHEMA>;
 
 export type IdentityState = Static<typeof IDENTITY_STATE_SCHEMA>;
-export type LockedFact = IdentityState["lockedFacts"][number];
 export type PresentationState = Static<typeof PRESENTATION_STATE_SCHEMA>;
 export type OutfitState = Static<typeof OUTFIT_STATE_SCHEMA>;
 export type RelationshipState = Static<typeof RELATIONSHIP_STATE_SCHEMA>;
@@ -83,7 +73,6 @@ export type PermanentEffect = Static<typeof PERMANENT_EFFECT_SCHEMA>;
 /** 与 PermanentEffect 同构；从者灵基上的永久缺损语义独立成名。 */
 export type PermanentDefect = Static<typeof PERMANENT_EFFECT_SCHEMA>;
 export type InventoryState = Static<typeof INVENTORY_STATE_SCHEMA>;
-export type AbilityState = Static<typeof ABILITY_STATE_SCHEMA>;
 export type TrackedItemState = Static<typeof TRACKED_ITEM_STATE_SCHEMA>;
 
 export type ServantCoreState = Static<typeof SERVANT_CORE_STATE_SCHEMA>;

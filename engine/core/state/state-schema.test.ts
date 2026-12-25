@@ -187,14 +187,13 @@ void test("parseStateSchema validates relationship signal actor refs, visibility
 void test("parseStateSchema rejects dangling servant contract masterActorId", () => {
   const draft = createInitialState();
   upsertActor(draft, {
-    kind: "upsert-servant",
+    id: "caster",
+    internalName: "Caster",
+    publicIdentity: "柳洞寺驻留的从者",
+    apparentAge: "不明",
+    outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
+    demeanor: "谨慎、孤高",
     servant: {
-      id: "caster",
-      internalName: "Caster",
-      publicIdentity: "柳洞寺驻留的从者",
-      apparentAge: "不明",
-      outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
-      demeanor: "谨慎、孤高",
       className: "Caster",
       trueNameDisplay: "Caster",
       trueNameStatus: "hidden",
@@ -211,11 +210,7 @@ void test("parseStateSchema rejects dangling servant contract masterActorId", ()
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 90,
-      masterActorId: null,
-      contractStatus: "masterless",
-      currentOrder: "守卫柳洞寺山门",
     },
-    reason: "测试悬空 master 引用",
   });
   const caster = draft.public.actors["caster"];
   assert.ok(caster?.servantForm);
@@ -230,7 +225,7 @@ void test("parseStateSchema rejects dangling servant contract masterActorId", ()
 void test("parseStateSchema rejects command spells with remaining above total", () => {
   const raw = rawState();
   const protagonist = section(section(section(raw, "public"), "actors"), defaultPlayerActorId(raw));
-  protagonist["roles"] = [{ kind: "master", commandSpells: { total: 3, remaining: 5 } }];
+  protagonist["commandSpells"] = { total: 3, remaining: 5 };
 
   assert.throws(() => parseStateSchema(raw), /remaining 不能大于 total/);
 });

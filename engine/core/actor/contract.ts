@@ -1,4 +1,4 @@
-import type { ActorId, MasterRole, PublicActorState, PublicGameState } from "../state/state.ts";
+import type { ActorId, PublicGameState } from "../state/state.ts";
 
 import { actorDisplayName } from "./actor-display.ts";
 
@@ -15,10 +15,6 @@ export function boundMaster(publicState: PublicGameState, servantId: ActorId): A
     : null;
 }
 
-export function masterRole(actor: PublicActorState | undefined): MasterRole | undefined {
-  return actor?.roles.find((role): role is MasterRole => role.kind === "master");
-}
-
 /** 默认列出与主角或在场人物有关的契约。 */
 export function formatContracts(
   publicState: PublicGameState,
@@ -30,11 +26,11 @@ export function formatContracts(
   return Object.values(publicState.actors).flatMap((servant) => {
     const master = boundMaster(publicState, servant.id);
     if (master === null || !isRelevant(servant.id, master)) return [];
-    const spells = masterRole(publicState.actors[master])?.commandSpells;
+    const spells = publicState.actors[master]?.commandSpells ?? null;
     const commands = (servant.servantForm?.commandsReceived ?? []).map(({ command }) => command);
     const parts = [
       `${servant.presentation.renderName}的御主是${actorDisplayName(publicState, master)}`,
-      spells === undefined ? "御主没有令咒" : `令咒剩 ${spells.remaining}/${spells.total} 划`,
+      spells === null ? "御主没有令咒" : `令咒剩 ${spells.remaining}/${spells.total} 划`,
       ...(commands.length === 0 ? [] : [`令咒下过的命令：${commands.join("；")}`]),
     ];
     return [parts.join("，")];

@@ -1,14 +1,12 @@
 import type {
   ActorId,
-  ActorRole,
   PublicActorState,
   PublicGameState,
+  ServantCoreState,
   State,
 } from "../state/state.ts";
 import type {
-  ActorRegistryInput,
-  PublicNpcInput,
-  PublicNpcSkeletonInput,
+  ActorInput,
   RetireActorInput,
   ScenePresenceInput,
   ServantInput,
@@ -19,16 +17,7 @@ import { deleteSecretActorState } from "../secrets/secret-actor-state.ts";
 import { assertNonEmptyString } from "../utils/typebox-validation.ts";
 import { scenePresenceWithProtagonist } from "./actor-presence.ts";
 
-export type {
-  ActorRegistryInput,
-  PublicNpcInput,
-  PublicNpcSkeletonInput,
-  ServantInput,
-} from "./actor-schema.ts";
-
-export interface UpsertActorResult {
-  message: string;
-}
+export type { ActorInput } from "./actor-schema.ts";
 
 export function setScenePresence(draft: State, input: ScenePresenceInput): ScenePresenceResult {
   assertNonEmptyString(input.reason, "reason");
@@ -51,153 +40,201 @@ export interface RetireActorResult {
   message: string;
 }
 
-export function upsertActor(draft: State, input: ActorRegistryInput): UpsertActorResult {
-  switch (input.kind) {
-    case "setup-protagonist":
-      return upsertProtagonist(draft, input);
-    case "upsert-public-npc":
-      return upsertPublicNpc(draft, input);
-    case "ensure-public-npc":
-      return ensurePublicNpc(draft, input);
-    case "upsert-servant":
-      return upsertServant(draft, input);
-    default:
-      throw new Error("unreachable actor registry input kind");
+/** 登记或更新一个人。没写的字段沿用旧值；伤势、令咒、契约和灵基的损耗只随事件变动。 */
+export function upsertActor(draft: State, input: ActorInput): string {
+  const { id } = input;
+  if (id === draft.public.protagonistActorId && input.servant?.trueNameStatus === "revealed") {
+    throw new Error(
+      "主角的真名不能靠登记公开；先用 record_secret 登记，说出口时用 disclose_fact。",
+    );
   }
+  const existing = draft.public.actors[id];
+  if (existing === undefined) {
+    const actor = createActor(input);
+    draft.public.actors[id] = actor;
+    return `已登记：${id}（${actor.presentation.renderName}）。`;
+  }
+  draft.public.actors[id] = reviseActor(existing, input);
+  return `资料已更新：${id}。`;
 }
 
-function upsertProtagonist(
-  draft: State,
-  input: Extract<ActorRegistryInput, { kind: "setup-protagonist" }>,
-): UpsertActorResult {
-  assertNonEmptyString(input.reason, "reason");
-  if (input.actor.id !== draft.public.protagonistActorId) {
-    throw new Error("setup-protagonist 只能写入当前 protagonistActorId 指向的 actor。");
+function createActor(input: ActorInput): PublicActorState {
+  const { id, internalName, publicIdentity, servant, commandSpells } = input;
+  if (internalName === undefined || publicIdentity === undefined) {
+    throw new Error(`${id} 还没登记过；第一次登记必须写 internalName 和 publicIdentity。`);
   }
-  writeActor(draft, input.actor);
-  return { message: `actor 已写入：${input.actor.id}。` };
-}
-
-function upsertPublicNpc(
-  draft: State,
-  input: Extract<ActorRegistryInput, { kind: "upsert-public-npc" }>,
-): UpsertActorResult {
-  assertNonEmptyString(input.reason, "reason");
-  if (input.npc.id === draft.public.protagonistActorId) {
-    throw new Error("upsert-public-npc 不能写主角；主角的变化用对应的领域事件记录。");
-  }
-  const existing = draft.public.actors[input.npc.id];
-  const actor =
-    existing === undefined
-      ? toSafePublicActor(input.npc)
-      : keepAccumulatedState(
-          toSafePublicActor({ ...input.npc, kind: input.npc.kind ?? existing.kind }),
-          existing,
-        );
-  writeActor(draft, actor);
-  return { message: `public npc 已写入：${actor.id}。` };
-}
-
-function ensurePublicNpc(
-  draft: State,
-  input: Extract<ActorRegistryInput, { kind: "ensure-public-npc" }>,
-): UpsertActorResult {
-  assertNonEmptyString(input.reason, "reason");
-  const actor = toSafePublicActorFromSkeleton(input.npc);
-  if (draft.public.actors[actor.id] !== undefined) {
-    return { message: `actor 已存在：${actor.id}。` };
-  }
-  draft.public.actors[actor.id] = actor;
-  return { message: `public npc skeleton 已写入：${actor.id}。` };
-}
-
-function upsertServant(
-  draft: State,
-  input: Extract<ActorRegistryInput, { kind: "upsert-servant" }>,
-): UpsertActorResult {
-  assertNonEmptyString(input.reason, "reason");
-  const sv = input.servant;
-  assertNonEmptyString(sv.id, "servant.id");
-  assertNonEmptyString(sv.internalName, "servant.internalName");
-  assertNonEmptyString(sv.publicIdentity, "servant.publicIdentity");
-
-  const actor: PublicActorState = {
-    id: sv.id,
-    kind: "spirit",
-    roles: sv.publicRoles ?? [],
-    magecraft: null,
-    servantForm: {
-      identity: {
-        className: sv.className,
-        trueName: {
-          status: sv.trueNameStatus,
-          display: sv.trueNameDisplay,
-        },
-      },
-      condition: {
-        spiritualCore: { value: sv.spiritualCore },
-        mana: { value: sv.mana },
-        permanentDefects: [],
-      },
-      contract: {
-        masterActorId: normalizeServantMasterActorId(sv),
-        status: sv.contractStatus,
-      },
-      commandsReceived: [],
-      parameters: {
-        base: sv.parameters,
-        modifiers: [],
-      },
-      skills: {
-        classSkills: sv.classSkills,
-        personalSkills: sv.personalSkills,
-      },
-      noblePhantasms: sv.noblePhantasms,
-      currentOrder: sv.currentOrder,
-    },
-    identity: {
-      publicIdentity: sv.publicIdentity,
-      background: sv.publicIdentity,
-      lockedFacts: [],
-    },
+  const servantForm = servant === undefined ? null : createServantForm(id, internalName, servant);
+  return {
+    id,
+    kind: input.kind ?? (servantForm === null ? "human" : "spirit"),
+    commandSpells: fullCommandSpells(commandSpells),
+    magecraft: input.magecraft ?? null,
+    servantForm,
+    identity: { publicIdentity, background: publicIdentity },
     presentation: {
-      internalName: sv.internalName,
-      renderName: sv.renderName ?? defaultServantRenderName(sv),
-      apparentAge: sv.apparentAge,
-      outfit: sv.outfit,
-      demeanor: sv.demeanor,
+      internalName,
+      // internalName 可能就是真名；没写正文用名的从者用公开的真名显示，通常是职阶名。
+      renderName: input.renderName ?? servantForm?.identity.trueName.display ?? internalName,
+      apparentAge: input.apparentAge ?? "玩家可见年龄未确认",
+      outfit: input.outfit ?? {
+        label: "玩家可见外观未确认",
+        details: "玩家可见外观未确认",
+      },
+      demeanor: input.demeanor ?? "玩家可见举止未确认",
     },
     condition: { wounds: [], afflictions: [], permanentEffects: [] },
-    inventory: { ordinaryItems: sv.ordinaryItems ?? [] },
-    abilities: [],
-    relationshipToProtagonist: sv.relationshipToProtagonist ?? {
+    inventory: { ordinaryItems: input.ordinaryItems ?? [] },
+    abilities: input.abilities ?? [],
+    relationshipToProtagonist: input.relationshipToProtagonist ?? {
       stance: "neutral",
       summary: "尚未建立关系。",
     },
   };
-
-  const existing = draft.public.actors[sv.id];
-  writeActor(draft, existing === undefined ? actor : keepAccumulatedState(actor, existing));
-  return { message: `从者已写入：${sv.id} (${sv.className})。` };
 }
 
-/** internalName 可能就是真名；真名未公开时退回公开的真名显示（通常是职阶名）。 */
-function defaultServantRenderName(servant: ServantInput): string {
-  return servant.trueNameStatus === "revealed" ? servant.internalName : servant.trueNameDisplay;
+function reviseActor(existing: PublicActorState, input: ActorInput): PublicActorState {
+  assertNoReset(existing, input);
+  const { identity, presentation, servantForm } = existing;
+  return {
+    ...existing,
+    kind: input.kind ?? existing.kind,
+    commandSpells: existing.commandSpells ?? fullCommandSpells(input.commandSpells),
+    magecraft: reviseMagecraft(existing.magecraft, input.magecraft),
+    servantForm: reviseServantForm(existing, input),
+    identity: { ...identity, publicIdentity: input.publicIdentity ?? identity.publicIdentity },
+    presentation: {
+      internalName: input.internalName ?? presentation.internalName,
+      renderName:
+        input.renderName ??
+        // 化名没有单独登记过时，改名要一起改；从者的内部用名可能是真名，不能跟着改。
+        (servantForm === null && presentation.renderName === presentation.internalName
+          ? (input.internalName ?? presentation.renderName)
+          : presentation.renderName),
+      apparentAge: input.apparentAge ?? presentation.apparentAge,
+      outfit: input.outfit ?? presentation.outfit,
+      demeanor: input.demeanor ?? presentation.demeanor,
+    },
+    inventory: { ordinaryItems: input.ordinaryItems ?? existing.inventory.ordinaryItems },
+    abilities: input.abilities ?? existing.abilities,
+    relationshipToProtagonist:
+      input.relationshipToProtagonist ?? existing.relationshipToProtagonist,
+  };
 }
 
-function normalizeServantMasterActorId(servant: ServantInput): ActorId | null {
-  if (servant.contractStatus !== "masterless") {
-    return assertNonEmptyString(servant.masterActorId, "servant.masterActorId");
-  }
+/** 会变少的东西不能靠重新登记补满。 */
+function assertNoReset(
+  { id, commandSpells, servantForm }: PublicActorState,
+  input: ActorInput,
+): void {
+  const { servant } = input;
+  const refuse = (field: string, event: string): never => {
+    throw new Error(
+      `${id} 的 ${field} 已经登记，不能靠重新登记改动：省略它，变化用 ${event} 事件。`,
+    );
+  };
   if (
-    servant.masterActorId === undefined ||
-    servant.masterActorId === null ||
-    servant.masterActorId === "none"
+    commandSpells !== null &&
+    input.commandSpells !== undefined &&
+    input.commandSpells !== commandSpells.remaining
   ) {
-    return null;
+    refuse("commandSpells", "use-command-spell 或 change-contract");
   }
-  return assertNonEmptyString(servant.masterActorId, "servant.masterActorId");
+  if (servantForm === null || servant === undefined) {
+    return;
+  }
+  const { condition, contract } = servantForm;
+  if (differs(servant.masterActorId, contract.masterActorId)) {
+    refuse("servant.masterActorId", "change-contract");
+  }
+  if (differs(servant.mana, condition.mana.value)) {
+    refuse("servant.mana", "spend-mana 或 restore-mana");
+  }
+  if (differs(servant.spiritualCore, condition.spiritualCore.value)) {
+    refuse("servant.spiritualCore", "damage-spiritual-core");
+  }
+}
+
+function differs<T>(written: T | undefined, current: T | null): boolean {
+  return written !== undefined && written !== current;
+}
+
+function fullCommandSpells(count: number | undefined): PublicActorState["commandSpells"] {
+  return count === undefined ? null : { total: count, remaining: count };
+}
+
+/** 资料可以更正，已经用掉的 Od 和回路状态留着。 */
+function reviseMagecraft(
+  existing: PublicActorState["magecraft"],
+  next: ActorInput["magecraft"],
+): PublicActorState["magecraft"] {
+  if (existing === null || next === undefined) {
+    return next ?? existing;
+  }
+  const { od, status } = existing.circuits;
+  return { ...next, circuits: { ...next.circuits, od, status } };
+}
+
+function createServantForm(
+  id: ActorId,
+  internalName: string,
+  servant: ServantInput,
+): ServantCoreState {
+  const { className, parameters, masterActorId = null } = servant;
+  if (className === undefined || parameters === undefined) {
+    throw new Error(
+      `${id} 还没有灵基；第一次登记从者必须写 servant.className 和 servant.parameters。`,
+    );
+  }
+  if (masterActorId === id) {
+    throw new Error("从者不能是自己的御主。");
+  }
+  const status = servant.trueNameStatus ?? "hidden";
+  const display = servant.trueNameDisplay ?? (status === "revealed" ? internalName : className);
+  return {
+    identity: { className, trueName: { status, display } },
+    condition: {
+      spiritualCore: { value: servant.spiritualCore ?? 100 },
+      mana: { value: servant.mana ?? 100 },
+      permanentDefects: [],
+    },
+    contract: { masterActorId, status: masterActorId === null ? "masterless" : "stable" },
+    commandsReceived: [],
+    parameters: { base: parameters, modifiers: [] },
+    skills: {
+      classSkills: servant.classSkills ?? [],
+      personalSkills: servant.personalSkills ?? [],
+    },
+    noblePhantasms: servant.noblePhantasms ?? [],
+  };
+}
+
+function reviseServantForm(
+  { id, servantForm: form, presentation }: PublicActorState,
+  { internalName, servant }: ActorInput,
+): PublicActorState["servantForm"] {
+  if (servant === undefined) {
+    return form;
+  }
+  if (form === null) {
+    return createServantForm(id, internalName ?? presentation.internalName, servant);
+  }
+  const { className, trueName } = form.identity;
+  return {
+    ...form,
+    identity: {
+      className: servant.className ?? className,
+      trueName: {
+        status: servant.trueNameStatus ?? trueName.status,
+        display: servant.trueNameDisplay ?? trueName.display,
+      },
+    },
+    parameters: { ...form.parameters, base: servant.parameters ?? form.parameters.base },
+    skills: {
+      classSkills: servant.classSkills ?? form.skills.classSkills,
+      personalSkills: servant.personalSkills ?? form.skills.personalSkills,
+    },
+    noblePhantasms: servant.noblePhantasms ?? form.noblePhantasms,
+  };
 }
 
 export function retireActor(draft: State, input: RetireActorInput): RetireActorResult {
@@ -262,105 +299,6 @@ function assertActorHasNoBlockingReferences(publicState: PublicGameState, actorI
       throw new Error(`actor ${actorId} 仍背负债务 ${debt.id}；请先结算或免除债务。`);
     }
   }
-}
-
-/**
- * 重新登记已有人物只更新公开资料。伤势、能力、锁定事实、魔术回路和灵基上的积累
- * 不在输入里，不能因为没写就清空。
- */
-function keepAccumulatedState(
-  next: PublicActorState,
-  existing: PublicActorState,
-): PublicActorState {
-  // 从者不会因为一次普通资料更新失去灵基，种类也随之保留。
-  const base = next.servantForm === null && existing.servantForm !== null ? existing : next;
-  return {
-    ...base,
-    roles: mergeRoles(next.roles, existing.roles),
-    magecraft: existing.magecraft,
-    servantForm: mergeServantForm(next.servantForm, existing.servantForm),
-    identity: { ...next.identity, lockedFacts: existing.identity.lockedFacts },
-    presentation: next.presentation,
-    condition: existing.condition,
-    inventory: next.inventory.ordinaryItems.length === 0 ? existing.inventory : next.inventory,
-    abilities: existing.abilities,
-    relationshipToProtagonist: next.relationshipToProtagonist,
-  };
-}
-
-/** 漏写御主身份不等于令咒消失。 */
-function mergeRoles(next: ActorRole[], existing: ActorRole[]): ActorRole[] {
-  if (next.length === 0) return existing;
-  return next.some(({ kind }) => kind === "master")
-    ? next
-    : [...next, ...existing.filter(({ kind }) => kind === "master")];
-}
-
-function mergeServantForm(
-  next: PublicActorState["servantForm"],
-  existing: PublicActorState["servantForm"],
-): PublicActorState["servantForm"] {
-  if (next === null || existing === null) {
-    return next ?? existing;
-  }
-  return {
-    ...next,
-    commandsReceived: existing.commandsReceived,
-    condition: { ...next.condition, permanentDefects: existing.condition.permanentDefects },
-    parameters: { ...next.parameters, modifiers: existing.parameters.modifiers },
-  };
-}
-
-function writeActor(draft: State, actor: PublicActorState): void {
-  draft.public.actors[actor.id] = actor;
-}
-
-function toSafePublicActor(npc: PublicNpcInput): PublicActorState {
-  return {
-    id: assertNonEmptyString(npc.id, "npc.id"),
-    kind: npc.kind ?? "human",
-    roles: npc.publicRoles,
-    magecraft: null,
-    servantForm: null,
-    identity: {
-      publicIdentity: assertNonEmptyString(npc.publicIdentity, "npc.publicIdentity"),
-      background: assertNonEmptyString(npc.publicIdentity, "npc.publicIdentity"),
-      lockedFacts: [],
-    },
-    presentation: {
-      internalName: assertNonEmptyString(npc.internalName, "npc.internalName"),
-      renderName: assertNonEmptyString(npc.renderName ?? npc.internalName, "npc.renderName"),
-      apparentAge: assertNonEmptyString(npc.apparentAge, "npc.apparentAge"),
-      outfit: npc.outfit,
-      demeanor: assertNonEmptyString(npc.demeanor, "npc.demeanor"),
-    },
-    condition: { wounds: [], afflictions: [], permanentEffects: [] },
-    inventory: { ordinaryItems: npc.ordinaryItems },
-    abilities: [],
-    relationshipToProtagonist: npc.relationshipToProtagonist,
-  };
-}
-
-function toSafePublicActorFromSkeleton(npc: PublicNpcSkeletonInput): PublicActorState {
-  return toSafePublicActor({
-    id: npc.id,
-    kind: npc.kind,
-    internalName: npc.internalName,
-    renderName: npc.renderName,
-    publicIdentity: npc.publicIdentity,
-    apparentAge: npc.apparentAge ?? "玩家可见年龄未确认",
-    outfit: npc.outfit ?? {
-      label: "玩家可见外观未确认",
-      details: "玩家可见外观未确认",
-    },
-    demeanor: npc.demeanor ?? "玩家可见举止未确认",
-    publicRoles: npc.publicRoles ?? [],
-    relationshipToProtagonist: npc.relationshipToProtagonist ?? {
-      stance: "neutral",
-      summary: "尚未建立关系。",
-    },
-    ordinaryItems: npc.ordinaryItems ?? [],
-  });
 }
 
 function assertKnownActors(

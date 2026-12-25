@@ -4,237 +4,12 @@ import test from "node:test";
 import { commitState, getState, resetState } from "../../engine/core/state/state-store.ts";
 import { upsertActorTool } from "./upsert-actor.ts";
 
-void test("upsertActorTool accepts omitted master fields for masterless servants", () => {
-  resetState();
-
-  const result = upsertActorTool({
-    kind: "upsert-servant",
-    servant: baseMasterlessServant(),
-    reason: "测试无主从者工具输入",
-  });
-
-  assert.match(result.content[0]?.text ?? "", /从者已写入：masterless-caster/);
-  const contract = getState().public.actors["masterless-caster"]?.servantForm?.contract;
-  assert.equal(contract?.status, "masterless");
-  assert.equal(contract?.masterActorId, null);
-});
-
-void test("upsertActorTool normalizes placeholder master fields for masterless servants", () => {
-  resetState();
-
-  upsertActorTool({
-    kind: "upsert-servant",
-    servant: {
-      ...baseMasterlessServant(),
-      masterActorId: "none",
-    },
-    reason: "测试无主从者占位输入",
-  });
-
-  const contract = getState().public.actors["masterless-caster"]?.servantForm?.contract;
-  assert.equal(contract?.masterActorId, null);
-});
-
-void test("upsertActorTool defaults omitted public NPC ordinary items", () => {
-  resetState();
-
-  upsertActorTool({
-    kind: "upsert-public-npc",
-    npc: {
-      id: "ordinary-human",
-      kind: "human",
-      internalName: "普通市民",
-      publicIdentity: "附近居民",
-      apparentAge: "成年人",
-      outfit: { label: "便服", details: "朴素的日常衣物。" },
-      demeanor: "神情平静",
-      publicRoles: [],
-      relationshipToProtagonist: { stance: "neutral", summary: "尚不相识。" },
-    },
-    reason: "测试普通物品缺省值。",
-  });
-
-  assert.deepEqual(getState().public.actors["ordinary-human"]?.inventory.ordinaryItems, []);
-});
-
-void test("upsertActorTool preserves ensure-public-npc renderName", () => {
-  resetState();
-
-  upsertActorTool({
-    kind: "ensure-public-npc",
-    npc: {
-      id: "homurahara-duty-teacher",
-      internalName: "Homurahara duty teacher",
-      renderName: "值班老师",
-      publicIdentity: "放学后仍在校内值班的穗群原学园教师。",
-    },
-    reason: "确保工具入口保留玩家可见名称",
-  });
-
-  const presentation = getState().public.actors["homurahara-duty-teacher"]?.presentation;
-  assert.equal(presentation?.internalName, "Homurahara duty teacher");
-  assert.equal(presentation?.renderName, "值班老师");
-});
-
-void test("upsertActorTool defaults omitted public NPC master role fields", () => {
-  resetState();
-
-  upsertActorTool({
-    kind: "ensure-public-npc",
-    npc: {
-      id: "moon-master",
-      internalName: "未知御主",
-      publicIdentity: "月之圣杯战争参赛者",
-      publicRoles: [{ kind: "master" }],
-    },
-    reason: "测试 NPC Master role 缺省字段。",
-  });
-
-  const role = getState().public.actors["moon-master"]?.roles[0];
-  assert.equal(role?.kind, "master");
-  if (role?.kind !== "master") throw new Error("expected master role");
-  assert.deepEqual(role.commandSpells, { total: 3, remaining: 3 });
-});
-
-void test("upsertActorTool reports invalid servant enums in domain language", () => {
-  resetState();
-
-  assert.throws(
-    () =>
-      upsertActorTool({
-        kind: "upsert-servant",
-        servant: {
-          ...baseMasterlessServant(),
-          contractStatus: "free",
-        },
-        reason: "测试非法契约状态",
-      }),
-    /servant\.contractStatus 必须是允许值之一: stable, weak, cut, masterless/,
-  );
-});
-
-void test("upsertActorTool reports invalid npc relationship stance in domain language", () => {
-  resetState();
-
-  assert.throws(
-    () =>
-      upsertActorTool({
-        kind: "ensure-public-npc",
-        npc: {
-          id: "tohsaka-rin",
-          internalName: "远坂凛",
-          publicIdentity: "穗群原学园学生",
-          relationshipToProtagonist: { stance: "close", summary: "关系尚未明确。" },
-        },
-        reason: "测试非法关系 stance",
-      }),
-    /npc\.relationshipToProtagonist\.stance 必须是允许值之一: self, ally, friendly, neutral, wary, hostile, unknown/,
-  );
-});
-
-void test("upsertActorTool rejects revealed true name for protagonist servant setup", () => {
-  resetState();
-
-  assert.throws(
-    () =>
-      upsertActorTool({
-        kind: "upsert-servant",
-        servant: {
-          ...baseMasterlessServant(),
-          id: "actor-1",
-          trueNameDisplay: "两仪式",
-          trueNameStatus: "revealed",
-        },
-        reason: "测试玩家从者初始化真名泄露保护",
-      }),
-    /玩家从者初始化不得把 servant\.trueNameStatus 写成 revealed/,
-  );
-});
-
-void test("upsertActorTool normalizes undefined protagonist setup optionals", () => {
-  resetState();
-
-  upsertActorTool({
-    kind: "setup-protagonist",
-    actor: {
-      ...baseProtagonistActor(),
-      roles: [{ kind: "master", commandSpells: undefined }],
-      magecraft: { circuits: undefined, disciplines: undefined, affiliation: undefined },
-    },
-    reason: "测试模型传入 undefined 可选字段。",
-  });
-
-  const protagonist = getState().public.actors["actor-1"];
-  const masterRole = protagonist?.roles[0];
-  assert.equal(masterRole?.kind, "master");
-  if (masterRole?.kind !== "master") throw new Error("expected master role");
-  assert.deepEqual(masterRole.commandSpells, { total: 3, remaining: 3 });
-  assert.equal(protagonist?.magecraft, null);
-});
-
-void test("upsertActorTool fills omitted magecraft discipline array", () => {
-  resetState();
-
-  upsertActorTool({
-    kind: "setup-protagonist",
-    actor: {
-      ...baseProtagonistActor(),
-      magecraft: {
-        circuits: {
-          count: "未确认",
-          quality: "none",
-          od: 100,
-          status: "normal",
-        },
-        disciplines: undefined,
-        affiliation: undefined,
-      },
-    },
-    reason: "测试魔术字段缺省数组归一化。",
-  });
-
-  const magecraft = getState().public.actors["actor-1"]?.magecraft;
-  assert.deepEqual(magecraft?.disciplines, []);
-  assert.equal(magecraft?.affiliation, null);
-});
-
-function baseProtagonistActor(): Record<string, unknown> {
-  return {
-    id: "actor-1",
-    kind: "human",
-    roles: [],
-    magecraft: null,
-    servantForm: null,
-    identity: {
-      publicIdentity: "月之圣杯战争参赛者",
-      background: "月之圣杯战争参赛者",
-      lockedFacts: [],
-    },
-    presentation: {
-      internalName: "主人公",
-      renderName: "主人公",
-      apparentAge: "十几岁",
-      outfit: { label: "旧校舍制服", details: "黑色学生制服。" },
-      demeanor: "警惕但保持冷静",
-    },
-    condition: { wounds: [], afflictions: [], permanentEffects: [] },
-    inventory: { ordinaryItems: [] },
-    abilities: [],
-    relationshipToProtagonist: { stance: "self", summary: "玩家角色本人。" },
-  };
-}
-
-function baseMasterlessServant(): Record<string, unknown> {
-  return {
-    id: "masterless-caster",
-    internalName: "Caster",
-    publicIdentity: "身份不明的无主从者",
-    apparentAge: "二十岁后半",
-    outfit: { label: "长袍", details: "深蓝色连帽长袍。" },
-    demeanor: "沉静寡言",
+const CASTER = {
+  id: "caster",
+  internalName: "美狄亚",
+  publicIdentity: "身份不明的从者",
+  servant: {
     className: "Caster",
-    trueNameDisplay: "Caster",
-    trueNameStatus: "hidden",
     parameters: {
       strength: "E",
       endurance: "D",
@@ -243,87 +18,106 @@ function baseMasterlessServant(): Record<string, unknown> {
       luck: "B",
       noblePhantasm: "A",
     },
-    classSkills: [{ name: "阵地作成", rank: "A", summary: "可建造魔术阵地。" }],
-    personalSkills: [{ name: "高速神言", rank: "A", summary: "无需咏唱发动大魔术。" }],
-    noblePhantasms: [],
-    spiritualCore: 100,
-    mana: 100,
-    contractStatus: "masterless",
-    currentOrder: "自主行动——寻找魔力源维持现界",
-  };
-}
+  },
+};
 
 const NOODLE_OWNER = {
   id: "zhou-liben",
   internalName: "周立本",
   publicIdentity: "面馆老板",
-  apparentAge: "五十岁",
-  outfit: { label: "围裙", details: "洗得发白的围裙。" },
-  demeanor: "爽快",
-  relationshipToProtagonist: { stance: "friendly", summary: "主角的雇主。" },
+  ordinaryItems: ["菜刀"],
+  commandSpells: 3,
 };
 
-void test("re-registering an NPC updates the public profile and keeps everything else", () => {
+void test("a servant needs only a class and parameters; the true name stays hidden", () => {
   resetState();
-  upsertActorTool({
-    kind: "upsert-public-npc",
-    npc: {
-      ...NOODLE_OWNER,
-      ordinaryItems: ["菜刀"],
-      publicRoles: [{ kind: "master", commandSpells: { total: 3, remaining: 1 } }],
-    },
-    reason: "登场",
-  });
-  const wounded = getState();
-  const wound = {
-    id: "wound-1",
-    text: "左臂骨折",
-    severity: "severe" as const,
-  };
-  wounded.public.actors["zhou-liben"]?.condition.wounds.push(wound);
-  commitState(wounded);
+  upsertActorTool(CASTER);
 
-  upsertActorTool({
-    kind: "upsert-public-npc",
-    npc: { ...NOODLE_OWNER, publicIdentity: "退休刑警", publicRoles: [{ kind: "master" }] },
-    reason: "身份揭晓",
-  });
-
-  const actor = getState().public.actors["zhou-liben"];
-  assert.equal(actor?.identity.publicIdentity, "退休刑警");
-  assert.deepEqual(
-    actor.condition.wounds.map((entry) => entry.text),
-    ["左臂骨折"],
-  );
-  assert.deepEqual(actor.inventory.ordinaryItems, ["菜刀"]);
-  const [role] = actor.roles;
-  assert.equal(role?.kind === "master" ? role.commandSpells.remaining : undefined, 1);
-});
-
-void test("a servant keeps its servant form when only the public profile is rewritten", () => {
-  resetState();
-  upsertActorTool({ kind: "upsert-servant", servant: baseMasterlessServant(), reason: "登场" });
-  upsertActorTool({
-    kind: "upsert-public-npc",
-    npc: { ...NOODLE_OWNER, id: "masterless-caster" },
-    reason: "换了公开身份",
-  });
-
-  const actor = getState().public.actors["masterless-caster"];
+  const actor = getState().public.actors["caster"];
   assert.equal(actor?.kind, "spirit");
-  assert.equal(actor.servantForm?.identity.className, "Caster");
-  assert.equal(actor.identity.publicIdentity, "面馆老板");
+  assert.equal(actor.presentation.renderName, "Caster");
+  assert.deepEqual(actor.servantForm?.identity.trueName, { status: "hidden", display: "Caster" });
+  assert.deepEqual(actor.servantForm.contract, { masterActorId: null, status: "masterless" });
+  assert.equal(actor.servantForm.condition.mana.value, 100);
 });
 
-void test("upsert-public-npc refuses to overwrite the protagonist", () => {
-  const { protagonistActorId } = resetState().public;
+const withMaster = (masterActorId: string): object => ({
+  ...CASTER,
+  servant: { ...CASTER.servant, masterActorId },
+});
+
+void test("a servant may enter with a contract, but not with an unknown master", () => {
+  resetState();
+  upsertActorTool(NOODLE_OWNER);
+  assert.throws(() => upsertActorTool(withMaster("nobody")), /actor nobody 不存在/u);
+  upsertActorTool(withMaster("zhou-liben"));
+  assert.deepEqual(getState().public.actors["caster"]?.servantForm?.contract, {
+    masterActorId: "zhou-liben",
+    status: "stable",
+  });
+});
+
+void test("updating the profile keeps wounds, items and spent command spells", () => {
+  resetState();
+  upsertActorTool(NOODLE_OWNER);
+  const state = getState();
+  const owner = state.public.actors["zhou-liben"];
+  assert.ok(owner);
+  owner.condition.wounds.push({ id: "wound-1", text: "左臂骨折", severity: "severe" });
+  owner.commandSpells = { total: 3, remaining: 1 };
+  commitState(state);
+
+  upsertActorTool({ id: "zhou-liben", publicIdentity: "退休刑警" });
+
+  assert.deepEqual(getState().public.actors["zhou-liben"], {
+    ...owner,
+    identity: { ...owner.identity, publicIdentity: "退休刑警" },
+  });
+});
+
+void test("partial magecraft is filled in; an update keeps the rest", () => {
+  resetState();
+  const { protagonistActorId: id } = getState().public;
+  const magecraft = (): unknown => getState().public.actors[id]?.magecraft;
+  upsertActorTool({ id, magecraft: { circuits: { count: "三条", quality: "E", od: 40 } } });
+  assert.deepEqual(magecraft(), {
+    circuits: { count: "三条", quality: "E", od: 40, status: "normal" },
+    disciplines: [],
+    affiliation: null,
+  });
+
+  upsertActorTool({ id, magecraft: { affiliation: "时钟塔" } });
+  assert.deepEqual(magecraft(), {
+    circuits: { count: "三条", quality: "E", od: 40, status: "normal" },
+    disciplines: [],
+    affiliation: "时钟塔",
+  });
+
+  upsertActorTool({ id, demeanor: "疲惫" });
+  assert.notEqual(magecraft(), null);
+});
+
+void test("the protagonist's true name cannot be revealed by registering", () => {
+  const { protagonistActorId: id } = resetState().public;
   assert.throws(
     () =>
       upsertActorTool({
-        kind: "upsert-public-npc",
-        npc: { ...NOODLE_OWNER, id: protagonistActorId },
-        reason: "误写",
+        ...CASTER,
+        id,
+        servant: { ...CASTER.servant, trueNameStatus: "revealed" },
       }),
-    /不能写主角/,
+    /主角的真名不能靠登记公开/u,
+  );
+});
+
+void test("invalid enums are reported with the allowed values", () => {
+  resetState();
+  assert.throws(
+    () =>
+      upsertActorTool({
+        ...NOODLE_OWNER,
+        relationshipToProtagonist: { stance: "close", summary: "熟人" },
+      }),
+    /relationshipToProtagonist\.stance 必须是允许值之一: self, ally, friendly/u,
   );
 });

@@ -24,7 +24,6 @@ void describe("initializeNewGame", () => {
         ordinaryItems: ["学生证", "手机"],
       },
       presence: { presentActorIds: ["fuyuki-student"] },
-      knownFacts: [{ scope: "protagonist", text: "你不知道圣杯战争规则。" }],
       reason: "新手模式初始化普通人 protagonist",
     });
 
@@ -36,7 +35,6 @@ void describe("initializeNewGame", () => {
       "configure-campaign",
       "setup-human-protagonist",
       "set-scene-presence",
-      "record-known-fact",
     ]);
     assert.equal(result.playerActorId, "fuyuki-student");
     assert.equal(state.public.protagonistActorId, "fuyuki-student");
@@ -45,10 +43,6 @@ void describe("initializeNewGame", () => {
     assert.equal(protagonist?.identity.publicIdentity, "不了解魔术的本地学生");
     assert.equal(protagonist?.servantForm, null);
     assert.deepEqual(state.public.scene.presentActorIds, ["fuyuki-student"]);
-    assert.equal(
-      state.public.memory.pinnedFacts.some((fact) => fact.text === "你不知道圣杯战争规则。"),
-      true,
-    );
     assert.ok(!state.public.memory.pinnedFacts.some((fact) => fact.text.includes("身份尚未锁定")));
   });
 

@@ -28,7 +28,7 @@
 - `protagonist.actorId` 必填。按玩家当前扮演的公开角色身份生成至少两段 kebab-case，例如 `ayaka-sajyou`、`fuyuki-student`、`servant-saber`。
 - actor id 必须稳定指向这个角色，不得编码“玩家/主角”地位，也不得包含尚未公开的从者真名。
 - `presence.presentActorIds`、`masterActorId` 等引用必须使用同一个实际 actor id。
-- 主角会魔术或手背已有令咒时，在 `protagonist` 里一次写齐，不必事后重新登记主角：`"roles": [{ "kind": "master" }]`，`"magecraft": { "circuits": { "count": "三条细弱的回路", "quality": "E", "od": 100, "status": "normal" }, "disciplines": [{ "name": "占星", "rank": "E", "notes": "家传的入门程度" }], "affiliation": null }`。
+- 主角会魔术或手背已有令咒时，在 `protagonist` 里一次写齐，不必事后重新登记主角：`"commandSpells": 3`，`"magecraft": { "circuits": { "count": "三条细弱的回路", "quality": "E", "od": 100, "status": "normal" }, "disciplines": [{ "name": "占星", "rank": "E", "notes": "家传的入门程度" }], "affiliation": null }`。
 - 非圣杯战争开局不要强行写令咒、从者、七骑规则。
 - 穿越者的原作知识不要写成 confirmed world fact。
 - 主角已知、以后还用得上的事实，在开场的 `commit_turn` 里用 `pin-fact` 记下。

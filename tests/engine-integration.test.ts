@@ -53,13 +53,9 @@ void test("full Fate slice runs end to end through the tool layer", () => {
 
   // ---- 场景：NPC skeleton + 在场 ----
   upsertActorTool({
-    kind: "ensure-public-npc",
-    npc: {
-      id: "tohsaka-rin",
-      internalName: "远坂凛",
-      publicIdentity: "穗群原学园学生，同行调查的魔术师。",
-    },
-    reason: "集成走查引入 NPC",
+    id: "tohsaka-rin",
+    internalName: "远坂凛",
+    publicIdentity: "穗群原学园学生，同行调查的魔术师。",
   });
   commitTurnTool({
     time: { kind: "elapsed", elapsedMinutes: 1, reason: "凛加入调查" },
@@ -326,7 +322,7 @@ function servantActor(id: string, internalName: string, parameters: FateParams):
   return {
     id,
     kind: "spirit",
-    roles: [],
+    commandSpells: null,
     magecraft: null,
     servantForm: {
       identity: {
@@ -346,9 +342,8 @@ function servantActor(id: string, internalName: string, parameters: FateParams):
       parameters: { base: parameters, modifiers: [] },
       skills: { classSkills: [], personalSkills: [] },
       noblePhantasms: [],
-      currentOrder: "测试交锋",
     },
-    identity: { publicIdentity: internalName, background: "测试 actor", lockedFacts: [] },
+    identity: { publicIdentity: internalName, background: "测试 actor" },
     presentation: {
       internalName,
       renderName: internalName,

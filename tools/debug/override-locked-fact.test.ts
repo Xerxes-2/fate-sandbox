@@ -7,11 +7,7 @@ import { overrideLockedFactTool } from "./override-locked-fact.ts";
 
 void test("overrideLockedFactTool can hide an accidentally revealed true name", () => {
   resetState();
-  upsertActorTool({
-    kind: "upsert-servant",
-    servant: baseServant(),
-    reason: "建立测试从者",
-  });
+  upsertActorTool(baseServant());
 
   overrideLockedFactTool({
     kind: "servant-true-name",
@@ -29,11 +25,7 @@ void test("overrideLockedFactTool can hide an accidentally revealed true name", 
 
 void test("overrideLockedFactTool defaults true name override to revealed", () => {
   resetState();
-  upsertActorTool({
-    kind: "upsert-servant",
-    servant: baseServant(),
-    reason: "建立测试从者",
-  });
+  upsertActorTool(baseServant());
 
   overrideLockedFactTool({
     kind: "servant-true-name",
@@ -56,24 +48,23 @@ function baseServant(): Record<string, unknown> {
     apparentAge: "二十岁后半",
     outfit: { label: "长袍", details: "深蓝色连帽长袍。" },
     demeanor: "沉静寡言",
-    className: "Caster",
-    trueNameDisplay: "美狄亚",
-    trueNameStatus: "revealed",
-    parameters: {
-      strength: "E",
-      endurance: "D",
-      agility: "C",
-      mana: "A",
-      luck: "B",
-      noblePhantasm: "A",
+    servant: {
+      className: "Caster",
+      trueNameDisplay: "美狄亚",
+      trueNameStatus: "revealed",
+      parameters: {
+        strength: "E",
+        endurance: "D",
+        agility: "C",
+        mana: "A",
+        luck: "B",
+        noblePhantasm: "A",
+      },
+      classSkills: [{ name: "阵地作成", rank: "A", summary: "可建造魔术阵地。" }],
+      personalSkills: [{ name: "高速神言", rank: "A", summary: "无需咏唱发动大魔术。" }],
+      noblePhantasms: [],
+      spiritualCore: 100,
+      mana: 100,
     },
-    classSkills: [{ name: "阵地作成", rank: "A", summary: "可建造魔术阵地。" }],
-    personalSkills: [{ name: "高速神言", rank: "A", summary: "无需咏唱发动大魔术。" }],
-    noblePhantasms: [],
-    spiritualCore: 100,
-    mana: 100,
-    masterActorId: null,
-    contractStatus: "masterless",
-    currentOrder: "自主行动",
   };
 }

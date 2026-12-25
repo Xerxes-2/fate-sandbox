@@ -225,12 +225,9 @@ function assertActorRegistryInvariants(actors: ActorRegistry): void {
     if (actor.id !== actorId) {
       throw new Error(`actor registry key ${actorId} 与 actor.id ${actor.id} 不一致。`);
     }
-    for (const role of actor.roles) {
-      if (role.kind === "master") {
-        if (role.commandSpells.remaining > role.commandSpells.total) {
-          throw new Error("非法 commandSpells: remaining 不能大于 total。");
-        }
-      }
+    const { commandSpells } = actor;
+    if (commandSpells !== null && commandSpells.remaining > commandSpells.total) {
+      throw new Error("非法 commandSpells: remaining 不能大于 total。");
     }
     const masterActorId = actor.servantForm?.contract.masterActorId ?? null;
     if (masterActorId !== null) {

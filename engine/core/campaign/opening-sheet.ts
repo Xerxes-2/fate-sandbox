@@ -1,10 +1,4 @@
-import type {
-  ActorRole,
-  FateParams,
-  MagecraftCapability,
-  NoblePhantasm,
-  State,
-} from "../state/state.ts";
+import type { FateParams, MagecraftCapability, NoblePhantasm, State } from "../state/state.ts";
 import type {
   HumanNewGameInput,
   NewGameCampaignInput,
@@ -224,7 +218,7 @@ export function applyOpeningSheet(
  * 渲染器；在这里换成职阶名和泛称，不为玩家自己写的字拒绝开局。
  */
 function hideOwnIdentity(input: ServantNewGameInput): ServantNewGameInput {
-  const { campaign, protagonist, master, presence, knownFacts, hiddenTrueName, reason } = input;
+  const { campaign, protagonist, presence, hiddenTrueName, reason } = input;
   const { internalName, ...shown } = protagonist;
   const covers = [
     ...(input.hiddenNoblePhantasms ?? []).map(({ name }) => ({ name, cover: "宝具" })),
@@ -248,9 +242,7 @@ function hideOwnIdentity(input: ServantNewGameInput): ServantNewGameInput {
     campaign: hide(campaign),
     reason: hide(reason),
     protagonist: { ...hide(shown), internalName },
-    ...(master === undefined ? {} : { master: hide(master) }),
     ...(presence === undefined ? {} : { presence: hide(presence) }),
-    ...(knownFacts === undefined ? {} : { knownFacts: hide(knownFacts) }),
   };
 }
 
@@ -490,8 +482,8 @@ function applyHuman(
       ordinaryItems: withAdded(protagonist.ordinaryItems, cardsOf(role)),
       ...("master" in role
         ? {
-            roles: applyCommandSpells(
-              protagonist.roles ?? [],
+            commandSpells: applyCommandSpells(
+              protagonist.commandSpells,
               startsBeforeContract(sheet) ? "no" : role.master.commandSpells,
             ),
           }
@@ -532,13 +524,17 @@ function startsBeforeContract({ presetId, scenario }: OpeningSheet): boolean {
   return presetId === CAMPAIGN_PRESETS.extra_2032_seraph.id && stage === "prelim";
 }
 
-function applyCommandSpells(roles: ActorRole[], choice: string): ActorRole[] {
-  if (choice === "no") {
-    return roles.filter((role) => role.kind !== "master");
+const FULL_COMMAND_SPELLS = 3;
+
+function applyCommandSpells(written: number | undefined, choice: string): number | undefined {
+  switch (choice) {
+    case "no":
+      return undefined;
+    case "yes":
+      return written ?? FULL_COMMAND_SPELLS;
+    default:
+      return written;
   }
-  return choice === "yes" && !roles.some((role) => role.kind === "master")
-    ? [...roles, { kind: "master", commandSpells: { total: 3, remaining: 3 } }]
-    : roles;
 }
 
 function applyMagecraft(

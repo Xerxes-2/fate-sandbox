@@ -20,13 +20,10 @@ import type {
 
 export type { NoblePhantasm } from "../actor/actor-schema.ts";
 export type {
-  AbilityState,
   ActorImpression,
-  ActorRole,
   AfflictionState,
   CommandSpellState,
   ConditionState,
-  FactionRole,
   FateParams,
   FateRank,
   FateRankBase,
@@ -34,11 +31,9 @@ export type {
   FateRankRange,
   IdentityState,
   InventoryState,
-  LockedFact,
   MagecraftCapability,
   MagecraftCircuitState,
   MagecraftDiscipline,
-  MasterRole,
   OutfitState,
   ParamModifier,
   PermanentDefect,
@@ -56,7 +51,6 @@ export type {
   ServantParameterState,
   ServantSkill,
   ServantSkillState,
-  SocialRole,
   TrackedItemState,
   TrueNameState,
   WoundState,

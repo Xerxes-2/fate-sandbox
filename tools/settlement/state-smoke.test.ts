@@ -55,16 +55,12 @@ void describe("Fate state tool-level smoke flow", () => {
     resetState();
 
     const result = upsertActorTool({
-      kind: "ensure-public-npc",
-      npc: {
-        id: "tohsaka-rin",
-        internalName: "远坂凛",
-        publicIdentity: "穗群原学园学生，当前与士郎同行调查的魔术师。",
-      },
-      reason: "tool smoke test ensures a known NPC skeleton",
+      id: "tohsaka-rin",
+      internalName: "远坂凛",
+      publicIdentity: "穗群原学园学生，当前与士郎同行调查的魔术师。",
     });
 
-    assert.match(textOf(result), /public npc skeleton 已写入：tohsaka-rin/);
+    assert.match(textOf(result), /已登记：tohsaka-rin/);
     const state = cloneState();
     assert.equal(state.public.actors["tohsaka-rin"]?.presentation.internalName, "远坂凛");
     assert.equal(state.public.scene.presentActorIds.includes("tohsaka-rin"), false);
@@ -74,14 +70,13 @@ void describe("Fate state tool-level smoke flow", () => {
     resetState();
 
     const result = upsertActorTool({
-      kind: "upsert-servant",
+      id: "caster",
+      internalName: "Caster",
+      publicIdentity: "柳洞寺驻留的从者",
+      apparentAge: "不明",
+      outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
+      demeanor: "谨慎、孤高",
       servant: {
-        id: "caster",
-        internalName: "Caster",
-        publicIdentity: "柳洞寺驻留的从者",
-        apparentAge: "不明",
-        outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
-        demeanor: "谨慎、孤高",
         className: "Caster",
         trueNameDisplay: "Caster",
         trueNameStatus: "hidden",
@@ -98,14 +93,10 @@ void describe("Fate state tool-level smoke flow", () => {
         noblePhantasms: [],
         spiritualCore: 100,
         mana: 90,
-        masterActorId: null,
-        contractStatus: "masterless",
-        currentOrder: "守卫柳洞寺山门",
       },
-      reason: "tool smoke test servant setup",
     });
 
-    assert.match(textOf(result), /从者已写入：caster/);
+    assert.match(textOf(result), /已登记：caster/);
     commitTurnTool({
       time: { kind: "elapsed", elapsedMinutes: 1, reason: "Caster enters scene" },
       events: [

@@ -13,11 +13,7 @@ import {
 } from "../../engine/core/campaign/opening-sheet.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { CAMPAIGN_PRESETS } from "../../world-data/campaign-presets.ts";
-import {
-  normalizeMagecraft,
-  normalizeMasterRoles,
-  stripUndefinedRecord,
-} from "./actor-input-normalizer.ts";
+import { normalizeMagecraft } from "./actor-input-normalizer.ts";
 import { runDomainEventTool } from "./domain-tool-runner.ts";
 
 export function initializeNewGameTool(params: unknown, opening?: OpeningDraft): ToolResult {
@@ -39,7 +35,7 @@ export function initializeNewGameTool(params: unknown, opening?: OpeningDraft): 
   });
 }
 
-/** 人类主角的令咒与回路允许只写一部分，缺省与 upsert_actor 一致。 */
+/** 人类主角的回路允许只写一部分，缺省与 upsert_actor 一致。 */
 function normalizeParams(params: unknown): unknown {
   if (!isRecord(params) || params["kind"] !== "human-protagonist") {
     return params;
@@ -50,11 +46,10 @@ function normalizeParams(params: unknown): unknown {
   }
   return {
     ...params,
-    protagonist: stripUndefinedRecord({
+    protagonist: {
       ...protagonist,
-      roles: normalizeMasterRoles(protagonist["roles"]),
       magecraft: normalizeMagecraft(protagonist["magecraft"]),
-    }),
+    },
   };
 }
 
@@ -92,7 +87,7 @@ export const initializeNewGameToolDefinition: FateToolDefinition = {
     }),
     protagonist: Type.Unknown({
       description:
-        'human: actorId/internalName/renderName/publicIdentity/background/apparentAge/outfit/demeanor/gender/abilities/ordinaryItems/roles/magecraft；servant additionally className/trueNameDisplay/trueNameStatus(hidden|suspected)。actorId 按公开角色身份生成至少两段 kebab-case（如 ayaka-sajyou / servant-saber），不得编码未公开真名；renderName 是正文固定用名，中文名优先。gender（女|男）只在玩家说明过，或主角是性别有定论的原作角色时传；否则省略，不要猜。roles（仅 human）：手背已有令咒的写 {kind:"master"}，默认三划、尚无契约；身份用 {kind:"social",label}。magecraft（仅 human）：会魔术的写 {circuits:{count,quality:E~EX 或 none,od:0-100,status:normal/overheated/depleted/dormant/damaged},disciplines:[{name,rank,notes}],affiliation}；不会魔术就省略。',
+        "human: actorId/internalName/renderName/publicIdentity/background/apparentAge/outfit/demeanor/gender/abilities/ordinaryItems/commandSpells/magecraft；servant additionally className/trueNameDisplay/trueNameStatus(hidden|suspected)。actorId 按公开角色身份生成至少两段 kebab-case（如 ayaka-sajyou / servant-saber），不得编码未公开真名；renderName 是正文固定用名，中文名优先。gender（女|男）只在玩家说明过，或主角是性别有定论的原作角色时传；否则省略，不要猜。commandSpells（仅 human）：手背已有令咒时写划数，通常是 3；尚无契约。magecraft（仅 human）：会魔术的写 {circuits:{count,quality:E~EX 或 none,od:0-100,status:normal/overheated/depleted/dormant/damaged},disciplines:[{name,rank,notes}],affiliation}；不会魔术就省略。",
     }),
     canonRole: Type.Optional(
       Type.Object(

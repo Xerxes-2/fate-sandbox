@@ -221,7 +221,7 @@ function formatActorIdIndex(publicState: PublicGameState): string {
 
 function formatActorLine(actor: NonNullable<PublicGameState["actors"][string]>): string {
   const servant = actor.servantForm;
-  const identity = formatIdentity(actor);
+  const identity = actor.identity.publicIdentity;
   if (servant === null) {
     return [actor.presentation.renderName, actor.kind, identity, formatMagecraft(actor)].join(
       " / ",
@@ -236,11 +236,6 @@ function formatActorLine(actor: NonNullable<PublicGameState["actors"][string]>):
     `魔力余量${resourceBand(servant.condition.mana.value)}（${servant.condition.mana.value}%；参数${servant.parameters.base.mana}）`,
     `契约${servant.contract.status}`,
   ].join(" / ");
-}
-
-function formatIdentity(actor: NonNullable<PublicGameState["actors"][string]>): string {
-  const memoryIdentity = actor.identity.lockedFacts.find((fact) => fact.id === "setup-identity");
-  return memoryIdentity?.text ?? actor.identity.publicIdentity;
 }
 
 function formatAllies(publicState: PublicGameState): string {

@@ -38,11 +38,7 @@ function contractedServant(): State {
     [MASTER, "岸波白野"],
     [PRIEST, "言峰绮礼"],
   ]) {
-    upsertActorTool({
-      kind: "ensure-public-npc",
-      npc: { id, internalName: name, renderName: name, publicIdentity: "学园里的人" },
-      reason: "登记人物",
-    });
+    upsertActorTool({ id, internalName: name, renderName: name, publicIdentity: "学园里的人" });
   }
   commitTurnTool({
     time: { kind: "elapsed", elapsedMinutes: 1, reason: "契约成立" },

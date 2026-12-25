@@ -68,14 +68,13 @@ void test("advanceClock keeps permanent and future servant parameter modifiers",
 
 function upsertTestCaster(draft: State): void {
   upsertActor(draft, {
-    kind: "upsert-servant",
+    id: "caster",
+    internalName: "Caster",
+    publicIdentity: "柳洞寺驻留的从者",
+    apparentAge: "不明",
+    outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
+    demeanor: "谨慎、孤高",
     servant: {
-      id: "caster",
-      internalName: "Caster",
-      publicIdentity: "柳洞寺驻留的从者",
-      apparentAge: "不明",
-      outfit: { label: "深紫色长袍与兜帽", details: "遮住面容" },
-      demeanor: "谨慎、孤高",
       className: "Caster",
       trueNameDisplay: "Caster",
       trueNameStatus: "hidden",
@@ -92,10 +91,6 @@ function upsertTestCaster(draft: State): void {
       noblePhantasms: [],
       spiritualCore: 100,
       mana: 90,
-      masterActorId: null,
-      contractStatus: "masterless",
-      currentOrder: "守卫柳洞寺山门",
     },
-    reason: "测试从者入场",
   });
 }

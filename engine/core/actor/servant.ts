@@ -5,7 +5,7 @@ import { Temporal } from "@js-temporal/polyfill";
 
 import { createId } from "../utils/ids.ts";
 import { assertNonEmptyString, assertPercent } from "../utils/typebox-validation.ts";
-import { boundMaster, masterRole } from "./contract.ts";
+import { boundMaster } from "./contract.ts";
 
 export type { ServantFormEvent } from "./servant-schema.ts";
 
@@ -115,13 +115,8 @@ function grantCommandSpells(draft: State, masterId: ActorId, count: number): voi
   if (master === undefined) {
     throw new Error(`御主 ${masterId} 尚未登记；先用 upsert_actor 登记。`);
   }
-  const role = masterRole(master);
-  if (role === undefined) {
-    master.roles.push({ kind: "master", commandSpells: { total: count, remaining: count } });
-  } else {
-    role.commandSpells.total += count;
-    role.commandSpells.remaining += count;
-  }
+  const { total, remaining } = master.commandSpells ?? { total: 0, remaining: 0 };
+  master.commandSpells = { total: total + count, remaining: remaining + count };
 }
 
 function useCommandSpell(
@@ -136,8 +131,8 @@ function useCommandSpell(
   if (masterActorId === null) {
     throw new Error(`${event.actorId} 没有有效契约，令咒对其不起作用。`);
   }
-  const spells = masterRole(draft.public.actors[masterActorId])?.commandSpells;
-  if (spells === undefined || spells.remaining === 0) {
+  const spells = draft.public.actors[masterActorId]?.commandSpells ?? null;
+  if (spells === null || spells.remaining === 0) {
     throw new Error(`御主 ${masterActorId} 没有可用的令咒。`);
   }
   spells.remaining -= 1;

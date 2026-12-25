@@ -58,9 +58,9 @@ void test("initializeNewGameTool registers command spells and circuits in one ca
   const circuits = { count: "三条", quality: "E" };
   // 回路字段少套一层时也不能丢。
   for (const magecraft of [{ circuits }, circuits]) {
-    openMage({ roles: [{ kind: "master" }], magecraft });
+    openMage({ commandSpells: 3, magecraft });
     const actor = getState().public.actors["zhou-xu"];
-    assert.deepEqual(actor?.roles, [{ kind: "master", commandSpells: { total: 3, remaining: 3 } }]);
+    assert.deepEqual(actor?.commandSpells, { total: 3, remaining: 3 });
     assert.deepEqual(actor?.magecraft, {
       circuits: { count: "三条", quality: "E", od: 100, status: "normal" },
       disciplines: [],
@@ -69,7 +69,7 @@ void test("initializeNewGameTool registers command spells and circuits in one ca
   }
 
   openMage({});
-  assert.deepEqual(getState().public.actors["zhou-xu"]?.roles, []);
+  assert.equal(getState().public.actors["zhou-xu"]?.commandSpells, null);
   assert.equal(getState().public.actors["zhou-xu"]?.magecraft, null);
   assert.throws(
     () => openMage({ magecraft: { circuits: { count: "三条", quality: "很强" } } }),

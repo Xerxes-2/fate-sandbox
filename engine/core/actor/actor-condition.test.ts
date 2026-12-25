@@ -24,31 +24,22 @@ void test("updateActorCondition records discrete wounds", () => {
 void test("updateActorCondition updates non-servant magecraft circuits", () => {
   const draft = createInitialState();
   upsertActor(draft, {
-    kind: "setup-protagonist",
-    actor: {
-      id: draft.public.protagonistActorId,
-      kind: "human",
-      roles: [{ kind: "social", label: "测试魔术师" }],
-      magecraft: {
-        circuits: { count: "27", quality: "E", od: 30, status: "normal" },
-        disciplines: [{ name: "强化", rank: "E", notes: "测试" }],
-        affiliation: null,
-      },
-      servantForm: null,
-      identity: { publicIdentity: "测试魔术师", background: "测试", lockedFacts: [] },
-      presentation: {
-        internalName: "测试魔术师",
-        renderName: "测试魔术师",
-        apparentAge: "17岁",
-        outfit: { label: "制服", details: "测试" },
-        demeanor: "测试",
-      },
-      condition: { wounds: [], afflictions: [], permanentEffects: [] },
-      inventory: { ordinaryItems: [] },
-      abilities: [],
-      relationshipToProtagonist: { stance: "neutral", summary: "测试" },
+    id: draft.public.protagonistActorId,
+    kind: "human",
+    magecraft: {
+      circuits: { count: "27", quality: "E", od: 30, status: "normal" },
+      disciplines: [{ name: "强化", rank: "E", notes: "测试" }],
+      affiliation: null,
     },
-    reason: "测试",
+    publicIdentity: "测试魔术师",
+    internalName: "测试魔术师",
+    renderName: "测试魔术师",
+    apparentAge: "17岁",
+    outfit: { label: "制服", details: "测试" },
+    demeanor: "测试",
+    ordinaryItems: [],
+    abilities: [],
+    relationshipToProtagonist: { stance: "neutral", summary: "测试" },
   });
 
   updateActorCondition(draft, {
@@ -154,15 +145,11 @@ void test("updateActorCondition points to the actor that owns the missing condit
   const draft = createInitialState();
 
   upsertActor(draft, {
-    kind: "ensure-public-npc",
-    npc: {
-      id: "ayaka-sajyou",
-      kind: "human",
-      internalName: "绫香·沙条",
-      publicIdentity: "绫香·沙条",
-      relationshipToProtagonist: { stance: "ally", summary: "测试" },
-    },
-    reason: "测试 NPC",
+    id: "ayaka-sajyou",
+    kind: "human",
+    internalName: "绫香·沙条",
+    publicIdentity: "绫香·沙条",
+    relationshipToProtagonist: { stance: "ally", summary: "测试" },
   });
   updateActorCondition(draft, {
     kind: "add-affliction",
@@ -210,31 +197,17 @@ void test("add-tracked-item creates item in trackedItems map", () => {
   const draft = createInitialState();
 
   upsertActor(draft, {
-    kind: "setup-protagonist",
-    actor: {
-      id: draft.public.protagonistActorId,
-      kind: "human",
-      roles: [],
-      magecraft: null,
-      servantForm: null,
-      identity: {
-        publicIdentity: "测试",
-        background: "测试",
-        lockedFacts: [],
-      },
-      presentation: {
-        internalName: "测试",
-        renderName: "测试",
-        apparentAge: "20",
-        outfit: { label: "测试", details: "测试" },
-        demeanor: "测试",
-      },
-      condition: { wounds: [], afflictions: [], permanentEffects: [] },
-      inventory: { ordinaryItems: [] },
-      abilities: [],
-      relationshipToProtagonist: { stance: "self", summary: "测试" },
-    },
-    reason: "测试 setup",
+    id: draft.public.protagonistActorId,
+    kind: "human",
+    publicIdentity: "测试",
+    internalName: "测试",
+    renderName: "测试",
+    apparentAge: "20",
+    outfit: { label: "测试", details: "测试" },
+    demeanor: "测试",
+    ordinaryItems: [],
+    abilities: [],
+    relationshipToProtagonist: { stance: "self", summary: "测试" },
   });
 
   const result = updateActorCondition(draft, {
