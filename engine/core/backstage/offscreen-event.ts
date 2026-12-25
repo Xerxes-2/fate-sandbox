@@ -1,24 +1,10 @@
-import type {
-  OffscreenEventSource,
-  OffscreenEventVisibility,
-} from "../state/state-enum-schemas.ts";
 import type { OffscreenEvent, SecretFact, State } from "../state/state.ts";
-import type { OffscreenFactInput } from "./offscreen-event-schema.ts";
+import type { OffscreenEventInput } from "./offscreen-event-schema.ts";
 
 import { Temporal } from "@js-temporal/polyfill";
 
 import { publicTexts, pushFact } from "../secrets/secret-facts.ts";
-import {
-  OFFSCREEN_EVENT_SOURCES,
-  OFFSCREEN_EVENT_VISIBILITIES,
-} from "../state/state-enum-schemas.ts";
 import { createId } from "../utils/ids.ts";
-import { assertOneOfString } from "../utils/string-enum.ts";
-import { assertIsoDateString, assertNonEmptyString } from "../utils/typebox-validation.ts";
-
-export type RecordOffscreenEventInput = Omit<OffscreenEvent, "id"> & {
-  facts: OffscreenFactInput[];
-};
 
 export interface RecordOffscreenEventResult {
   eventId: string;
@@ -27,42 +13,22 @@ export interface RecordOffscreenEventResult {
   publicMarkers: string[];
 }
 
+/** 时段由引擎按游戏时钟给出，内容不分来源。 */
 export function recordOffscreenEvent(
   draft: State,
-  input: RecordOffscreenEventInput,
+  input: OffscreenEventInput,
 ): RecordOffscreenEventResult {
   const eventId = createId(draft, "offscreen-event");
-  const visibility = assertOffscreenEventVisibility(input.visibility);
-  if (visibility === "player-known") {
-    throw new Error(
-      "record_offscreen_event 不能直接写入 player-known；请改用 commit_turn 的记忆事件。",
-    );
-  }
-  const lineId = assertNonEmptyString(input.lineId, "lineId");
-  const actorIds = input.actorIds.map((actorId) => assertNonEmptyString(actorId, "actorIds[]"));
-  const timeRange = {
-    start: assertIsoDateString(input.timeRange.start, "timeRange.start"),
-    end: assertIsoDateString(input.timeRange.end, "timeRange.end"),
-  };
-  assertClosedTimeRange(draft, timeRange);
-  const summary = assertNonEmptyString(input.summary, "summary");
-  const futureHooks = input.futureHooks.map((futureHook) =>
-    assertNonEmptyString(futureHook, "futureHooks[]"),
-  );
-  const createdFrom = assertOffscreenEventSource(input.createdFrom);
-
   const visibleTexts = publicTexts(draft);
   const isPublic = (marker: string): boolean => visibleTexts.some((text) => text.includes(marker));
   draft.secrets.offscreenEventLog.push({
     id: eventId,
-    lineId,
-    actorIds,
-    timeRange,
-    visibility,
-    summary,
+    lineId: input.lineId,
+    actorIds: [...input.actorIds],
+    timeRange: offscreenTimeRange(draft, input.lineId),
+    summary: input.summary,
     hiddenNames: input.hiddenNames.filter((name) => !isPublic(name)),
-    futureHooks,
-    createdFrom,
+    futureHooks: [...input.futureHooks],
   });
 
   const facts = input.facts.map((fact) => {
@@ -73,7 +39,7 @@ export function recordOffscreenEvent(
     }
     return pushFact(draft, {
       id: createId(draft, "offscreen-fact"),
-      text: assertNonEmptyString(fact.text, "facts[].text"),
+      text: fact.text,
       knownBy: [...fact.knownBy],
       markers: fact.markers.filter((marker) => !isPublic(marker)),
       sourceEventId: eventId,
@@ -100,28 +66,4 @@ export function offscreenTimeRange(state: State, lineId: string): OffscreenEvent
   const dayAgo = Temporal.Instant.from(currentAt).subtract({ hours: 24 });
   const start = Temporal.Instant.compare(dayAgo, startedAt) > 0 ? dayAgo.toString() : startedAt;
   return { start, end: currentAt };
-}
-
-function assertClosedTimeRange(draft: State, timeRange: OffscreenEvent["timeRange"]): void {
-  if (Temporal.Instant.compare(timeRange.end, timeRange.start) < 0) {
-    throw new Error("record_offscreen_event timeRange.end 不能早于 timeRange.start。");
-  }
-  const currentAt = draft.public.clock.currentAt;
-  if (Temporal.Instant.compare(timeRange.end, currentAt) > 0) {
-    throw new Error(
-      `record_offscreen_event 只能记录已完成的幕后事件；timeRange.end ${timeRange.end} 晚于当前时间 ${currentAt}。未来候选请保留为 futureHooks，不要写入 offscreenEventLog。`,
-    );
-  }
-}
-
-function assertOffscreenEventVisibility(value: unknown): OffscreenEventVisibility {
-  return assertOneOfString(value, OFFSCREEN_EVENT_VISIBILITIES, "visibility", {
-    style: "must-be",
-  });
-}
-
-function assertOffscreenEventSource(value: unknown): OffscreenEventSource {
-  return assertOneOfString(value, OFFSCREEN_EVENT_SOURCES, "createdFrom", {
-    style: "must-be",
-  });
 }

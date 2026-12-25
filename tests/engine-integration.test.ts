@@ -211,7 +211,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   recordOffscreenEventTool({
     lineId: "caster-line",
     actorIds: ["caster"],
-    visibility: "foreshadowed",
     summary: "Caster 在柳洞寺方向加固结界。",
     facts: [
       {
@@ -222,7 +221,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     ],
     hiddenNames: [],
     futureHooks: ["夜间靠近柳洞寺会先遇到结界痕迹。"],
-    createdFrom: "director",
   });
   assert.equal(getState().secrets.backstageObligations.length, 0);
 
@@ -316,7 +314,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
   recordOffscreenEventTool({
     lineId: "church-line",
     actorIds: ["tohsaka-rin"],
-    visibility: "secret",
     summary: "教会方面开始排查夜间目击记录。",
     facts: [
       {
@@ -327,7 +324,6 @@ void test("full Fate slice runs end to end through the tool layer", () => {
     ],
     hiddenNames: [],
     futureHooks: ["下次接触教会时态度微妙。"],
-    createdFrom: "director",
   });
   const final = getState();
   assert.equal(final.public.obligations.length, 0);

@@ -13,12 +13,10 @@ function landOffscreen(): void {
   recordOffscreenEventTool({
     lineId: "lancer-church",
     actorIds: ["lancer"],
-    visibility: "secret",
     summary: "Lancer 侦察东门。",
     facts: [{ text: "东门被监视。", knownBy: ["offscreen-actor"], markers: ["东门被监视。"] }],
     hiddenNames: [],
     futureHooks: ["可能的陷阱。"],
-    createdFrom: "director",
   });
 }
 

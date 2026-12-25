@@ -5,11 +5,7 @@ import {
   NON_EMPTY_STRING_ARRAY_SCHEMA,
   NON_EMPTY_STRING_SCHEMA,
 } from "../state/schema-primitives.ts";
-import {
-  OFFSCREEN_EVENT_SOURCE_SCHEMA,
-  OFFSCREEN_EVENT_VISIBILITY_SCHEMA,
-  stringEnumSchema,
-} from "../state/state-enum-schemas.ts";
+import { stringEnumSchema } from "../state/state-enum-schemas.ts";
 
 /**
  * Backstage 状态树 schema（自 state-schema.ts 分拆而来）：
@@ -22,11 +18,9 @@ export const OFFSCREEN_EVENT_SCHEMA = Type.Object({
   lineId: NON_EMPTY_STRING_SCHEMA,
   actorIds: NON_EMPTY_STRING_ARRAY_SCHEMA,
   timeRange: Type.Object({ start: ISO_INSTANT_SCHEMA, end: ISO_INSTANT_SCHEMA }),
-  visibility: OFFSCREEN_EVENT_VISIBILITY_SCHEMA,
   summary: NON_EMPTY_STRING_SCHEMA,
   hiddenNames: NON_EMPTY_STRING_ARRAY_SCHEMA,
   futureHooks: NON_EMPTY_STRING_ARRAY_SCHEMA,
-  createdFrom: OFFSCREEN_EVENT_SOURCE_SCHEMA,
 });
 
 export const SCHEDULED_EVENT_SCHEMA = Type.Object({

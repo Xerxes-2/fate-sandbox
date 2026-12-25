@@ -36,7 +36,7 @@ Call `lookup` first for the outline, the timeline, and the Chinese names. When i
 
 ## Backstage
 
-Start a line with `run_parallel_line` when a turn advances 30 minutes or more, completes a Scene Beat, or moves the arc on; such a turn leaves an obligation that blocks a later `commit_turn` until it is cleared. The director runs in the background, so settle the current turn normally. Its candidate appears in the backstage ledger by itself: land what you accept with `record_offscreen_event`, or decline it with `resolve_backstage_line`. When you have reviewed the backstage and nothing would really move, say so with `resolve_backstage_line`. A failed run clears nothing.
+Start a line with `run_parallel_line` when a turn advances 30 minutes or more, completes a Scene Beat, or moves the arc on; such a turn leaves an obligation that blocks a later `commit_turn` until it is cleared. The director runs in the background, so settle the current turn normally. Its candidate appears in the backstage ledger by itself: adopt it as written with `adopt_backstage_candidate`, write your own version with `record_offscreen_event`, or decline it with `resolve_backstage_line`. When you have reviewed the backstage and nothing would really move, say so with `resolve_backstage_line`. A failed run clears nothing.
 
 ## Contested action
 

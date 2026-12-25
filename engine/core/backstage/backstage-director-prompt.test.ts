@@ -9,19 +9,16 @@ import { pushFact } from "../secrets/secret-facts.ts";
 import { TIMELINE_IDS } from "../state/state-enum-schemas.ts";
 import { createInitialState } from "../state/state-store.ts";
 import { buildBackstageDirectorPrompt } from "./backstage-director-prompt.ts";
-import { offscreenTimeRange, recordOffscreenEvent } from "./offscreen-event.ts";
+import { recordOffscreenEvent } from "./offscreen-event.ts";
 
 function landEvent(draft: State, lineId: string, summary: string): void {
   recordOffscreenEvent(draft, {
     lineId,
     actorIds: ["lancer"],
-    timeRange: offscreenTimeRange(draft, lineId),
-    visibility: "secret",
     summary,
     facts: [{ text: `${summary}的内情`, knownBy: ["lancer"], markers: ["内情"] }],
     hiddenNames: [],
     futureHooks: [],
-    createdFrom: "gm",
   });
 }
 

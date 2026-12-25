@@ -215,7 +215,7 @@ type SceneResult =
 
 当前只有一条后台工作：
 
-- **后台平行线（异步 hermetic 导演）**：persona/契约住在 engine（`engine/core/backstage/backstage-director-persona.ts`）；`run_parallel_line` 用 `buildBackstageDirectorPrompt` 拼出 director prompt（一份规则加一份局面，原作背景取自 `world-data/timelines.json`，不另写清单），并启动一个 durable 后台任务（`host/director-task.ts`，不经主 agent loop、不阻塞，重启后继续），只输出结构化 offscreen 候选，不改 state、不面向玩家写正文。导演结束时由宿主过结构验收，候选写进 session 级的 `BackstageResultDoc`，并自动出现在下一次结算请求的后台账本里；GM 用 `record_offscreen_event` 落地或用 `resolve_backstage_line` 不采用。state 只记启动过哪些 run（`secrets.backstageRuns`，`engine/core/backstage/backstage-runs.ts`）。义务的硬阻断只在导演正在运行时放行，候选一到就恢复；失败、超时、中止都会送达一份失败结果，不算完成义务。
+- **后台平行线（异步 hermetic 导演）**：persona/契约住在 engine（`engine/core/backstage/backstage-director-persona.ts`）；`run_parallel_line` 用 `buildBackstageDirectorPrompt` 拼出 director prompt（一份规则加一份局面，原作背景取自 `world-data/timelines.json`，不另写清单），并启动一个 durable 后台任务（`host/director-task.ts`，不经主 agent loop、不阻塞，重启后继续），只输出结构化 offscreen 候选，不改 state、不面向玩家写正文。导演结束时由宿主过结构验收，候选写进 session 级的 `BackstageResultDoc`，并自动出现在下一次结算请求的后台账本里；GM 用 `adopt_backstage_candidate` 原样采用（引擎直接写账，不重抄）、用 `record_offscreen_event` 写改过的版本，或用 `resolve_backstage_line` 不采用。state 只记启动过哪些 run（`secrets.backstageRuns`，`engine/core/backstage/backstage-runs.ts`）。义务的硬阻断只在导演正在运行时放行，候选一到就恢复；失败、超时、中止都会送达一份失败结果，不算完成义务。
 
 硬规则：
 

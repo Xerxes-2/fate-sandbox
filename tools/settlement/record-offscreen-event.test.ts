@@ -5,7 +5,7 @@ import { cloneState, commitState, resetState } from "../../engine/core/state/sta
 import { advanceClock } from "../../engine/core/turn/turn-time.ts";
 import { recordOffscreenEventTool } from "./record-offscreen-event.ts";
 
-void test("record_offscreen_event tool persists a foreshadowed offscreen event", () => {
+void test("record_offscreen_event tool persists an offscreen event", () => {
   resetState();
   const clockDraft = cloneState();
   advanceClock(clockDraft, 60, "测试推进到幕后事件结束后");
@@ -13,7 +13,6 @@ void test("record_offscreen_event tool persists a foreshadowed offscreen event",
   const result = recordOffscreenEventTool({
     lineId: "caster-ryudou",
     actorIds: ["actor-1"],
-    visibility: "foreshadowed",
     summary: "柳洞寺结界密度上升。",
     facts: [
       {
@@ -24,7 +23,6 @@ void test("record_offscreen_event tool persists a foreshadowed offscreen event",
     ],
     hiddenNames: [],
     futureHooks: ["夜间靠近柳洞寺时会先遭遇结界痕迹。"],
-    createdFrom: "director",
   });
 
   assert.equal(result.content[0]?.type, "text");

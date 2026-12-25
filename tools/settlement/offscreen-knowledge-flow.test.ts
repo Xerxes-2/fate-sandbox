@@ -25,12 +25,10 @@ function record(
   return recordOffscreenEventTool({
     lineId: "opera-sweep",
     actorIds: ["takeover-unit"],
-    visibility: "foreshadowed",
     summary: "接手单位在歌剧院前厅设指挥点。",
     facts: [{ text: TECHNICIAN, knownBy, markers }],
     hiddenNames,
     futureHooks: [],
-    createdFrom: "director",
   });
 }
 

@@ -8,8 +8,8 @@ import test from "node:test";
 import { backstageCandidate } from "../../engine/core/backstage/backstage.test-helper.ts";
 import { openStateSlot, runWithStateSlot } from "../../engine/core/state/state-store.ts";
 import { createFakeToolHost } from "../runtime/tool-context.test-helper.ts";
+import { adoptBackstageCandidateTool } from "./adopt-backstage-candidate.ts";
 import { commitTurnTool } from "./commit-turn.ts";
-import { recordOffscreenEventTool } from "./record-offscreen-event.ts";
 import { resolveBackstageLineTool } from "./resolve-backstage-line.ts";
 import { runParallelLineTool } from "./run-parallel-line.ts";
 
@@ -59,19 +59,6 @@ async function scenario(
   );
 }
 
-function land(): void {
-  recordOffscreenEventTool({
-    lineId: LINE,
-    actorIds: [LINE],
-    visibility: "secret",
-    summary: "Caster 抽取微量魔力。",
-    facts: [{ text: "结界外扩", knownBy: [LINE], markers: ["结界外扩"] }],
-    hiddenNames: [],
-    futureHooks: [],
-    createdFrom: "director",
-  });
-}
-
 void test("an obligation blocks until a director runs, then again once its candidate arrives", async () => {
   await scenario(async ({ startLine, finish, commit }, state) => {
     commit(45);
@@ -84,7 +71,9 @@ void test("an obligation blocks until a director runs, then again once its candi
     finish(runId, { kind: "candidate", candidate: backstageCandidate(LINE) });
     assert.throws(() => commit(1), /候选已送达/);
 
-    land();
+    adoptBackstageCandidateTool({ lineId: LINE });
+    assert.equal(state().secrets.offscreenEventLog[0]?.summary, "Caster 正在抽取沉睡住户的魔力。");
+    assert.deepEqual(state().secrets.facts[0]?.markers, ["结界外扩"]);
     assert.equal(state().secrets.backstageRuns.length, 0);
     assert.equal(state().secrets.backstageObligations.length, 0);
     commit(1);
@@ -94,9 +83,11 @@ void test("an obligation blocks until a director runs, then again once its candi
 void test("no-change cannot discard a candidate that is still being written", async () => {
   await scenario(async ({ startLine, finish }, state) => {
     const runId = await startLine();
+    assert.throws(() => adoptBackstageCandidateTool({ lineId: LINE }), /没有待审查的候选/);
     assert.throws(() => resolveBackstageLineTool(NO_CHANGE), /仍在运行/);
 
     finish(runId, { kind: "candidate", candidate: { kind: "nothing", reason: "时段太短" } });
+    assert.throws(() => adoptBackstageCandidateTool({ lineId: LINE }), /无事发生/);
     resolveBackstageLineTool(NO_CHANGE);
     assert.equal(state().secrets.backstageRuns.length, 0);
     assert.throws(() => resolveBackstageLineTool(NO_CHANGE), /无需 resolve_backstage_line/);

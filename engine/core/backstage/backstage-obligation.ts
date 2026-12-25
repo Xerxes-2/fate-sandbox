@@ -8,7 +8,7 @@
  * - canonical turn 收尾时按可检测核心集评估触发器，命中即生成一条 backstage
  *   obligation（独立于 public obligations，落在 secrets）。
  * - 下一 canonical turn 开始前若仍有未完成的 obligation，硬拒绝提交。
- * - obligation 只能由显式动作完成：record_offscreen_event 落地候选（outcome=landed），
+ * - obligation 只能由显式动作完成：adopt_backstage_candidate 或 record_offscreen_event 落地（outcome=landed），
  *   或 resolve_backstage_line 记录经审查的 no-change / blocked。导演失败不算完成。
  */
 
@@ -54,7 +54,7 @@ export function assertNoOpenBackstageObligation(draft: State, results: Backstage
 function formatUndecidedCandidates(lineIds: readonly string[]): string {
   return [
     `后台导演的候选已送达（${lineIds.join("、")}），而后台义务尚未完成，拒绝开始新的 canonical turn。`,
-    "候选全文见后台账本。审查后用 record_offscreen_event 落地，或用 resolve_backstage_line 说明不采用的理由。",
+    "候选全文见后台账本。审查后用 adopt_backstage_candidate 采用，或用 resolve_backstage_line 说明不采用的理由。",
   ].join("\n");
 }
 

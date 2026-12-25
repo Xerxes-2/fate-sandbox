@@ -84,10 +84,10 @@ export const resolveBackstageLineToolDefinition: FateToolDefinition = {
     "【使用边界】\n" +
     "- 审查后台账本里的候选后判定 no-change（确无新进展）或 blocked（被设定/beat 阻断）；多条候选时用 lineId 指明\n" +
     "- 导演仍在运行且没有候选时会被拒绝；此时本轮可以照常结算\n" +
-    "- 有真实后台进展时不要用本工具，用 record_offscreen_event 落地\n\n" +
+    "- 有真实后台进展时不要用本工具，用 adopt_backstage_candidate 或 record_offscreen_event\n\n" +
     "禁区：\n" +
     "- 导演失败或未启动时伪造处理结果\n" +
-    "- 用它替代 record_offscreen_event 落地真实事件",
+    "- 用它替代落地真实事件",
   parameters: Type.Object({
     outcome: Type.String({ description: "no-change / blocked" }),
     reasonCode: Type.String({

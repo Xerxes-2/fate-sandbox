@@ -7,6 +7,7 @@ import { resetStateToolDefinition } from "./debug/reset-state.ts";
 import { readCanonWikiToolDefinition, searchCanonWikiToolDefinition } from "./lookup/canon-wiki.ts";
 import { lookupToolDefinition } from "./lookup/lookup.ts";
 import { searchProseToolDefinition } from "./lookup/search-prose.ts";
+import { adoptBackstageCandidateToolDefinition } from "./settlement/adopt-backstage-candidate.ts";
 import { commitTurnToolDefinition } from "./settlement/commit-turn.ts";
 import { discloseFactToolDefinition } from "./settlement/disclose-fact.ts";
 import { initializeNewGameToolDefinition } from "./settlement/initialize-new-game.ts";
@@ -35,6 +36,7 @@ export const TOOL_DEFINITIONS: readonly FateToolDefinition[] = [
   upsertActorToolDefinition,
   resolveCombatExchangeToolDefinition,
   runParallelLineToolDefinition,
+  adoptBackstageCandidateToolDefinition,
   resolveBackstageLineToolDefinition,
   submitDirectionPacketToolDefinition,
   updateHookToolDefinition,

@@ -7,6 +7,7 @@
 
 import type { BackstageRun, State } from "../state/state.ts";
 import type { BackstageRunResult } from "./backstage-director.ts";
+import type { OffscreenEventInput } from "./offscreen-event-schema.ts";
 
 export type BackstageResults = ReadonlyMap<string, BackstageRunResult>;
 
@@ -43,9 +44,30 @@ export function assertBackstageLineIdle(
   }
   if (ready.some(({ run }) => run.lineId === lineId)) {
     throw new Error(
-      `后台线 ${lineId} 已有候选待审查：先用 record_offscreen_event 落地，或用 resolve_backstage_line 不采用。`,
+      `后台线 ${lineId} 已有候选待审查：先用 adopt_backstage_candidate 采用，或用 resolve_backstage_line 不采用。`,
     );
   }
+}
+
+/** 待采用的候选事件。时段和来源由引擎掌握，表象只给 GM 写正文时参考，不进账本。 */
+export function requireCandidateEvent(
+  state: State,
+  results: BackstageResults,
+  lineId: string,
+): OffscreenEventInput {
+  const { ready } = groupBackstageRuns(state, results);
+  const candidate = ready.find(({ run }) => run.lineId === lineId)?.result.candidate;
+  if (candidate === undefined) {
+    const available = ready.map(({ run }) => run.lineId).join("、") || "(无)";
+    throw new Error(`后台线 ${lineId} 没有待审查的候选。当前可审查的：${available}。`);
+  }
+  if (candidate.kind === "nothing") {
+    throw new Error(
+      `后台线 ${lineId} 的导演认为无事发生，没有可采用的事件；请用 resolve_backstage_line。`,
+    );
+  }
+  const { actorIds, summary, facts, hiddenNames, futureHooks } = candidate;
+  return { lineId, actorIds, summary, facts, hiddenNames, futureHooks };
 }
 
 /** 登记一次新启动的运行；同一条线之前失败的运行随之作废。 */

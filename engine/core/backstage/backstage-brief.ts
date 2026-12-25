@@ -125,6 +125,6 @@ function formatCandidate(lineId: string, candidate: ParallelLineOutput): string[
     `- hiddenNames: ${candidate.hiddenNames.join("、") || "(none)"}`,
     `- futureHooks: ${candidate.futureHooks.join("；") || "(none)"}`,
     `- 主角可能看到的表象（只有这些可以写给玩家）: ${candidate.visibleTraces.join("；") || "(none)"}`,
-    "- 采用：record_offscreen_event，以上字段照抄。不采用：resolve_backstage_line。",
+    "- 原样采用：adopt_backstage_candidate。要改动：record_offscreen_event，lineId 相同。不采用：resolve_backstage_line。",
   ];
 }
