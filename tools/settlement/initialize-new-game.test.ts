@@ -5,7 +5,7 @@ import { getState, resetState } from "../../engine/core/state/state-store.ts";
 import { openingOptions } from "../../engine/prompt-assembly/opening-request.ts";
 import { initializeNewGameTool, initializeNewGameToolDefinition } from "./initialize-new-game.ts";
 
-void test("initializeNewGameTool initializes human protagonist and persists details", () => {
+void test("initializeNewGameTool initializes a human protagonist", () => {
   resetState();
 
   const result = initializeNewGameTool({

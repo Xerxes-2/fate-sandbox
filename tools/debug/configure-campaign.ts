@@ -8,7 +8,7 @@ import { parseConfigureCampaignInput } from "../../engine/core/campaign/campaign
 import { configureCampaign } from "../../engine/core/campaign/campaign.ts";
 import { isRecord } from "../../engine/core/utils/typebox-validation.ts";
 import { CAMPAIGN_PRESETS } from "../../world-data/campaign-presets.ts";
-import { resultDetails, runDomainEventTool } from "../settlement/domain-tool-runner.ts";
+import { runDomainEventTool } from "../settlement/domain-tool-runner.ts";
 
 /** Moon Cell 等时间线的货币别名归一化——这是领域归一化，不是校验。 */
 const CURRENCY_ALIASES: Readonly<Record<string, CurrencyCode>> = {
@@ -21,7 +21,6 @@ export function configureCampaignTool(params: unknown): ToolResult {
   return runDomainEventTool({
     execute: (draft) =>
       configureCampaign(draft, parseConfigureCampaignInput(normalizeCurrencyAlias(params))),
-    details: resultDetails,
     message: (result) => result.message,
   });
 }

@@ -10,7 +10,6 @@ export interface DomainToolRunInput<Result> {
    * draft 之外不得有任何状态副作用；提交与持久化由 Runner 负责。
    */
   execute: (draft: State) => Result;
-  details: (result: Result) => Record<string, unknown>;
   message: (result: Result) => string;
 }
 
@@ -19,10 +18,5 @@ export function runDomainEventTool<Result>(input: DomainToolRunInput<Result>): T
   const result = input.execute(draft);
   assertNoSecretLeak(getState(), draft);
   commitState(draft);
-  const details = input.details(result);
-  return textResult(input.message(result), details);
-}
-
-export function resultDetails(result: unknown): Record<string, unknown> {
-  return { result };
+  return textResult(input.message(result));
 }

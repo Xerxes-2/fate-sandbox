@@ -18,7 +18,7 @@ import {
   normalizeMasterRoles,
   stripUndefinedRecord,
 } from "./actor-input-normalizer.ts";
-import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
+import { runDomainEventTool } from "./domain-tool-runner.ts";
 
 export function initializeNewGameTool(params: unknown, opening?: OpeningDraft): ToolResult {
   return runDomainEventTool({
@@ -35,7 +35,6 @@ export function initializeNewGameTool(params: unknown, opening?: OpeningDraft): 
       recordOpeningFacts(draft, sheet);
       return result;
     },
-    details: resultDetails,
     message: (result) => result.message,
   });
 }

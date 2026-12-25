@@ -10,13 +10,12 @@ import {
   resolveCombatExchange,
   type CombatExchangeResult,
 } from "../../engine/core/combat/combat-exchange.ts";
-import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
+import { runDomainEventTool } from "./domain-tool-runner.ts";
 
 export function resolveCombatExchangeTool(params: unknown): ToolResult {
   const input = parseCombatExchangeInput(params, "resolve_combat_exchange 参数");
   return runDomainEventTool({
     execute: (draft) => resolveCombatExchange(draft, input),
-    details: resultDetails,
     message: formatResult,
   });
 }

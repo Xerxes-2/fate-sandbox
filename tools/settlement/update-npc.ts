@@ -104,7 +104,6 @@ export function updateNpcTool(params: unknown): ToolResult {
   const input = parseTypeBoxValue(trimStringsDeep(params), "update_npc 参数", UPDATE_NPC_VALIDATOR);
   return runDomainEventTool({
     execute: (draft) => applyNpcUpdate(draft, input),
-    details: (changes) => ({ actorId: input.actorId, changes }),
     message: (changes) => [`${input.actorId} 已更新：`, ...changes].join("\n- "),
   });
 }

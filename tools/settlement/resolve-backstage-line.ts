@@ -37,10 +37,6 @@ export function resolveBackstageLineTool(params: unknown): ToolResult {
       }
       return { settled, lineId };
     },
-    details: ({ settled, lineId }) => ({
-      ...(settled === undefined ? {} : { obligationId: settled.id }),
-      ...(lineId === undefined ? {} : { lineId }),
-    }),
     message: ({ settled, lineId }) =>
       [
         ...(lineId === undefined ? [] : [`后台线 ${lineId} 的候选未采用。`]),

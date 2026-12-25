@@ -32,7 +32,6 @@ export function discloseFactTool(params: unknown): ToolResult {
       }));
       return { facts, names: input.names ?? [], how: input.how };
     },
-    details: ({ facts, how }) => ({ facts: facts.map(({ fact }) => fact), how }),
     message: ({ facts, names, how }) =>
       [
         `知情范围已更新（${how}）：`,

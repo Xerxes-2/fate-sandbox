@@ -72,7 +72,6 @@ void test("submitDirectionPacketTool accepts a clean packet and terminates", () 
 
   assert.equal(result.terminate, true);
   assert.match(result.content[0]?.text ?? "", /已接收并通过知情边界/);
-  assert.ok(result.details["packet"]);
 });
 
 void test("submitDirectionPacketTool accepts a direct reply packet", () => {

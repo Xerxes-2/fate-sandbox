@@ -14,7 +14,6 @@ export function recordSecretTool(params: unknown): ToolResult {
   return runDomainEventTool({
     execute: (draft) =>
       recordSecrets(draft, parseRecordSecretInput(params, "record_secret 参数").secrets),
-    details: ({ facts }) => ({ facts }),
     message: ({ facts, alreadyPublic }) =>
       [
         "秘密已登记：",

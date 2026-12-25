@@ -268,7 +268,6 @@ async function unsettledInput(
 function toExecutionResult(result: ToolResult): ToolExecutionResult {
   return {
     output: result.content,
-    details: toJsonObject(result.details),
     ...(result.terminate === true ? { control: { terminate: true } } : {}),
   };
 }

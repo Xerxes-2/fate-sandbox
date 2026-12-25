@@ -16,7 +16,6 @@ void test("runParallelLineTool starts one director run and records it", async ()
   const text = result.content[0]?.text ?? "";
   assert.match(text, /后台导演已启动（line caster-ryudou）/);
   // prompt 含 privateFacts：不得随工具结果进入结算器上下文或 session 明细。
-  assert.deepEqual(result.details, { runId: "bl-caster-ryudou-1", lineId: "caster-ryudou" });
 
   const runs = getState().secrets.backstageRuns;
   assert.equal(runs.length, 1);

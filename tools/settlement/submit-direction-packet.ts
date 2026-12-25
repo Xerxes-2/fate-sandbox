@@ -45,7 +45,7 @@ export function submitDirectionPacketTool(params: unknown): ToolResult & { termi
     draft.public.exchanges = [];
     commitState(draft);
   }
-  return { ...textResult(formatAccepted(packet), { packet }), terminate: true };
+  return { ...textResult(formatAccepted(packet)), terminate: true };
 }
 
 function formatAccepted(packet: DirectionPacket): string {

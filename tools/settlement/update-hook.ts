@@ -42,7 +42,6 @@ const UPDATE_HOOK_KINDS = [
 export function updateHookTool(params: unknown): ToolResult {
   return runDomainEventTool({
     execute: (draft) => executeUpdateHook(draft, params),
-    details: (message) => ({ message }),
     message: (message) => message,
   });
 }

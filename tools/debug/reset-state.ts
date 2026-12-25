@@ -9,8 +9,7 @@ import { textResult, type ToolResult } from "../runtime/tool-result.ts";
 export function resetStateTool(params: unknown): ToolResult {
   const reason = assertNonEmptyString(isRecord(params) ? params["reason"] : undefined, "reason");
   resetState();
-  const details: Record<string, unknown> = { reason };
-  return textResult(`状态已重置：${reason}`, details);
+  return textResult(`状态已重置：${reason}`);
 }
 
 export const resetStateToolDefinition: FateToolDefinition = {

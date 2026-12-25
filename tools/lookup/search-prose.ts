@@ -42,7 +42,7 @@ export function searchProseTool(
     keywords: query.keywords,
     limit: query.limit ?? DEFAULT_LIMIT,
   });
-  return textResult(formatResult(result), { excerptCount: result.excerpts.length });
+  return textResult(formatResult(result));
 }
 
 function formatResult({ searchedTurns, excerpts }: ProseSearchResult): string {

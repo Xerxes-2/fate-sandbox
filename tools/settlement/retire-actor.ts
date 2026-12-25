@@ -5,12 +5,11 @@ import { Type } from "typebox";
 
 import { parseRetireActorInput } from "../../engine/core/actor/actor-schema.ts";
 import { retireActor } from "../../engine/core/actor/actor.ts";
-import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
+import { runDomainEventTool } from "./domain-tool-runner.ts";
 
 export function retireActorTool(params: unknown): ToolResult {
   return runDomainEventTool({
     execute: (draft) => retireActor(draft, parseRetireActorInput(params, "retire_actor 参数")),
-    details: resultDetails,
     message: (result) => result.message,
   });
 }

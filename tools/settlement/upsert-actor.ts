@@ -18,7 +18,7 @@ import {
   normalizeMasterRoles,
   stripUndefinedRecord,
 } from "./actor-input-normalizer.ts";
-import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
+import { runDomainEventTool } from "./domain-tool-runner.ts";
 
 /**
  * upsert_actor 边界：结构校验交给 actor-schema；这里只保留领域归一化——
@@ -35,7 +35,6 @@ export function upsertActorTool(params: unknown): ToolResult {
           "upsert_actor 参数",
         ),
       ),
-    details: resultDetails,
     message: (result) => result.message,
   });
 }

@@ -22,7 +22,6 @@ export function landOffscreenEvent(selectEvent: (draft: State) => OffscreenEvent
       clearBackstageLine(draft, event.lineId);
       return { result };
     },
-    details: ({ result }) => ({ result }),
     message: ({ result }) =>
       [
         `幕后事件已记录：${result.eventId}`,

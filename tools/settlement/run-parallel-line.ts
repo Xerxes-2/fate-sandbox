@@ -49,7 +49,6 @@ export async function runParallelLineTool(
       recordBackstageRun(draft, { runId, lineId });
       return { runId, lineId };
     },
-    details: (run) => run,
     message: () =>
       [
         `后台导演已启动（line ${lineId}），不阻塞本回合：照常完成本轮结算。`,

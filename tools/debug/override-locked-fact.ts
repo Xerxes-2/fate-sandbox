@@ -100,12 +100,7 @@ export function overrideLockedFactTool(params: unknown): ToolResult {
       break;
   }
   commitState(draft);
-  const details: Record<string, unknown> = {
-    kind: override.kind,
-    actorId: override.actorId,
-    reason: override.reason,
-  };
-  return textResult(`锁定事实已覆盖：${override.kind}。原因：${override.reason}`, details);
+  return textResult(`锁定事实已覆盖：${override.kind}。原因：${override.reason}`);
 }
 
 export const overrideLockedFactToolDefinition: FateToolDefinition = {

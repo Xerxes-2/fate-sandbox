@@ -13,7 +13,7 @@ import { getBackstageResults } from "../../engine/core/state/state-store.ts";
 import { commitTurn } from "../../engine/core/turn/turn-commit.ts";
 import { TURN_EVENT_INPUT_SCHEMA } from "../../engine/core/turn/turn-event-schema.ts";
 import { parseTurnCommitInput } from "./commit-turn-input.ts";
-import { resultDetails, runDomainEventTool } from "./domain-tool-runner.ts";
+import { runDomainEventTool } from "./domain-tool-runner.ts";
 import { timePolicySchema } from "./time-policy-tool-schema.ts";
 
 // complete-beat 事件就是 beat 边界信号。
@@ -36,7 +36,6 @@ export function commitTurnTool(params: unknown): ToolResult {
       });
       return result;
     },
-    details: resultDetails,
     message: (result) => result.message,
   });
 }

@@ -23,7 +23,7 @@ export function recallMemoryTool(params: unknown): ToolResult {
   const state = getState();
   const query = parseToolInput(params);
   const result = recallMemory(state, query);
-  return textResult(formatRecallResult(result, query), { recallResult: result });
+  return textResult(formatRecallResult(result, query));
 }
 
 function parseToolInput(params: unknown): RecallMemoryQuery {
